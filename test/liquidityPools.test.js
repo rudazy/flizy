@@ -95,17 +95,24 @@ describe('POST and GET /api/swap/liquidity', () => {
 
 describe('Liquidity panel', () => {
   const page = read('web/app/dashboard/swap/page.tsx');
+  // The English each key shows, as written in the Swap catalog.
+  const words = read('web/lib/i18n/swap.ts');
 
   it('lets the person pick the pool, and works in the one they picked', () => {
-    assert.match(page, /label="Amount token"/);
-    assert.match(page, /label="Paired token"/);
+    assert.match(page, /label=\{t\('lp\.amountToken'\)\}/);
+    assert.match(page, /label=\{t\('lp\.pairedToken'\)\}/);
     assert.match(page, /aria-label=\{label\}/);
-    assert.match(page, /No \$\{amountToken\}\/\$\{pairedToken\} pool/);
+    assert.match(page, /t\('lp\.noPool', \{ a: amountToken, b: pairedToken \}\)/);
+    assert.match(words, /'lp\.amountToken': 'Amount token',/);
+    assert.match(words, /'lp\.pairedToken': 'Paired token',/);
+    assert.match(words, /'lp\.noPool': 'No \{a\}\/\{b\} pool\./);
     assert.match(page, /assets=\{\[\.\.\.SWAP_ASSETS\]\}\n\s*onAsset=\{chooseAsset\}/);
     assert.match(page, /fetch\(`\/api\/swap\/liquidity\?token=\$\{encodeURIComponent\(asset\)\}`\)/);
     assert.match(page, /const position = lpPosition && lpPosition\.symbol === asset \? lpPosition : null;/);
-    assert.match(page, /runLiquidity\(\{ action: 'add', amountEth: lpEth, amountToken: lpToken, token: asset \}, 'Liquidity failed'\)/);
-    assert.match(page, /runLiquidity\(\{ action: 'remove', percent: lpPercent, token: asset \}, 'Remove liquidity failed'\)/);
+    assert.match(page, /runLiquidity\(\{ action: 'add', amountEth: lpEth, amountToken: lpToken, token: asset \}, t\('swap\.errAdd'\)\)/);
+    assert.match(page, /runLiquidity\(\{ action: 'remove', percent: lpPercent, token: asset \}, t\('swap\.errRemove'\)\)/);
+    assert.match(words, /'swap\.errAdd': 'Liquidity failed',/);
+    assert.match(words, /'swap\.errRemove': 'Remove liquidity failed',/);
   });
 
   it('refills the token amount at the new pool price when the pool changes', () => {
@@ -113,20 +120,23 @@ describe('Liquidity panel', () => {
   });
 
   it('caps the amount slider at the balance of the token on top', () => {
-    assert.match(page, /This wallet holds no \{activeToken\}, so this slider stays at 0\./);
+    assert.match(page, /t\('lp\.noneOfToken', \{ unit: activeToken \}\)/);
+    assert.match(words, /'lp\.noneOfToken': 'This wallet holds no \{unit\}, so this slider stays at 0\.',/);
     assert.match(page, /!covers\(lpEth, balanceFor\('ETH'\), true\)/);
     assert.match(page, /!covers\(lpToken, balanceFor\(asset\), false\)/);
     assert.doesNotMatch(page, /-my-\[16px\]/);
   });
 
   it('lists every pool and removes a share from a dialog', () => {
-    assert.match(page, /Manage pools/);
+    assert.match(page, /t\('lp\.manage'\)/);
+    assert.match(words, /'lp\.manage': 'Manage pools',/);
     assert.match(page, /aria-haspopup="menu"/);
     assert.match(page, /role="dialog"/);
     assert.match(page, /aria-modal="true"/);
     assert.match(page, /setLpPercent\(50\)/);
     assert.match(page, /createPortal\(/);
-    assert.match(page, /Share of your position to remove/);
+    assert.match(page, /label=\{t\('lp\.removeSlider'\)\}/);
+    assert.match(words, /'lp\.removeSlider': 'Share of your position to remove',/);
     assert.doesNotMatch(page, /\$\d|USD/);
   });
 });

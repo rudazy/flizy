@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { useLocale } from './LocaleProvider';
 
 /**
  * The PIN that approves a payment. While the transaction PIN is on
@@ -12,19 +13,20 @@ export function PinField({
   value,
   onChange,
   id,
-  label = 'Your PIN',
+  label,
 }: {
   value: string;
   onChange: (value: string) => void;
   id?: string;
   label?: string;
 }) {
+  const { t } = useLocale();
   const generatedId = useId();
   const inputId = id || generatedId;
   return (
     <div>
       <label className="label" htmlFor={inputId}>
-        {label}
+        {label ?? t('chatApprove.pinLabel')}
       </label>
       <input
         id={inputId}
@@ -33,7 +35,7 @@ export function PinField({
         inputMode="numeric"
         autoComplete="off"
         maxLength={12}
-        placeholder="4 to 12 digits"
+        placeholder={t('pin.placeholder')}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 12))}
       />

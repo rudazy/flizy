@@ -92,7 +92,8 @@ describe('Indonesian', () => {
   });
 
   it('has its own text for every key, not the English fallback', () => {
-    // The same word in Indonesian: Email, Total, Testnet, NFT, Status, Volume, POOL.
+    // The same word in Indonesian: Email, Total, Testnet, NFT, Status, Volume, POOL, and the
+    // trading terms Limit, Slippage, Pool and Token that Indonesian apps use as they are.
     const same = new Set([
       'auth.signup.email',
       'auth.login.email',
@@ -105,6 +106,11 @@ describe('Indonesian', () => {
       'scan.volume',
       'scan.kind.pool',
       'scan.kind.nft',
+      'swap.limit',
+      'swap.slippage',
+      'lp.poolLine',
+      'ammora.tokenWord',
+      'ammora.tokenField',
     ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);

@@ -18,6 +18,9 @@ import { TradeWalletSwitch, useTradeWallet } from '../../../components/WalletMod
 import { walletBalances, walletSwap, type WalletSwapQuote } from '../../../lib/walletTrade';
 import { FLZ_TOKEN, WETH_TOKEN, walletErrorText } from '../../../lib/walletChain';
 import { fetchSavings, spendable } from '../../../lib/spendable';
+import { useLocale } from '../../../components/LocaleProvider';
+import { DATE_LOCALE, type LocaleCode } from '../../../lib/locale';
+import type { MessageKey } from '../../../lib/i18n/messages';
 import {
   ArrowRightIcon,
   ChartLineIcon,
@@ -36,6 +39,7 @@ import {
 } from '../../../components/ExploreIcons';
 
 type Token = SwapToken;
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
 type Mode = 'swap' | 'limit' | 'liquidity';
 
 type Quote = {
@@ -121,14 +125,15 @@ function covers(amount: string, balance: string, reserveGas: boolean): boolean {
 /**
  * /dashboard/swap. With NEXT_PUBLIC_AMMORA_ENABLED on, ?venue=ammora opens the
  * Ammora venue (components/AmmoraSwapPanel.tsx); everything else is Flizy's
- * own swap, unchanged.
+ * own swap, unchanged. Written in the reader's UI language.
  */
 export default function SwapRoute() {
   const search = useSearchParams();
+  const { t, locale } = useLocale();
   if (ammoraUiEnabled() && search.get('venue') === 'ammora') {
     return (
-      <AppPage>
-        <AppTopBar title="Swap" />
+      <AppPage lang={locale}>
+        <AppTopBar title={t('nav.swap')} />
         <AmmoraSwapPanel initialToken={search.get('token')} />
       </AppPage>
     );
@@ -137,6 +142,10 @@ export default function SwapRoute() {
 }
 
 function SwapPage() {
+  const { t, locale } = useLocale();
+  // Read inside the quote callback without making a language change fetch a new quote.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [mode, setMode] = useState<Mode>('swap');
   // An outside wallet (wallet mode, or an account that chose its connected
   // wallet) swaps by signing itself. Limit orders and liquidity run from a
@@ -263,7 +272,7 @@ function SwapPage() {
       if (seq !== quoteSeq.current) return;
       if (!res.ok) {
         setQuote(null);
-        setError(data.error || 'Quote failed');
+        setError(data.error || tRef.current('swap.errQuote'));
         return;
       }
       setError('');
@@ -271,7 +280,7 @@ function SwapPage() {
     } catch {
       if (seq === quoteSeq.current) {
         setQuote(null);
-        setError('Quote failed');
+        setError(tRef.current('swap.errQuote'));
       }
     } finally {
       if (seq === quoteSeq.current) setQuoting(false);
@@ -448,7 +457,7 @@ function SwapPage() {
   function commitSlippage(raw: string) {
     const n = Number(raw);
     if (!Number.isFinite(n) || n < SLIPPAGE_MIN_PCT || n > SLIPPAGE_MAX_PCT) {
-      setError(`Slippage must be between ${SLIPPAGE_MIN_PCT}% and ${SLIPPAGE_MAX_PCT}%.`);
+      setError(t('swap.errSlippage', { min: String(SLIPPAGE_MIN_PCT), max: String(SLIPPAGE_MAX_PCT) }));
       return;
     }
     setError('');
@@ -464,17 +473,17 @@ function SwapPage() {
       try {
         const route = quote as unknown as Partial<WalletSwapQuote> | null;
         if (!route?.feeRouter || !Array.isArray(route.path) || !route.amountInUnits || !route.amountOutMinUnits) {
-          throw new Error('Quote again, then swap.');
+          throw new Error(t('swap.errQuoteAgain'));
         }
         const provider = await tradeWallet.provider();
-        if (!provider) throw new Error('Connect your wallet again.');
+        if (!provider) throw new Error(t('ext.errReconnect'));
         const done = await walletSwap(provider, tradeWallet.address, route as WalletSwapQuote, WETH_TOKEN);
         setResult({ explorerUrl: done.explorerUrl });
         loadPrice();
         loadQuote();
         loadBalances();
       } catch (err) {
-        setError(walletErrorText(err, 'Swap failed'));
+        setError(walletErrorText(err, t('swap.errSwap')));
       } finally {
         setBusy(false);
       }
@@ -496,7 +505,7 @@ function SwapPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Swap failed');
+        setError(data.error || t('swap.errSwap'));
         return;
       }
       setResult({ explorerUrl: data.explorerUrl });
@@ -505,7 +514,7 @@ function SwapPage() {
       loadBalances();
       announceTx();
     } catch {
-      setError('Swap failed');
+      setError(t('swap.errSwap'));
     } finally {
       setBusy(false);
     }
@@ -523,14 +532,14 @@ function SwapPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not place the order.');
+        setError(data.error || t('swap.errPlace'));
         return;
       }
-      setResult({ note: 'Limit order placed. It fills when the pool reaches your price.' });
+      setResult({ note: t('swap.placed') });
       setPin('');
       loadOrders();
     } catch {
-      setError('Could not place the order.');
+      setError(t('swap.errPlace'));
     } finally {
       setBusy(false);
     }
@@ -545,10 +554,10 @@ function SwapPage() {
         body: JSON.stringify({ action: 'cancel', id }),
       });
       const data = await res.json();
-      if (!res.ok) setError(data.error || 'Could not cancel the order.');
+      if (!res.ok) setError(data.error || t('swap.errCancel'));
       loadOrders();
     } catch {
-      setError('Could not cancel the order.');
+      setError(t('swap.errCancel'));
     }
   }
 
@@ -606,26 +615,26 @@ function SwapPage() {
   const limitVsMarket = marketRate && Number(limitPrice) > 0 ? (Number(limitPrice) / marketRate - 1) * 100 : null;
 
   const swapCta = busy
-    ? 'Swapping...'
+    ? t('swap.swapping')
     : !(Number(amountIn) > 0)
-      ? 'Enter an amount'
+      ? t('swap.enterAmount')
       : !quote
-        ? 'Fetching quote...'
-        : `Swap ${tokenIn} for ${tokenOut}`;
+        ? t('swap.fetching')
+        : t('swap.swapFor', { from: tokenIn, to: tokenOut });
 
-  const tradeTitle = mode === 'limit' ? 'Limit order' : 'Trade';
+  const tradeTitle = mode === 'limit' ? t('swap.limitOrder') : t('swap.trade');
   /** The tokens either picker offers: every pool on Swap, the FLZ pool on Limit. */
   const pickable: Token[] = mode === 'swap' ? ['ETH', ...SWAP_ASSETS] : ['ETH', 'FLZ'];
 
   return (
-    <AppPage>
-      <AppTopBar title="Swap" />
+    <AppPage lang={locale}>
+      <AppTopBar title={t('nav.swap')} />
 
       <div className="!-mt-[17px] flex items-stretch gap-[10.5px]">
-        <div className="flex h-[36px] flex-1 rounded-[5px] border border-chrome-line bg-[#0e0f11]" role="tablist" aria-label="Trade type">
-          <ModeTab active={mode === 'swap'} onClick={() => changeMode('swap')} icon={<SwapArrowsIcon size={15} />} label="Swap" />
+        <div className="flex h-[36px] flex-1 rounded-[5px] border border-chrome-line bg-[#0e0f11]" role="tablist" aria-label={t('swap.modeAria')}>
+          <ModeTab active={mode === 'swap'} onClick={() => changeMode('swap')} icon={<SwapArrowsIcon size={15} />} label={t('nav.swap')} />
           {tradeWallet ? null : (
-            <ModeTab active={mode === 'limit'} onClick={() => changeMode('limit')} icon={<ChartLineIcon size={15} />} label="Limit" />
+            <ModeTab active={mode === 'limit'} onClick={() => changeMode('limit')} icon={<ChartLineIcon size={15} />} label={t('swap.limit')} />
           )}
         </div>
         {tradeWallet ? null : (
@@ -633,12 +642,12 @@ function SwapPage() {
           type="button"
           onClick={() => changeMode(mode === 'liquidity' ? 'swap' : 'liquidity')}
           aria-pressed={mode === 'liquidity'}
-          className={`hit-y-44 flex h-[33px] w-[104px] shrink-0 items-center justify-center gap-[9px] self-center rounded-[5px] border border-sun font-sans text-[9.8px] font-medium text-sun ${
+          className={`hit-y-44 flex h-[33px] min-w-[104px] shrink-0 items-center justify-center gap-[9px] self-center whitespace-nowrap rounded-[5px] border border-sun px-[10px] font-sans text-[9.8px] font-medium text-sun ${
             mode === 'liquidity' ? 'bg-sun-wash' : 'bg-transparent'
           }`}
         >
           <PlusIcon size={11} strokeWidth={2} />
-          Add liquidity
+          {t('swap.addLiquidity')}
         </button>
         )}
       </div>
@@ -661,7 +670,7 @@ function SwapPage() {
                 <button
                   type="button"
                   onClick={() => setEditingSlippage((v) => !v)}
-                  aria-label="Slippage settings"
+                  aria-label={t('swap.slippageSettings')}
                   aria-pressed={editingSlippage}
                   className="hit-44 flex h-[28px] w-[28px] items-center justify-center rounded-[5px] border border-[#2a2b30] bg-[#0f0f10] text-[#e6e6e6] hover:text-white"
                 >
@@ -671,7 +680,7 @@ function SwapPage() {
             </div>
 
             <TokenPanel
-              label="From"
+              label={t('swap.from')}
               token={tokenIn}
               balance={balanceFor(tokenIn)}
               onMax={setMaxIn}
@@ -679,7 +688,7 @@ function SwapPage() {
               onToken={(t) => chooseToken('in', t)}
               amount={
                 <input
-                  aria-label={`Amount of ${tokenIn}`}
+                  aria-label={t('savings.amountOf', { unit: tokenIn })}
                   className="w-full bg-transparent text-right font-sans text-[20px] font-semibold text-white outline-none placeholder:text-[#5c5c60]"
                   inputMode="decimal"
                   value={amountIn}
@@ -697,7 +706,7 @@ function SwapPage() {
               <button
                 type="button"
                 onClick={flipTokens}
-                aria-label="Switch tokens"
+                aria-label={t('swap.switch')}
                 className="flex h-[34px] w-[34px] items-center justify-center rounded-full border-[1.5px] border-sun bg-[#0f0d07] text-sun"
               >
                 <SwapVerticalIcon size={16} />
@@ -705,7 +714,7 @@ function SwapPage() {
             </div>
 
             <TokenPanel
-              label="To"
+              label={t('swap.to')}
               token={tokenOut}
               balance={balanceFor(tokenOut)}
               options={pickable}
@@ -725,7 +734,7 @@ function SwapPage() {
               }
               sub={
                 mode === 'limit' ? (
-                  'At your price'
+                  t('swap.atYourPrice')
                 ) : quote ? (
                   <>
                     {ethValueOf(tokenOut, Number(quote.amountOut))}
@@ -746,24 +755,24 @@ function SwapPage() {
             {mode === 'swap' ? (
               <>
                 <DetailRow
-                  label="Rate"
-                  info="The pool's price right now, before fees."
+                  label={t('swap.rate')}
+                  info={t('swap.rateInfo')}
                   value={marketRate ? `1 ${tokenIn} ${APPROX} ${fmt(marketRate, tokenIn === 'ETH' ? 2 : 8)} ${tokenOut}` : '...'}
                   action={
-                    <IconAction label="Refresh the quote" onClick={() => { loadPrice(); loadQuote(); }}>
+                    <IconAction label={t('swap.refreshQuote')} onClick={() => { loadPrice(); loadQuote(); }}>
                       <RefreshIcon size={15} className={quoting ? 'animate-spin' : undefined} />
                     </IconAction>
                   }
                 />
                 <DetailRow
-                  label="Slippage"
-                  info="How far the price may move before the swap is refused."
+                  label={t('swap.slippage')}
+                  info={t('swap.slippageInfo')}
                   value={
                     editingSlippage ? (
                       <InlineNumber
                         initial={slippagePct}
                         suffix="%"
-                        label="Slippage percent"
+                        label={t('swap.slippagePercent')}
                         onCommit={commitSlippage}
                         onCancel={() => setEditingSlippage(false)}
                       />
@@ -772,14 +781,14 @@ function SwapPage() {
                     )
                   }
                   action={
-                    <IconAction label="Edit slippage" onClick={() => setEditingSlippage((v) => !v)}>
+                    <IconAction label={t('swap.editSlippage')} onClick={() => setEditingSlippage((v) => !v)}>
                       <PencilIcon size={14} />
                     </IconAction>
                   }
                 />
                 <DetailRow
-                  label="Min received"
-                  info="The least this swap can return. Below this it does not go through."
+                  label={t('swap.minReceived')}
+                  info={t('swap.minReceivedInfo')}
                   value={quote ? `${fmt(quote.amountOutMin, 6)} ${quote.tokenOut}` : '...'}
                   sub={quote ? ethValueOf(tokenOut, Number(quote.amountOutMin)) : null}
                   last
@@ -788,15 +797,15 @@ function SwapPage() {
             ) : (
               <>
                 <DetailRow
-                  label="Limit price"
-                  info="Your order fills only when the pool gives at least this much."
+                  label={t('swap.limitPrice')}
+                  info={t('swap.limitPriceInfo')}
                   value={
                     editingLimit ? (
                       <InlineNumber
                         initial={limitPrice}
                         prefix={`1 ${tokenIn} =`}
                         suffix={tokenOut}
-                        label="Limit price"
+                        label={t('swap.limitPrice')}
                         onLive={setLimitPrice}
                         onCommit={(v) => {
                           if (Number(v) > 0) {
@@ -813,30 +822,29 @@ function SwapPage() {
                   sub={
                     limitVsMarket != null ? (
                       <span className={limitVsMarket < 0 ? 'text-[#f05252]' : 'text-[#2fd27a]'}>
-                        {limitVsMarket >= 0 ? '+' : ''}
-                        {limitVsMarket.toFixed(2)}% vs market
+                        {t('swap.vsMarket', { pct: `${limitVsMarket >= 0 ? '+' : ''}${limitVsMarket.toFixed(2)}` })}
                       </span>
                     ) : null
                   }
                   action={
-                    <IconAction label="Edit limit price" onClick={() => setEditingLimit((v) => !v)}>
+                    <IconAction label={t('swap.editLimit')} onClick={() => setEditingLimit((v) => !v)}>
                       <PencilIcon size={14} />
                     </IconAction>
                   }
                 />
                 <DetailRow
-                  label="Market"
-                  info="The pool's price right now, before fees."
+                  label={t('swap.market')}
+                  info={t('swap.rateInfo')}
                   value={marketRate ? `1 ${tokenIn} ${APPROX} ${fmt(marketRate, tokenIn === 'ETH' ? 2 : 8)} ${tokenOut}` : '...'}
                   action={
-                    <IconAction label="Refresh the market price" onClick={() => loadPrice()}>
+                    <IconAction label={t('swap.refreshMarket')} onClick={() => loadPrice()}>
                       <RefreshIcon size={15} />
                     </IconAction>
                   }
                 />
                 <DetailRow
-                  label="Min received"
-                  info="The order cannot fill for less than this."
+                  label={t('swap.minReceived')}
+                  info={t('swap.limitMinInfo')}
                   value={limitOut ? `${fmt(limitOut, 6)} ${tokenOut}` : '...'}
                   sub={ethValueOf(tokenOut, limitOut)}
                   last
@@ -849,12 +857,12 @@ function SwapPage() {
             <ShieldCheckIcon size={18} className="shrink-0 text-sun" />
             <div className="min-w-0">
               <p className="m-0 font-sans text-[9.2px] font-semibold text-white">
-                {mode === 'limit' ? 'Fills when the pool reaches your price' : 'Price quote updates in real time'}
+                {mode === 'limit' ? t('swap.fillsAt') : t('swap.liveQuote')}
               </p>
               <p className="m-0 mt-[2px] font-sans text-[7.8px] text-[#b5b5b5]">
                 {mode === 'limit'
-                  ? 'Checked every few seconds. Open for 7 days. Cancel any time.'
-                  : 'The final amount may change slightly due to market movement.'}
+                  ? t('swap.limitNote')
+                  : t('swap.quoteNote')}
               </p>
             </div>
           </div>
@@ -875,7 +883,7 @@ function SwapPage() {
             setError('');
             setResult(null);
           }}
-          onRemove={() => runLiquidity({ action: 'remove', percent: lpPercent, token: asset }, 'Remove liquidity failed')}
+          onRemove={() => runLiquidity({ action: 'remove', percent: lpPercent, token: asset }, t('swap.errRemove'))}
           lpEth={lpEth}
           lpToken={lpToken}
           setLpEth={setLpEth}
@@ -888,7 +896,7 @@ function SwapPage() {
 
       <div className="!mt-[12px]" hidden={!pinNeeded}>
         <label htmlFor="swap-pin" className="mb-[6px] block font-mono text-[9.4px] uppercase tracking-[0.12em] text-[#e6e6e6]">
-          Your PIN
+          {t('chatApprove.pinLabel')}
         </label>
         <div className="flex h-[39px] items-center gap-[12px] rounded-[5px] border border-[#2a2b30] bg-[#0d0d0e] pl-[16px] pr-[12px] focus-within:border-sun/60">
           <LockIcon size={15} className="shrink-0 text-[#d6d6d6]" />
@@ -898,7 +906,7 @@ function SwapPage() {
             inputMode="numeric"
             autoComplete="off"
             maxLength={12}
-            placeholder="4 to 12 digits"
+            placeholder={t('pin.placeholder')}
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 12))}
             className="min-w-0 flex-1 bg-transparent font-sans text-[11px] text-white outline-none placeholder:text-[#7a7a7f]"
@@ -907,10 +915,10 @@ function SwapPage() {
             type="button"
             onClick={() => setShowPin((v) => !v)}
             aria-pressed={showPin}
-            aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+            aria-label={showPin ? t('chatApprove.hidePin') : t('chatApprove.showPin')}
             className="hit-44 shrink-0 font-sans text-[9px] font-medium uppercase tracking-[0.06em] text-[#e6e6e6] hover:text-white"
           >
-            {showPin ? 'Hide' : 'Show'}
+            {showPin ? t('swap.hide') : t('swap.show')}
           </button>
         </div>
       </div>
@@ -918,7 +926,7 @@ function SwapPage() {
       {error ? <div className="alert alert-warn text-sm">{error}</div> : null}
       {result?.explorerUrl ? (
         <div className="alert alert-ok space-y-1 text-sm">
-          <p>Confirmed on-chain.</p>
+          <p>{t('swap.confirmed')}</p>
           <a href={result.explorerUrl} target="_blank" rel="noreferrer" className="break-all">
             {result.explorerUrl}
           </a>
@@ -933,7 +941,7 @@ function SwapPage() {
         </CtaButton>
       ) : mode === 'limit' ? (
         <CtaButton disabled={busy || !(Number(amountIn) > 0) || !(Number(limitPrice) > 0) || (pinNeeded && !pinReady(pin))} onClick={placeOrder}>
-          {busy ? 'Placing...' : 'Place limit order'}
+          {busy ? t('swap.placing') : t('swap.place')}
         </CtaButton>
       ) : lpMode === 'add' ? (
         <CtaButton
@@ -944,25 +952,25 @@ function SwapPage() {
             !covers(lpToken, balanceFor(asset), false)
           }
           onClick={() =>
-            runLiquidity({ action: 'add', amountEth: lpEth, amountToken: lpToken, token: asset }, 'Liquidity failed')
+            runLiquidity({ action: 'add', amountEth: lpEth, amountToken: lpToken, token: asset }, t('swap.errAdd'))
           }
         >
-          {busy ? 'Adding...' : 'Supply liquidity'}
+          {busy ? t('addToken.adding') : t('swap.supply')}
         </CtaButton>
       ) : null}
 
       {mode === 'limit' && orders.length ? (
         <section className="rounded-[6px] border border-[#1f1f22] bg-[#0c0c0d] px-[14px] py-[12px]">
-          <h3 className="m-0 font-sans text-[11px] font-semibold text-white">Your limit orders</h3>
+          <h3 className="m-0 font-sans text-[11px] font-semibold text-white">{t('swap.yourOrders')}</h3>
           <ul className="m-0 mt-[9px] grid list-none gap-[5px] p-0">
             {orders.map((o) => (
               <li key={o.id} className="flex items-center gap-[10px] rounded-[5px] border border-[#1f1f22] bg-[#0f0f10] px-[11px] py-[8px]">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-sans text-[10px] text-white">
-                    {fmt(o.amountIn)} {o.tokenIn} for at least {fmt(o.minOut)} {o.tokenOut}
+                    {t('swap.orderLine', { amount: fmt(o.amountIn), from: o.tokenIn, min: fmt(o.minOut), to: o.tokenOut })}
                   </span>
                   <span className="block truncate font-sans text-[8.4px] text-[#a9a9a9]">
-                    {orderStatusLine(o)}
+                    {orderStatusLine(o, t, locale)}
                   </span>
                 </span>
                 {o.status === 'open' ? (
@@ -971,7 +979,7 @@ function SwapPage() {
                     onClick={() => cancelOrder(o.id)}
                     className="hit-y-44 shrink-0 rounded-[4px] border border-[#2a2b30] bg-[#0f0f10] px-[10px] py-[5px] font-sans text-[9px] text-[#e6e6e6] hover:text-white"
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                 ) : null}
               </li>
@@ -983,16 +991,17 @@ function SwapPage() {
   );
 }
 
-function orderStatusLine(o: LimitOrder): string {
+/** An order's state in the reader's language. A failure's reason is the server's, as written. */
+function orderStatusLine(o: LimitOrder, t: T, locale: LocaleCode): string {
   if (o.status === 'open') {
-    const left = new Date(o.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    return `Open until ${left}`;
+    const left = new Date(o.expiresAt).toLocaleDateString(locale === 'en' ? 'en-US' : DATE_LOCALE[locale], { month: 'short', day: 'numeric' });
+    return t('offers.openUntil', { date: left });
   }
-  if (o.status === 'filling') return 'Filling now';
-  if (o.status === 'filled') return 'Filled';
-  if (o.status === 'cancelled') return 'Cancelled';
-  if (o.status === 'expired') return 'Expired';
-  return o.error ? `Failed: ${o.error}` : 'Failed';
+  if (o.status === 'filling') return t('swap.filling');
+  if (o.status === 'filled') return t('swap.filled');
+  if (o.status === 'cancelled') return t('history.status.cancelled');
+  if (o.status === 'expired') return t('history.status.expired');
+  return o.error ? t('swap.failedWith', { error: o.error }) : t('history.status.failed');
 }
 
 function ModeTab({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: ReactNode; label: string }) {
@@ -1053,6 +1062,7 @@ function TokenPanel({
   amount: ReactNode;
   sub?: ReactNode;
 }) {
+  const { t } = useLocale();
   const bal = Number(balance);
   const balLabel = !Number.isFinite(bal) || bal === 0 ? '0' : bal >= 1 ? fmt(bal, 4) : bal.toPrecision(4);
   return (
@@ -1060,14 +1070,14 @@ function TokenPanel({
       <div className="flex h-[29px] items-center justify-between pl-[7px] pr-[3.5px]">
         <span className="font-sans text-[11.5px] font-medium text-white">{label}</span>
         <span className="flex items-center gap-[8px]">
-          <span className="font-sans text-[10px] text-[#a9a9a9]">Balance: {balLabel}</span>
+          <span className="font-sans text-[10px] text-[#a9a9a9]">{t('pay.balance', { amount: balLabel })}</span>
           {onMax ? (
             <button
               type="button"
               onClick={onMax}
               className="hit-44 flex h-[21px] items-center rounded-[4px] border border-[#8a7428] bg-[#1c180c] px-[7px] font-sans text-[8.6px] font-bold text-sun"
             >
-              MAX
+              {t('swap.max')}
             </button>
           ) : null}
         </span>
@@ -1081,7 +1091,7 @@ function TokenPanel({
           </span>
           <ChevronDownIcon size={11} className="shrink-0 text-[#d9d9d9]" />
           <select
-            aria-label={`${label} token`}
+            aria-label={t('swap.tokenOf', { side: label })}
             value={token}
             onChange={(e) => onToken(e.target.value)}
             className="absolute inset-0 cursor-pointer opacity-0"
@@ -1405,6 +1415,7 @@ function LiquidityPanel({
   setLpPercent: (n: number) => void;
   lpPosition: { lpBalanceFormatted: string; ethShare: string; tokenShare: string; poolShareBps: number } | null;
 }) {
+  const { t } = useLocale();
   const [amountToken, setAmountToken] = useState<Token>('ETH');
   const [pairedToken, setPairedToken] = useState<Token>(asset);
   const [holdings, setHoldings] = useState<PoolHolding[] | null>(null);
@@ -1629,19 +1640,19 @@ function LiquidityPanel({
   }, [removing, busy]);
 
   const poolLine = !poolSymbol
-    ? `No ${amountToken}/${pairedToken} pool. Each Flizy pool pairs a token with ETH.`
+    ? t('lp.noPool', { a: amountToken, b: pairedToken })
     : aligned && price
-      ? `Pool ${fmt(price.reserveWeth, 4)} ETH / ${fmt(price.reserveToken, 0)} ${poolSymbol}`
+      ? t('lp.poolLine', { eth: fmt(price.reserveWeth, 4), amount: fmt(price.reserveToken, 0), symbol: poolSymbol })
       : `GIWA Sepolia ${DOT} ${amountToken} / ${pairedToken}`;
   const heldCount = holdings ? holdings.filter((row) => row.ok && row.hasPosition).length : null;
   const manageLine =
     heldCount == null
-      ? 'Add to a pool, or remove part of one.'
+      ? t('lp.manageIntro')
       : heldCount === 0
-        ? 'None of these pools hold your liquidity yet.'
+        ? t('lp.noneHeld')
         : heldCount === 1
-          ? 'You have liquidity in 1 pool.'
-          : `You have liquidity in ${heldCount} pools.`;
+          ? t('lp.inOne')
+          : t('lp.inMany', { count: String(heldCount) });
   const removingRow = removing ? (holdings?.find((row) => row.symbol === removing) ?? null) : null;
   const live = removing && removing === asset && lpPosition ? lpPosition : null;
   const lpText = live?.lpBalanceFormatted ?? removingRow?.lpBalanceFormatted ?? '0';
@@ -1656,7 +1667,7 @@ function LiquidityPanel({
   const ratio = removing && removing === asset && price ? Number(price.tokenPerEth) : 0;
   const dialogPool =
     removing && price && removing === asset
-      ? `Pool ${fmt(price.reserveWeth, 4)} ETH / ${fmt(price.reserveToken, 0)} ${removing}`
+      ? t('lp.poolLine', { eth: fmt(price.reserveWeth, 4), amount: fmt(price.reserveToken, 0), symbol: removing })
       : removing
         ? `GIWA Sepolia ${DOT} ETH / ${removing}`
         : '';
@@ -1672,10 +1683,10 @@ function LiquidityPanel({
       <div className="flex min-w-0 items-start justify-between gap-[10px]">
         <div className="min-w-0">
           <h2 className="m-0 font-sans text-[20px] font-semibold leading-[24px] text-white">
-            {lpMode === 'add' ? 'Add liquidity' : 'Your pools'}
+            {lpMode === 'add' ? t('swap.addLiquidity') : t('lp.yourPools')}
           </h2>
           <p className="m-0 mt-[3px] font-sans text-[11px] text-[#9d9d9d]">
-            {lpMode === 'add' ? 'Provide liquidity and earn pool fees.' : manageLine}
+            {lpMode === 'add' ? t('lp.addSub') : manageLine}
           </p>
         </div>
         <button
@@ -1683,7 +1694,7 @@ function LiquidityPanel({
           onClick={() => setLpMode(lpMode === 'add' ? 'manage' : 'add')}
           className="hit-y-44 flex h-[32px] shrink-0 items-center gap-[6px] rounded-[8px] border border-[#3a3017] bg-[#14120c] px-[10px] font-sans text-[10px] text-sun hover:bg-[#1c1810]"
         >
-          {lpMode === 'add' ? 'Manage pools' : 'Add liquidity'}
+          {lpMode === 'add' ? t('lp.manage') : t('swap.addLiquidity')}
           <ArrowRightIcon size={12} />
         </button>
       </div>
@@ -1698,10 +1709,10 @@ function LiquidityPanel({
             </span>
             {poolSymbol ? (
               <span
-                title="The pool's swap fee. Adding liquidity does not pay it."
+                title={t('lp.feeTitleAdd')}
                 className="rounded-[4px] border border-[#3a3017] bg-[#16140e] px-[7px] py-[2px] font-sans text-[9px] text-[#d6c48a]"
               >
-                0.30% pool fee
+                {t('lp.poolFee')}
               </span>
             ) : null}
           </span>
@@ -1710,11 +1721,11 @@ function LiquidityPanel({
       </div>
       ) : holdings === null ? (
         <p className="m-0 rounded-[8px] border border-[#2a2416] bg-[#0d0d0e] px-[12px] py-[16px] font-sans text-[12px] text-[#9d9d9d]">
-          Reading your pools...
+          {t('lp.reading')}
         </p>
       ) : holdings.length === 0 ? (
         <p className="m-0 rounded-[8px] border border-[#2a2416] bg-[#0d0d0e] px-[12px] py-[16px] font-sans text-[12px] text-[#9d9d9d]">
-          No pools to show.
+          {t('lp.noPools')}
         </p>
       ) : (
         <ul className="m-0 grid list-none gap-[8px] p-0">
@@ -1732,18 +1743,18 @@ function LiquidityPanel({
                     <span className="flex flex-wrap items-center gap-[8px]">
                       <span className="font-sans text-[14px] font-semibold text-white">ETH / {row.symbol}</span>
                       <span
-                        title="The pool's swap fee. Adding or removing liquidity does not pay it."
+                        title={t('lp.feeTitleBoth')}
                         className="rounded-[4px] border border-[#3a3017] bg-[#16140e] px-[7px] py-[2px] font-sans text-[9px] text-[#d6c48a]"
                       >
-                        0.30% fee
+                        {t('lp.fee')}
                       </span>
                     </span>
                     <span className="mt-[2px] block truncate font-sans text-[10px] text-[#9d9d9d]">
                       {!row.ok
-                        ? 'Could not read this pool'
+                        ? t('lp.errRead')
                         : row.hasPosition
-                          ? `${shareLabel(row.poolShareBps)} of this pool`
-                          : 'No liquidity in this pool'}
+                          ? t('lp.shareOf', { share: shareLabel(row.poolShareBps) })
+                          : t('lp.noLiquidity')}
                     </span>
                   </span>
                   <button
@@ -1751,25 +1762,25 @@ function LiquidityPanel({
                     aria-expanded={open}
                     aria-haspopup="menu"
                     aria-controls={open ? `pool-menu-${row.symbol}` : undefined}
-                    aria-label={`Add or remove in the ETH / ${row.symbol} pool`}
+                    aria-label={t('lp.manageAria', { symbol: row.symbol })}
                     onClick={() => setMenuFor(open ? null : row.symbol)}
                     className="hit-y-44 flex h-[32px] shrink-0 items-center gap-[4px] rounded-[8px] border border-[#3a3017] bg-[#14120c] px-[10px] font-sans text-[10px] font-semibold text-sun"
                   >
-                    Manage
+                    {t('lp.manageButton')}
                     <ChevronDownIcon size={12} className={open ? 'rotate-180' : ''} />
                   </button>
                 </div>
                 {row.ok && row.hasPosition ? (
                   <div className="mt-[10px] grid grid-cols-2 gap-[8px]">
                     <div className="min-w-0 rounded-[6px] border border-[#1f1f22] bg-[#0c0c0d] px-[10px] py-[8px]">
-                      <p className="m-0 font-sans text-[9px] text-[#9d9d9d]">Pooled ETH</p>
+                      <p className="m-0 font-sans text-[9px] text-[#9d9d9d]">{t('lp.pooledEth')}</p>
                       <p className="m-0 mt-[3px] flex items-center gap-[6px] truncate font-sans text-[13px] font-semibold text-white">
                         <TokenLogo token="ETH" size={16} />
                         {fmt(row.ethShare, 6)}
                       </p>
                     </div>
                     <div className="min-w-0 rounded-[6px] border border-[#1f1f22] bg-[#0c0c0d] px-[10px] py-[8px]">
-                      <p className="m-0 font-sans text-[9px] text-[#9d9d9d]">Pooled {row.symbol}</p>
+                      <p className="m-0 font-sans text-[9px] text-[#9d9d9d]">{t('lp.pooled', { symbol: row.symbol })}</p>
                       <p className="m-0 mt-[3px] flex items-center gap-[6px] truncate font-sans text-[13px] font-semibold text-white">
                         <TokenLogo token={row.symbol} size={16} />
                         {fmt(row.tokenShare, 4)}
@@ -1785,20 +1796,20 @@ function LiquidityPanel({
                       onClick={() => openAdd(row.symbol)}
                       className="flex h-[44px] flex-col items-center justify-center rounded-[8px] border border-[#3a3017] bg-[#14120c] font-sans hover:bg-[#1c1810]"
                     >
-                      <span className="text-[12px] font-semibold text-white">Add</span>
-                      <span className="text-[9px] text-[#9d9d9d]">Put more in</span>
+                      <span className="text-[12px] font-semibold text-white">{t('lp.add')}</span>
+                      <span className="text-[9px] text-[#9d9d9d]">{t('lp.putMore')}</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
                       disabled={!row.ok || !row.hasPosition}
-                      title={row.ok && row.hasPosition ? 'Take part of your share out' : 'No liquidity in this pool'}
+                      title={row.ok && row.hasPosition ? t('lp.takeOutTitle') : t('lp.noLiquidity')}
                       onClick={() => openRemove(row.symbol)}
                       className="flex h-[44px] flex-col items-center justify-center rounded-[8px] border border-sun bg-sun-wash font-sans disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <span className="text-[12px] font-semibold text-sun">Remove</span>
+                      <span className="text-[12px] font-semibold text-sun">{t('lp.remove')}</span>
                       <span className="text-[9px] text-[#d6c48a]">
-                        {row.ok && row.hasPosition ? 'Take a share out' : 'Nothing to remove'}
+                        {row.ok && row.hasPosition ? t('lp.takeShare') : t('lp.nothing')}
                       </span>
                     </button>
                   </div>
@@ -1813,10 +1824,10 @@ function LiquidityPanel({
         <div className="grid min-w-0 grid-cols-1">
           <div className="min-w-0 rounded-[8px] border border-[#2a2416] bg-[#0c0c0d] px-[12px] pb-[12px] pt-[11px]">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-[8px] gap-y-[6px]">
-              <span className="font-sans text-[13px] font-medium text-white">Amount</span>
+              <span className="font-sans text-[13px] font-medium text-white">{t('pay.amount')}</span>
               <span className="ml-auto flex min-w-0 items-center gap-[8px]">
                 <span className="min-w-0 truncate font-sans text-[10px] text-[#a9a9a9]">
-                  Balance: {balancesReady ? balanceLabel(activeBalance) : '...'} {activeToken}
+                  {t('lp.balance', { amount: balancesReady ? balanceLabel(activeBalance) : '...', unit: activeToken })}
                 </span>
                 <button
                   type="button"
@@ -1824,14 +1835,14 @@ function LiquidityPanel({
                   disabled={!slideReady}
                   className="hit-44 flex h-[24px] shrink-0 items-center rounded-[4px] border border-sun bg-[#1c180c] px-[8px] font-sans text-[10px] font-bold text-sun disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Max
+                  {t('pay.max')}
                 </button>
               </span>
             </div>
             <div className="mt-[12px] flex min-w-0 items-center gap-[10px]">
-              <TokenSelect label="Amount token" token={amountToken} options={pairTokens} onChange={(t) => pickSide('amount', t)} />
+              <TokenSelect label={t('lp.amountToken')} token={amountToken} options={pairTokens} onChange={(t) => pickSide('amount', t)} />
               <input
-                aria-label={`Amount of ${activeToken}`}
+                aria-label={t('savings.amountOf', { unit: activeToken })}
                 className="min-w-0 flex-1 bg-transparent text-right font-sans text-[26px] font-semibold text-white outline-none placeholder:text-[#5c5c60] disabled:text-[#8a8a8a]"
                 inputMode="decimal"
                 value={aligned && (!balancesReady || bal > 0) ? activeAmount : ''}
@@ -1852,19 +1863,19 @@ function LiquidityPanel({
               min={0}
               disabled={!slideReady}
               onChange={setByPercent}
-              label="Share of your balance"
+              label={t('lp.shareSlider')}
             />
             {!poolSymbol ? (
               <p className="m-0 mt-[8px] font-sans text-[10px] text-[#d6c48a]">
-                Pick ETH on one side. This pair has no pool, so the slider stays at 0.
+                {t('lp.pickEth')}
               </p>
             ) : !aligned ? (
-              <p className="m-0 mt-[8px] font-sans text-[10px] text-[#d6c48a]">Reading this pool...</p>
+              <p className="m-0 mt-[8px] font-sans text-[10px] text-[#d6c48a]">{t('lp.readingPool')}</p>
             ) : !balancesReady ? (
-              <p className="m-0 mt-[8px] font-sans text-[10px] text-[#d6c48a]">Reading your balance...</p>
+              <p className="m-0 mt-[8px] font-sans text-[10px] text-[#d6c48a]">{t('lp.readingBalance')}</p>
             ) : !(bal > 0) ? (
               <p className="m-0 mt-[8px] font-sans text-[10px] text-[#d6c48a]">
-                This wallet holds no {activeToken}, so this slider stays at 0.
+                {t('lp.noneOfToken', { unit: activeToken })}
               </p>
             ) : null}
           </div>
@@ -1873,7 +1884,7 @@ function LiquidityPanel({
             <button
               type="button"
               onClick={flipPair}
-              aria-label="Switch the amount and the paired token"
+              aria-label={t('lp.switchPair')}
               className="pointer-events-auto flex h-[36px] w-[36px] items-center justify-center rounded-full border-[1.5px] border-sun bg-[#0f0d07] text-sun"
             >
               <SwapVerticalIcon size={16} />
@@ -1881,17 +1892,17 @@ function LiquidityPanel({
           </div>
 
           <div className="min-w-0 rounded-[8px] border border-[#2a2416] bg-[#0c0c0d] px-[12px] pb-[12px] pt-[14px]">
-            <span className="font-sans text-[13px] font-medium text-white">Paired amount</span>
+            <span className="font-sans text-[13px] font-medium text-white">{t('lp.paired')}</span>
             <div className="mt-[12px] flex min-w-0 items-center gap-[10px]">
-              <TokenSelect label="Paired token" token={pairedToken} options={pairTokens} onChange={(t) => pickSide('paired', t)} />
+              <TokenSelect label={t('lp.pairedToken')} token={pairedToken} options={pairTokens} onChange={(t) => pickSide('paired', t)} />
               <span className="min-w-0 flex-1 truncate text-right font-sans text-[26px] font-semibold text-white">
                 {aligned && bal > 0 && Number(pairedAmount) > 0 ? fmt(pairedAmount, addingEth ? 4 : 6) : '0'}
               </span>
             </div>
-            <p className="m-0 mt-[8px] font-sans text-[10px] text-[#a9a9a9]">LP tokens go to your Flizy wallet.</p>
+            <p className="m-0 mt-[8px] font-sans text-[10px] text-[#a9a9a9]">{t('lp.lpTokens')}</p>
             {aligned && balancesReady && bal > 0 && Number(pairedAmount) > (otherToken === 'ETH' ? Math.max(0, Number(balances.ETH ?? '0') - 0.00008) : Number(balances[otherToken] ?? '0')) + 1e-6 ? (
               <p className="m-0 mt-[4px] font-sans text-[10px] text-[#d6c48a]">
-                This needs more {otherToken} than this wallet holds.
+                {t('lp.needsMore', { unit: otherToken })}
               </p>
             ) : null}
           </div>
@@ -1901,23 +1912,23 @@ function LiquidityPanel({
       {lpMode === 'add' ? (
         <div className="min-w-0 rounded-[8px] border border-[#1f1f22] bg-[#0c0c0d] px-[14px]">
           <DetailRow
-            label="Price ratio"
-            info="The pool's price right now. The paired amount follows it."
-            value={!poolSymbol ? 'No pool' : tokenPerEth > 0 ? `1 ETH = ${fmt(tokenPerEth, 2)} ${poolSymbol}` : '...'}
+            label={t('lp.ratio')}
+            info={t('lp.ratioInfoAdd')}
+            value={!poolSymbol ? t('lp.noPoolValue') : tokenPerEth > 0 ? `1 ETH = ${fmt(tokenPerEth, 2)} ${poolSymbol}` : '...'}
           />
           <DetailRow
-            label="This add's share"
-            info="Your new ETH against the pool after this add lands."
+            label={t('lp.addShare')}
+            info={t('lp.addShareInfo')}
             value={addShare}
           />
           <DetailRow
-            label="Slippage"
-            info="The add is refused if either side comes back more than 2% under the amount you send."
+            label={t('swap.slippage')}
+            info={t('lp.slippageAddInfo')}
             value="2%"
           />
           <DetailRow
-            label="Protocol fee"
-            info="No protocol fee on add. You still pay gas."
+            label={t('lp.protocolFee')}
+            info={t('lp.protocolAddInfo')}
             value="0%"
             last
           />
@@ -1946,13 +1957,13 @@ function LiquidityPanel({
               <div className="flex items-start justify-between gap-[10px]">
                 <div className="min-w-0">
                   <h2 id="remove-liquidity-title" className="m-0 font-sans text-[20px] font-semibold leading-[24px] text-white">
-                    Remove liquidity
+                    {t('lp.removeTitle')}
                   </h2>
-                  <p className="m-0 mt-[3px] font-sans text-[11px] text-[#9d9d9d]">Remove your liquidity from this pool.</p>
+                  <p className="m-0 mt-[3px] font-sans text-[11px] text-[#9d9d9d]">{t('lp.removeSub')}</p>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close"
+                  aria-label={t('common.close')}
                   disabled={busy}
                   onClick={() => setRemoving(null)}
                   className="hit-44 flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[8px] border border-[#2a2b30] bg-[#141416] text-[#e6e6e6] hover:text-white disabled:opacity-40"
@@ -1967,10 +1978,10 @@ function LiquidityPanel({
                   <span className="flex flex-wrap items-center gap-[8px]">
                     <span className="font-sans text-[14px] font-semibold text-white">ETH / {removing}</span>
                     <span
-                      title="The pool's swap fee. Removing liquidity does not pay it."
+                      title={t('lp.feeTitleRemove')}
                       className="rounded-[4px] border border-[#3a3017] bg-[#16140e] px-[7px] py-[2px] font-sans text-[9px] text-[#d6c48a]"
                     >
-                      0.30% fee
+                      {t('lp.fee')}
                     </span>
                   </span>
                   <span className="mt-[2px] block truncate font-sans text-[10px] text-[#9d9d9d]">{dialogPool}</span>
@@ -1980,26 +1991,26 @@ function LiquidityPanel({
               <div className="mt-[10px] rounded-[8px] border border-[#2a2416] bg-[#0c0c0d] px-[12px] py-[12px]">
                 <div className="flex items-start justify-between gap-[8px]">
                   <span>
-                    <span className="block font-sans text-[13px] font-medium text-white">Your liquidity</span>
-                    <span className="mt-[2px] block font-sans text-[10px] text-[#9d9d9d]">Your share of this pool</span>
+                    <span className="block font-sans text-[13px] font-medium text-white">{t('lp.yourLiquidity')}</span>
+                    <span className="mt-[2px] block font-sans text-[10px] text-[#9d9d9d]">{t('lp.yourShare')}</span>
                   </span>
                   <span className="font-sans text-[12px] font-semibold text-[#d6c48a]">{shareLabel(shareBps)}</span>
                 </div>
                 <div className="mt-[10px] grid grid-cols-3 gap-[8px] border-t border-[#1f1f22] pt-[10px]">
                   <div className="min-w-0">
-                    <p className="m-0 font-sans text-[9px] leading-[12px] text-[#9d9d9d]">Your LP tokens</p>
+                    <p className="m-0 font-sans text-[9px] leading-[12px] text-[#9d9d9d]">{t('lp.yourLp')}</p>
                     <p className="m-0 mt-[4px] truncate font-sans text-[13px] font-semibold text-white">{fmt(lpText, 4)}</p>
                     <p className="m-0 truncate font-sans text-[9px] text-[#8a8a8a]">{removing}-LP</p>
                   </div>
                   <div className="min-w-0">
-                    <p className="m-0 font-sans text-[9px] leading-[12px] text-[#9d9d9d]">Pooled ETH</p>
+                    <p className="m-0 font-sans text-[9px] leading-[12px] text-[#9d9d9d]">{t('lp.pooledEth')}</p>
                     <p className="m-0 mt-[4px] flex items-center gap-[5px] truncate font-sans text-[13px] font-semibold text-white">
                       <TokenLogo token="ETH" size={14} />
                       {fmt(ethText, 6)}
                     </p>
                   </div>
                   <div className="min-w-0">
-                    <p className="m-0 font-sans text-[9px] leading-[12px] text-[#9d9d9d]">Pooled {removing}</p>
+                    <p className="m-0 font-sans text-[9px] leading-[12px] text-[#9d9d9d]">{t('lp.pooled', { symbol: removing })}</p>
                     <p className="m-0 mt-[4px] flex items-center gap-[5px] truncate font-sans text-[13px] font-semibold text-white">
                       <TokenLogo token={removing} size={14} />
                       {fmt(tokenText, 4)}
@@ -2010,15 +2021,15 @@ function LiquidityPanel({
 
               <div className="mt-[10px] rounded-[8px] border border-[#2a2416] bg-[#0c0c0d] px-[8px] pb-[12px] pt-[12px]">
                 <div className="flex items-center justify-between gap-[8px] px-[6px]">
-                  <span className="font-sans text-[13px] font-medium text-white">Amount to remove</span>
-                  <span className="font-sans text-[11px] text-[#cfcfcf]">Receive (estimated)</span>
+                  <span className="font-sans text-[13px] font-medium text-white">{t('lp.amountToRemove')}</span>
+                  <span className="font-sans text-[11px] text-[#cfcfcf]">{t('lp.receiveEst')}</span>
                 </div>
                 <ShareSlider
                   pct={lpPercent}
                   min={1}
                   disabled={busy || !canRemove}
                   onChange={setLpPercent}
-                  label="Share of your position to remove"
+                  label={t('lp.removeSlider')}
                   marks={[0, 25, 50, 75, 100]}
                 />
                 <div className="mx-[4px] mt-[8px] grid grid-cols-2 overflow-hidden rounded-[8px] border border-[#2a2416]">
@@ -2041,23 +2052,23 @@ function LiquidityPanel({
 
               <div className="mt-[10px] rounded-[8px] border border-[#1f1f22] bg-[#0c0c0d] px-[14px]">
                 <DetailRow
-                  label="Price ratio"
-                  info="The pool's price right now. The amounts follow your share of it."
+                  label={t('lp.ratio')}
+                  info={t('lp.ratioInfoRemove')}
                   value={ratio > 0 ? `1 ETH = ${fmt(ratio, 2)} ${removing}` : '...'}
                 />
                 <DetailRow
-                  label="Your share of pool"
-                  info="Your LP tokens against the whole pool."
+                  label={t('lp.shareOfPool')}
+                  info={t('lp.shareOfPoolInfo')}
                   value={shareLabel(shareBps)}
                 />
                 <DetailRow
-                  label="Slippage"
-                  info="The remove is refused if either side comes back more than 2% under your share."
+                  label={t('swap.slippage')}
+                  info={t('lp.slippageRemoveInfo')}
                   value="2%"
                 />
                 <DetailRow
-                  label="Protocol fee"
-                  info="No protocol fee on remove. You still pay gas."
+                  label={t('lp.protocolFee')}
+                  info={t('lp.protocolRemoveInfo')}
                   value="0%"
                   last
                 />
@@ -2069,9 +2080,9 @@ function LiquidityPanel({
                     {error}
                   </p>
                 ) : null}
-                {!canRemove ? <p className="m-0 mb-[4px] font-sans text-[11px] text-[#9d9d9d]">No liquidity in this pool.</p> : null}
+                {!canRemove ? <p className="m-0 mb-[4px] font-sans text-[11px] text-[#9d9d9d]">{t('lp.noLiquidityShort')}</p> : null}
                 <CtaButton tall disabled={busy || !canRemove} onClick={() => { void confirmRemove(); }}>
-                  {busy ? 'Removing...' : `Remove liquidity (${lpPercent}%)`}
+                  {busy ? t('lp.removing') : t('lp.removeCta', { pct: String(lpPercent) })}
                 </CtaButton>
               </div>
             </div>

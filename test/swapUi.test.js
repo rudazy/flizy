@@ -76,6 +76,9 @@ describe('limit tab', () => {
   it('says how long an order stands, matching the server', async () => {
     const L = await import('../web/lib/limitOrders.ts');
     assert.equal(L.LIMIT_ORDER_TTL_MS, 7 * 24 * 60 * 60 * 1000);
-    assert.match(PAGE, /Open for 7 days\. Cancel any time\./);
+    assert.match(PAGE, /t\('swap\.limitNote'\)/);
+    const words = read('lib', 'i18n', 'swap.ts');
+    assert.match(words, /'swap\.limitNote': 'Checked every few seconds\. Open for 7 days\. Cancel any time\.',/);
+    assert.match(words, /'swap\.limitNote': '[^']*Berlaku 7 hari\./);
   });
 });

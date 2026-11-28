@@ -88,6 +88,9 @@ describe('translated screens text', () => {
     'components/WalletScan.tsx',
     'components/ComingSoon.tsx',
     'components/CopyButton.tsx',
+    'app/dashboard/swap/page.tsx',
+    'components/AmmoraSwapPanel.tsx',
+    'components/PinField.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {

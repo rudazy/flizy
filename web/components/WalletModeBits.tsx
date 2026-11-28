@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useSyncExternalStore } from 'react';
 import { useExternalWallet } from './ExternalWalletProvider';
 import { useDashboard } from './DashboardProvider';
+import { useLocale } from './LocaleProvider';
 import { isWalletModePath, WALLET_MODE_HOME } from '../lib/walletMode';
 import { shortAddress } from '../lib/walletChain';
 
@@ -205,6 +206,7 @@ export function useTradeWallet(): OutsideWallet | null {
  */
 export function TradeWalletSwitch({ disabled = false, className = '' }: { disabled?: boolean; className?: string }) {
   const { data } = useDashboard();
+  const { t } = useLocale();
   const wallet = useExternalWallet();
   const own = useTradeFromOwn();
   if (!data || !wallet?.address) return null;
@@ -214,10 +216,10 @@ export function TradeWalletSwitch({ disabled = false, className = '' }: { disabl
     }`;
   return (
     <div className={`grid gap-1 ${className}`}>
-      <span className="font-sans text-[11px] uppercase tracking-[0.16em] text-[#8d867c]">Trade from</span>
-      <div className="flex gap-1 rounded-[10px] border border-[#2a2b30] bg-[#0f0f10] p-1" role="group" aria-label="Trade from">
+      <span className="font-sans text-[11px] uppercase tracking-[0.16em] text-[#8d867c]">{t('trade.from')}</span>
+      <div className="flex gap-1 rounded-[10px] border border-[#2a2b30] bg-[#0f0f10] p-1" role="group" aria-label={t('trade.from')}>
         <button type="button" className={option(!own)} aria-pressed={!own} disabled={disabled} onClick={() => setTradeFromOwnWallet(false)}>
-          Flizy wallet
+          {t('receiptPage.flizyWallet')}
         </button>
         <button type="button" className={option(own)} aria-pressed={own} disabled={disabled} onClick={() => setTradeFromOwnWallet(true)}>
           <span className="font-mono">{shortAddress(wallet.address)}</span>

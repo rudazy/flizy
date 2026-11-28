@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { announceTx } from '../lib/txSignal';
 import { ArrowLeftIcon } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
 
 /**
  * The swap screen on the Ammora venue: buy or sell one Ammora token against
@@ -16,7 +17,8 @@ import { ArrowLeftIcon } from './ExploreIcons';
  * Ammora source label.
  * On testnet an Ammora swap takes no PIN, like a Flizy swap. The swap goes
  * through /api/swap/execute and Flizy's own executor. Back returns to
- * the Ammora launches view.
+ * the Ammora launches view. Words are in the reader's UI language; the fee's
+ * label is Ammora's, as the server sends it.
  */
 
 type TokenView = { address: string; symbol: string; name: string; tradable: boolean; label: string };
@@ -33,6 +35,10 @@ const QUOTE_DEBOUNCE_MS = 400;
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
 export function AmmoraSwapPanel({ initialToken }: { initialToken: string | null }) {
+  const { t } = useLocale();
+  // Read inside the quote callback without making a language change fetch a new quote.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [tokens, setTokens] = useState<TokenView[] | null>(null);
   const [token, setToken] = useState(initialToken || '');
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
@@ -70,25 +76,25 @@ export function AmmoraSwapPanel({ initialToken }: { initialToken: string | null 
       if (mine !== seq.current) return;
       if (!res.ok) {
         setQuote(null);
-        setError(body.error || 'Could not get an Ammora quote.');
+        setError(body.error || tRef.current('ammora.errQuote'));
         return;
       }
       setQuote(body);
       setQuoteFor(`${side}|${token}|${amount}`);
     } catch {
-      if (mine === seq.current) setError('Could not get an Ammora quote.');
+      if (mine === seq.current) setError(tRef.current('ammora.errQuote'));
     }
   }, [side, token, amount]);
 
   useEffect(() => {
-    const t = setTimeout(loadQuote, QUOTE_DEBOUNCE_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(loadQuote, QUOTE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
   }, [loadQuote]);
 
   // A quote counts only for the inputs it was made for.
   const shown = quote && quoteFor === inputs ? quote : null;
-  const selected = (tokens || []).find((t) => t.address.toLowerCase() === token.toLowerCase());
-  const symbol = shown?.token.symbol || selected?.symbol || 'token';
+  const selected = (tokens || []).find((item) => item.address.toLowerCase() === token.toLowerCase());
+  const symbol = shown?.token.symbol || selected?.symbol || t('ammora.tokenWord');
 
   async function swap() {
     if (!shown || busy) return;
@@ -111,14 +117,14 @@ export function AmmoraSwapPanel({ initialToken }: { initialToken: string | null 
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body.error || 'Swap failed');
+        setError(body.error || t('swap.errSwap'));
         return;
       }
       setExplorerUrl(body.explorerUrl || '');
       announceTx();
       loadQuote();
     } catch {
-      setError('Swap failed');
+      setError(t('swap.errSwap'));
     } finally {
       setBusy(false);
     }
@@ -131,34 +137,34 @@ export function AmmoraSwapPanel({ initialToken }: { initialToken: string | null 
         className="hit-y-44 inline-flex h-[36px] w-fit items-center gap-[8px] rounded-[8px] border border-[#2a2b30] bg-[#141416] px-[12px] font-sans text-[12px] font-medium text-white no-underline hover:border-[#6e2c72]"
       >
         <ArrowLeftIcon size={14} />
-        Back to Ammora launches
+        {t('ammora.back')}
       </Link>
       <div>
         <h2 id="ammora-swap" className="m-0 font-sans text-[15px] font-bold text-white">
-          Swap on Ammora
+          {t('ammora.title')}
         </h2>
         <p className="m-0 mt-[4px] font-sans text-[10.4px] text-[#a9a9a9]">
-          Ammora is a separate venue on GIWA. Flizy has not reviewed these tokens. <Link href="/dashboard/swap">Back to Flizy swap</Link>
+          {t('ammora.note')} <Link href="/dashboard/swap">{t('ammora.backFlizy')}</Link>
         </p>
       </div>
 
       <label className="grid gap-[6px] font-sans text-[10px] text-[#e6e6e6]">
-        Token
+        {t('ammora.tokenField')}
         <select
           value={token}
           onChange={(e) => setToken(e.target.value)}
           className="h-[36px] rounded-[5px] border border-[#2a2b30] bg-[#0d0d0e] px-[10px] text-[11px] text-white"
         >
           {token && !selected ? <option value={token}>{short(token)}</option> : null}
-          {(tokens || []).map((t) => (
-            <option key={t.address} value={t.address}>
-              {t.label}
+          {(tokens || []).map((item) => (
+            <option key={item.address} value={item.address}>
+              {item.label}
             </option>
           ))}
         </select>
       </label>
 
-      <div className="flex gap-[8px]" role="group" aria-label="Buy or sell">
+      <div className="flex gap-[8px]" role="group" aria-label={t('ammora.side')}>
         {(['buy', 'sell'] as const).map((s) => (
           <button
             key={s}
@@ -169,13 +175,13 @@ export function AmmoraSwapPanel({ initialToken }: { initialToken: string | null 
               side === s ? 'border-sun text-sun' : 'border-[#2a2b30] text-[#d6d6d6]'
             }`}
           >
-            {s === 'buy' ? `Buy ${symbol} with ETH` : `Sell ${symbol} for ETH`}
+            {s === 'buy' ? t('ammora.buyWith', { symbol }) : t('ammora.sellFor', { symbol })}
           </button>
         ))}
       </div>
 
       <label className="grid gap-[6px] font-sans text-[10px] text-[#e6e6e6]">
-        {side === 'buy' ? 'You pay (ETH)' : `You pay (${symbol})`}
+        {t('ammora.youPay', { unit: side === 'buy' ? 'ETH' : symbol })}
         <input
           inputMode="decimal"
           value={amount}
@@ -186,20 +192,20 @@ export function AmmoraSwapPanel({ initialToken }: { initialToken: string | null 
 
       {shown ? (
         <dl className="m-0 grid gap-[6px] rounded-[6px] border border-[#1f1f22] bg-[#0c0c0d] px-[14px] py-[12px] font-sans text-[10.4px]">
-          <Row label="You receive (about)" value={`${shown.amountOut} ${side === 'buy' ? symbol : 'ETH'}`} />
-          <Row label="Minimum received" value={`${shown.amountOutMin} ${side === 'buy' ? symbol : 'ETH'}`} />
+          <Row label={t('ammora.receiveAbout')} value={`${shown.amountOut} ${side === 'buy' ? symbol : 'ETH'}`} />
+          <Row label={t('ammora.minReceived')} value={`${shown.amountOutMin} ${side === 'buy' ? symbol : 'ETH'}`} />
           <Row label={shown.fee.label} value={`${shown.fee.amountEth} ETH${shown.fee.rate ? ` (${shown.fee.rate})` : ''}`} />
-          <Row label="Price impact" value={shown.priceImpact === 'unavailable' ? 'Unavailable from Ammora' : shown.priceImpact} />
-          <Row label="Token" value={shown.token.label} />
-          <Row label="Contract" value={shown.token.address} mono />
-          <Row label="Flizy fee" value="None on Ammora swaps" />
+          <Row label={t('ammora.impact')} value={shown.priceImpact === 'unavailable' ? t('ammora.impactNone') : shown.priceImpact} />
+          <Row label={t('ammora.tokenField')} value={shown.token.label} />
+          <Row label={t('ammora.contract')} value={shown.token.address} mono />
+          <Row label={t('ammora.flizyFee')} value={t('ammora.noFee')} />
         </dl>
       ) : null}
 
       {error ? <p className="alert alert-warn m-0 text-sm">{error}</p> : null}
       {explorerUrl ? (
         <p className="alert alert-ok m-0 text-sm">
-          Confirmed on-chain.{' '}
+          {t('swap.confirmed')}{' '}
           <a href={explorerUrl} target="_blank" rel="noreferrer" className="break-all">
             {explorerUrl}
           </a>
@@ -211,7 +217,7 @@ export function AmmoraSwapPanel({ initialToken }: { initialToken: string | null 
         onClick={() => void swap()}
         className="h-[40px] rounded-[5px] bg-sun font-sans text-[12px] font-semibold text-black disabled:opacity-50"
       >
-        {busy ? 'Swapping...' : side === 'buy' ? `Buy ${symbol} on Ammora` : `Sell ${symbol} on Ammora`}
+        {busy ? t('swap.swapping') : side === 'buy' ? t('ammora.buyOn', { symbol }) : t('ammora.sellOn', { symbol })}
       </button>
     </section>
   );
