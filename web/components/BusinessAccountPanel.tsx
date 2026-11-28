@@ -1,8 +1,12 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUSINESS_FEE_SUMMARY, BUSINESS_TERM_HEADINGS } from '../lib/businessTerms.ts';
 import { ClockIcon, LayersIcon, PeopleIcon, PercentIcon, PowerIcon, StoreIcon } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
+import { DATE_LOCALE, type LocaleCode } from '../lib/locale';
+import { hasOwnText, type MessageKey } from '../lib/i18n/messages';
+import { BUSINESS_TERMS_TRANSLATED } from '../lib/i18n/business';
 
 type BusinessView = {
   isBusiness: boolean;
@@ -10,10 +14,10 @@ type BusinessView = {
   terms: { version: string; lines: string[] };
 };
 
-function day(iso: string | null): string {
+function day(iso: string | null, locale: LocaleCode): string {
   if (!iso) return '';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(DATE_LOCALE[locale], { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** One icon per terms line, in the order of BUSINESS_TERMS. */
@@ -32,8 +36,16 @@ const CARD = 'rounded-[10px] border border-chrome-line bg-[#0e0e0f]';
  * Account > Business: what Business costs, the business terms in plain words,
  * and the switch (/api/account/business). Turning it on needs the terms
  * accepted; turning it off is asked once more, then done.
+ *
+ * In another UI language the terms are shown translated only when this exact
+ * version is (lib/i18n/business.ts), with a note that the English applies and
+ * the English a tap away. Otherwise they are shown in English.
  */
 export function BusinessAccountPanel() {
+  const { t, locale } = useLocale();
+  // Read inside the first load without making a language change fetch again.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [view, setView] = useState<BusinessView | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [confirmOff, setConfirmOff] = useState(false);
@@ -46,10 +58,10 @@ export function BusinessAccountPanel() {
       .then(async (res) => {
         const body = await res.json().catch(() => ({}));
         if (!live) return;
-        if (!res.ok) setMsg(body.error || 'Could not load Business. Try again shortly.');
+        if (!res.ok) setMsg(body.error || tRef.current('business.errLoad'));
         else setView(body);
       })
-      .catch(() => live && setMsg('Could not load Business. Try again shortly.'));
+      .catch(() => live && setMsg(tRef.current('business.errLoad')));
     return () => {
       live = false;
     };
@@ -70,14 +82,14 @@ export function BusinessAccountPanel() {
         // Changed terms come back with the current ones, to read again.
         if (body.terms) setView({ ...view, terms: body.terms });
         setAgreed(false);
-        setMsg(body.error || 'Could not save. Try again.');
+        setMsg(body.error || t('business.errSave'));
         return;
       }
       setView(body);
       setAgreed(false);
       setConfirmOff(false);
     } catch {
-      setMsg('Could not save. Try again.');
+      setMsg(t('business.errSave'));
     } finally {
       setBusy(false);
     }
@@ -86,9 +98,13 @@ export function BusinessAccountPanel() {
   const on = Boolean(view?.isBusiness);
   // Headings and icons name the lines only while they line up with them.
   const named = view ? view.terms.lines.length === BUSINESS_TERM_HEADINGS.length : false;
+  // A translation only of the version it was written for; the English is what is agreed.
+  const translated =
+    Boolean(view && named && view.terms.version === BUSINESS_TERMS_TRANSLATED) && locale !== 'en' && hasOwnText(locale, 'business.term.1');
+  const lines = view ? (translated ? view.terms.lines.map((_, i) => t(`business.term.${i + 1}` as MessageKey)) : view.terms.lines) : [];
 
   return (
-    <section role="tabpanel" className="flex grow flex-col gap-4 font-sans md:grow-0">
+    <section role="tabpanel" lang={locale} className="flex grow flex-col gap-4 font-sans md:grow-0">
       <div className="relative overflow-hidden rounded-[10px] border border-sun/25 bg-[linear-gradient(135deg,#16140d_0%,#0e0d0a_60%,#0b0a09_100%)] p-5">
         <span
           aria-hidden
@@ -97,23 +113,23 @@ export function BusinessAccountPanel() {
         <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_88%_35%,rgba(247,208,71,0.10),transparent_55%)]" />
         <div className="relative">
           <p className="m-0 text-[11px] font-semibold uppercase tracking-[0.28em] text-sun">
-            Business
-            {on ? <span className="ml-2 rounded-[4px] border border-sun/40 bg-sun-wash px-2 py-0.5 text-[10px] tracking-normal">On</span> : null}
+            {t('business.kicker')}
+            {on ? <span className="ml-2 rounded-[4px] border border-sun/40 bg-sun-wash px-2 py-0.5 text-[10px] tracking-normal">{t('business.on')}</span> : null}
           </p>
-          <h2 className="m-0 mt-2 text-[22px] font-semibold leading-tight tracking-wide text-paper sm:text-[28px]">Get paid for what you sell</h2>
+          <h2 className="m-0 mt-2 text-[22px] font-semibold leading-tight tracking-wide text-paper sm:text-[28px]">{t('business.title')}</h2>
         </div>
         <div className="relative flex items-center gap-4">
           <div className="min-w-0 flex-1">
             <p className="m-0 mt-2 text-sm leading-relaxed text-[#bdb6ab]">
-              Accept payments from your customers with low fees and full transparency.
+              {t('business.intro')}
             </p>
             <div className="mt-4 grid max-w-[320px] grid-cols-2 rounded-[8px] border border-chrome-line bg-[#0d0c0a]">
               <div className="px-4 py-3">
-                <p className="m-0 text-xs text-[#bdb6ab]">Flizy fee</p>
+                <p className="m-0 text-xs text-[#bdb6ab]">{t('ammora.flizyFee')}</p>
                 <p className="m-0 mt-1 font-sans text-2xl font-semibold text-sun">{BUSINESS_FEE_SUMMARY.fee}</p>
               </div>
               <div className="border-l border-chrome-line px-4 py-3">
-                <p className="m-0 text-xs text-[#bdb6ab]">Minimum fee</p>
+                <p className="m-0 text-xs text-[#bdb6ab]">{t('business.minFee')}</p>
                 <p className="m-0 mt-1 font-sans text-2xl font-semibold text-paper">{BUSINESS_FEE_SUMMARY.minimum}</p>
               </div>
             </div>
@@ -129,46 +145,59 @@ export function BusinessAccountPanel() {
 
       {!view ? (
         <div className={`${CARD} p-4`}>
-          <p className="m-0 text-sm text-muted">{msg || 'Loading...'}</p>
+          <p className="m-0 text-sm text-muted">{msg || t('common.loading')}</p>
         </div>
       ) : (
         <>
           <div className={`${CARD} p-4`}>
-            <h3 className="m-0 font-sans text-lg font-semibold tracking-wide text-paper">{on ? 'Your business terms' : 'Business terms'}</h3>
+            <h3 className="m-0 font-sans text-lg font-semibold tracking-wide text-paper">{on ? t('business.yourTerms') : t('business.terms')}</h3>
             <ul className="m-0 mt-3 grid list-none divide-y divide-chrome-line border-t border-chrome-line p-0">
-              {view.terms.lines.map((line, i) => (
+              {lines.map((line, i) => (
                 <li key={line} className="flex items-start gap-4 py-3">
                   <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-sun/15 bg-sun-wash text-sun">
                     {named ? TERM_ICONS[i] : <span className="h-1.5 w-1.5 rounded-full bg-sun" />}
                   </span>
                   <span className="min-w-0">
-                    {named ? <span className="block text-sm font-semibold text-paper">{BUSINESS_TERM_HEADINGS[i]}</span> : null}
+                    {named ? <span className="block text-sm font-semibold text-paper">{t(`business.heading.${i + 1}` as MessageKey)}</span> : null}
                     <span className={`block text-[13px] leading-relaxed ${named ? 'text-[#bdb6ab]' : 'text-paper'}`}>{line}</span>
                   </span>
                 </li>
               ))}
             </ul>
+            {translated ? (
+              <>
+                <p className="m-0 mt-1 text-xs text-muted">{t('business.englishApplies')}</p>
+                <details className="mt-2 text-xs text-muted">
+                  <summary className="hit-y-44 cursor-pointer text-sun">{t('business.showEnglish')}</summary>
+                  <ul lang="en" className="m-0 mt-2 grid list-disc gap-1 pl-5">
+                    {view.terms.lines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </details>
+              </>
+            ) : null}
           </div>
 
           <div className={`${CARD} grid gap-4 p-4`}>
             {on ? (
               <>
-                <p className="m-0 text-sm text-paper">Business is on{view.since ? ` since ${day(view.since)}` : ''}.</p>
+                <p className="m-0 text-sm text-paper">{view.since ? t('business.isOnSince', { date: day(view.since, locale) }) : t('business.isOn')}</p>
                 {confirmOff ? (
                   <div className="grid gap-3">
-                    <p className="m-0 text-sm text-paper">Turn Business off? Payments you receive after this are not charged the business fee.</p>
+                    <p className="m-0 text-sm text-paper">{t('business.offConfirm')}</p>
                     <div className="grid grid-cols-2 gap-3">
                       <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setConfirmOff(false)}>
-                        Keep it on
+                        {t('business.keepOn')}
                       </button>
                       <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save(false)}>
-                        {busy ? 'Saving...' : 'Turn off'}
+                        {busy ? t('account.backgroundSaving') : t('business.turnOff')}
                       </button>
                     </div>
                   </div>
                 ) : (
                   <button type="button" className="btn btn-ghost w-full" disabled={busy} onClick={() => setConfirmOff(true)}>
-                    Turn Business off
+                    {t('business.turnOffFull')}
                   </button>
                 )}
               </>
@@ -182,10 +211,10 @@ export function BusinessAccountPanel() {
                     disabled={busy}
                     onChange={(e) => setAgreed(e.target.checked)}
                   />
-                  <span>I have read these terms and agree to them.</span>
+                  <span>{t('business.agree')}</span>
                 </label>
                 <button type="button" className="btn btn-primary w-full" disabled={busy || !agreed} onClick={() => void save(true)}>
-                  {busy ? 'Saving...' : 'Turn Business on'}
+                  {busy ? t('account.backgroundSaving') : t('business.turnOn')}
                 </button>
               </>
             )}

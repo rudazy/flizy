@@ -1,7 +1,10 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDownIcon, GiftIcon, InfoIcon, StoreIcon, SwapArrowsIcon, UserPlusIcon, WalletIcon } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
+import { DATE_LOCALE, type LocaleCode } from '../lib/locale';
+import type { MessageKey } from '../lib/i18n/messages';
 
 /** What an entry was for (lib/rewardsView.js entryKind). */
 type EntryKind = 'swap' | 'payment' | 'referral' | 'business' | 'adjustment';
@@ -14,9 +17,9 @@ type RewardsView = {
   howToEarn: string;
 };
 
-function day(iso: string): string {
+function day(iso: string, locale: LocaleCode): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(DATE_LOCALE[locale], { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 const ICONS: Record<EntryKind, ReactNode> = {
@@ -28,18 +31,42 @@ const ICONS: Record<EntryKind, ReactNode> = {
 };
 
 /** The activity filter: which entry kinds each choice shows. */
-const FILTERS: ReadonlyArray<{ id: string; label: string; kinds: readonly EntryKind[] | null }> = [
-  { id: 'all', label: 'All activity', kinds: null },
-  { id: 'cashback', label: 'Cashback', kinds: ['swap', 'payment'] },
-  { id: 'referral', label: 'Referrals', kinds: ['referral'] },
-  { id: 'business', label: 'Business', kinds: ['business'] },
+const FILTERS: ReadonlyArray<{ id: string; label: MessageKey; kinds: readonly EntryKind[] | null }> = [
+  { id: 'all', label: 'rewards.filter.all', kinds: null },
+  { id: 'cashback', label: 'rewards.filter.cashback', kinds: ['swap', 'payment'] },
+  { id: 'referral', label: 'rewards.filter.referral', kinds: ['referral'] },
+  { id: 'business', label: 'business.kicker', kinds: ['business'] },
 ];
+
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
+
+/**
+ * An entry's words in the reader's language, from its kind. The server words it
+ * the same way in English (lib/rewardsView.js entryLabel); a referral keeps the
+ * @username the server put after the colon.
+ */
+function entryText(kind: EntryKind, label: string, t: T): string {
+  if (kind === 'swap') return t('rewards.cashSwap');
+  if (kind === 'payment') return t('rewards.cashPayment');
+  if (kind === 'business') return t('rewards.business');
+  if (kind === 'referral') {
+    const who = /: (@[a-z0-9]+)$/i.exec(label)?.[1];
+    return who ? t('rewards.referralFrom', { who }) : t('rewards.referral');
+  }
+  return t('rewards.adjustment');
+}
 
 /**
  * Account > Rewards: the points balance and the latest entries
- * (/api/account/rewards). Read only.
+ * (/api/account/rewards). Read only. The note and how-to-earn line are the
+ * server's fixed English (lib/rewardsView.js); the page shows them from the
+ * same keys in the reader's language.
  */
 export function RewardsPanel() {
+  const { t, locale } = useLocale();
+  // Read inside the first load without making a language change fetch again.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [view, setView] = useState<RewardsView | null>(null);
   const [msg, setMsg] = useState('');
   const [filter, setFilter] = useState('all');
@@ -50,10 +77,10 @@ export function RewardsPanel() {
       .then(async (res) => {
         const body = await res.json().catch(() => ({}));
         if (!live) return;
-        if (!res.ok) setMsg(body.error || 'Could not load your rewards. Try again shortly.');
+        if (!res.ok) setMsg(body.error || tRef.current('rewards.errLoad'));
         else setView(body);
       })
-      .catch(() => live && setMsg('Could not load your rewards. Try again shortly.'));
+      .catch(() => live && setMsg(tRef.current('rewards.errLoad')));
     return () => {
       live = false;
     };
@@ -63,16 +90,16 @@ export function RewardsPanel() {
   const shown = view ? view.entries.filter((e) => !kinds || kinds.includes(e.kind)) : [];
 
   return (
-    <section role="tabpanel" className="flex grow flex-col gap-4 font-sans md:grow-0">
+    <section role="tabpanel" lang={locale} className="flex grow flex-col gap-4 font-sans md:grow-0">
       <header className="px-1 pt-2">
-        <p className="m-0 font-sans text-[11px] font-medium uppercase tracking-[0.22em] text-[#bdb6ab]">Rewards</p>
-        <h2 className="m-0 mt-2 font-sans text-[26px] font-semibold leading-tight tracking-wide text-paper">Your rewards</h2>
-        <p className="m-0 mt-1 text-sm text-muted">Points you earn from Flizy fees.</p>
+        <p className="m-0 font-sans text-[11px] font-medium uppercase tracking-[0.22em] text-[#bdb6ab]">{t('rewards.kicker')}</p>
+        <h2 className="m-0 mt-2 font-sans text-[26px] font-semibold leading-tight tracking-wide text-paper">{t('rewards.title')}</h2>
+        <p className="m-0 mt-1 text-sm text-muted">{t('rewards.sub')}</p>
       </header>
 
       {!view ? (
         <div className="rounded-[10px] border border-chrome-line bg-[#0e0e0f] p-4">
-          <p className="m-0 text-sm text-muted">{msg || 'Loading...'}</p>
+          <p className="m-0 text-sm text-muted">{msg || t('common.loading')}</p>
         </div>
       ) : (
         <>
@@ -83,23 +110,23 @@ export function RewardsPanel() {
             />
             <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_40%,rgba(247,208,71,0.10),transparent_55%)]" />
             <div className="relative">
-              <p className="m-0 text-sm text-[#bdb6ab]">Total balance</p>
+              <p className="m-0 text-sm text-[#bdb6ab]">{t('rewards.total')}</p>
               <p className="m-0 mt-1 break-all font-sans text-[40px] font-semibold leading-tight tracking-wide text-paper">
-                {view.points} <span className="text-lg font-normal text-muted">points</span>
+                {view.points} <span className="text-lg font-normal text-muted">{t('rewards.points')}</span>
               </p>
               <p className="m-0 mt-3 inline-flex items-center gap-2 rounded-[8px] border border-chrome-line bg-[#0d0c0a] px-3 py-1.5 text-xs text-[#d0c9be]">
                 <InfoIcon size={16} />
-                {view.note}
+                {t('rewards.note')}
               </p>
             </div>
           </div>
 
           <div className="rounded-[10px] border border-chrome-line bg-[#0e0e0f] p-4">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="m-0 font-sans text-lg font-semibold tracking-wide text-paper">Recent activity</h3>
+              <h3 className="m-0 font-sans text-lg font-semibold tracking-wide text-paper">{t('rewards.recent')}</h3>
               {view.entries.length ? (
                 <label className="relative shrink-0">
-                  <span className="sr-only">Show</span>
+                  <span className="sr-only">{t('swap.show')}</span>
                   <select
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
@@ -107,7 +134,7 @@ export function RewardsPanel() {
                   >
                     {FILTERS.map((f) => (
                       <option key={f.id} value={f.id}>
-                        {f.label}
+                        {t(f.label)}
                       </option>
                     ))}
                   </select>
@@ -118,8 +145,8 @@ export function RewardsPanel() {
 
             {!view.entries.length ? (
               <div className="mt-3 grid gap-1 text-sm">
-                <p className="m-0 text-paper">No rewards yet.</p>
-                <p className="m-0 text-muted">{view.howToEarn}</p>
+                <p className="m-0 text-paper">{t('rewards.none')}</p>
+                <p className="m-0 text-muted">{t('rewards.howToEarn')}</p>
               </div>
             ) : shown.length ? (
               <ul className="m-0 mt-4 grid list-none gap-2 p-0">
@@ -129,20 +156,19 @@ export function RewardsPanel() {
                       {ICONS[e.kind] || ICONS.adjustment}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-paper">{e.label}</span>
-                      <span className="block text-xs text-muted">{day(e.at)}</span>
+                      <span className="block truncate text-sm font-medium text-paper">{entryText(e.kind, e.label, t)}</span>
+                      <span className="block text-xs text-muted">{day(e.at, locale)}</span>
                     </span>
                     <span className="shrink-0 text-sm font-medium text-sun">
-                      {e.points.startsWith('-') ? '' : '+'}
-                      {e.points} points
+                      {t('rewards.pointsValue', { points: `${e.points.startsWith('-') ? '' : '+'}${e.points}` })}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="m-0 mt-3 text-sm text-muted">Nothing of this kind in your latest rewards.</p>
+              <p className="m-0 mt-3 text-sm text-muted">{t('rewards.noneOfKind')}</p>
             )}
-            {view.more ? <p className="m-0 mt-3 text-xs text-muted">Showing your latest rewards.</p> : null}
+            {view.more ? <p className="m-0 mt-3 text-xs text-muted">{t('rewards.latest')}</p> : null}
           </div>
         </>
       )}

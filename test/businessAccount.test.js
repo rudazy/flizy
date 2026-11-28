@@ -80,7 +80,8 @@ describe('the panel and the page', () => {
   it('turns Business on only once the terms are agreed, sending the version it showed', () => {
     assert.match(panel, /disabled=\{busy \|\| !agreed\} onClick=\{\(\) => void save\(true\)\}/);
     assert.match(panel, /\{ on: true, termsVersion: view\.terms\.version \}/);
-    assert.match(panel, /I have read these terms and agree to them\./);
+    assert.match(panel, /t\('business\.agree'\)/);
+    assert.match(read('web/lib/i18n/business.ts'), /'business\.agree': 'I have read these terms and agree to them\.',/);
   });
 
   it('asks once more before turning it off', () => {

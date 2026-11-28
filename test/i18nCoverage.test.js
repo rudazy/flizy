@@ -91,6 +91,8 @@ describe('translated screens text', () => {
     'app/dashboard/swap/page.tsx',
     'components/AmmoraSwapPanel.tsx',
     'components/PinField.tsx',
+    'components/BusinessAccountPanel.tsx',
+    'components/RewardsPanel.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {
@@ -114,5 +116,36 @@ describe('payer screens layout', () => {
   it('holds the Balances cards to the screen, so a longer subtitle truncates', () => {
     const balances = require('fs').readFileSync(path.join(__dirname, '..', 'web', 'components', 'WalletBalances.tsx'), 'utf8');
     assert.ok(balances.includes('<div className="grid grid-cols-[minmax(0,1fr)] gap-[12.5px]">'));
+  });
+});
+
+describe('Business and Rewards words match what the server says', () => {
+  let M;
+  let B;
+  let T;
+  const R = require('../lib/rewardsView.js');
+  before(async () => {
+    M = await import(pathToFileURL(path.join(I18N, 'messages.ts')).href);
+    B = await import(pathToFileURL(path.join(I18N, 'business.ts')).href);
+    T = await import(pathToFileURL(path.join(__dirname, '..', 'web', 'lib', 'businessTerms.ts')).href);
+  });
+
+  it('translates the business terms of the current version, line for line', () => {
+    // A new version of the terms fails here until its translation is written.
+    assert.equal(B.BUSINESS_TERMS_TRANSLATED, T.BUSINESS_TERMS_VERSION);
+    T.BUSINESS_TERMS.forEach((line, i) => assert.equal(M.en[`business.term.${i + 1}`], line, `term ${i + 1}`));
+    T.BUSINESS_TERM_HEADINGS.forEach((heading, i) => assert.equal(M.en[`business.heading.${i + 1}`], heading, `heading ${i + 1}`));
+    assert.equal(M.en[`business.term.${T.BUSINESS_TERMS.length + 1}`], undefined);
+  });
+
+  it('words rewards as lib/rewardsView.js does', () => {
+    assert.equal(M.en['rewards.note'], R.TESTNET_NOTE);
+    assert.equal(M.en['rewards.howToEarn'], R.HOW_TO_EARN);
+    assert.equal(M.en['rewards.cashSwap'], R.entryLabel({ kind: 'cashback' }, 'swap'));
+    assert.equal(M.en['rewards.cashPayment'], R.entryLabel({ kind: 'cashback' }, 'payment'));
+    assert.equal(M.en['rewards.referral'], R.entryLabel({ kind: 'referral' }));
+    assert.equal(M.t('en', 'rewards.referralFrom', { who: '@ana' }), R.entryLabel({ kind: 'referral' }, null, 'ana'));
+    assert.equal(M.en['rewards.business'], R.entryLabel({ kind: 'merchant' }));
+    assert.equal(M.en['rewards.adjustment'], R.entryLabel({ kind: 'other' }));
   });
 });

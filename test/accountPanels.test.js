@@ -77,7 +77,8 @@ describe('reward entries', () => {
     for (const kind of ['swap', 'payment', 'referral', 'business']) {
       assert.match(panel, new RegExp(`kinds: \\[[^\\]]*'${kind}'`), kind);
     }
-    assert.match(panel, /\{ id: 'all', label: 'All activity', kinds: null \}/);
+    assert.match(panel, /\{ id: 'all', label: 'rewards\.filter\.all', kinds: null \}/);
+    assert.match(read('web/lib/i18n/business.ts'), /'rewards\.filter\.all': 'All activity',/);
     assert.match(panel, /fetch\('\/api\/account\/rewards', \{ cache: 'no-store' \}\)/);
   });
 });

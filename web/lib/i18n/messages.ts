@@ -12,11 +12,12 @@ import { payEn, payKo, payZh, payId } from './pay.ts';
 import { payerEn, payerId, type PayerKey } from './payer.ts';
 import { walletEn, walletId, type WalletKey } from './wallet.ts';
 import { swapEn, swapId, type SwapKey } from './swap.ts';
+import { businessEn, businessId, type BusinessKey } from './business.ts';
 
 export type MessageKey = keyof typeof en;
 
 /** Keys Korean and Chinese carry. The rest fall back to English for them. */
-type KoZhKey = Exclude<MessageKey, PayerKey | WalletKey | SwapKey>;
+type KoZhKey = Exclude<MessageKey, PayerKey | WalletKey | SwapKey | BusinessKey>;
 
 const en = {
   // Auth
@@ -106,6 +107,7 @@ const en = {
   ...payerEn,
   ...walletEn,
   ...swapEn,
+  ...businessEn,
 } as const;
 
 const ko: Record<KoZhKey, string> = {
@@ -354,6 +356,7 @@ const id: Record<MessageKey, string> = {
   ...payerId,
   ...walletId,
   ...swapId,
+  ...businessId,
 };
 
 const TABLE: Record<LocaleCode, Partial<Record<MessageKey, string>>> = {
@@ -369,6 +372,11 @@ export function t(locale: LocaleCode, key: MessageKey, vars?: Record<string, str
   // One pass, values inserted as written: a typed amount such as "1$&" or "{unit}"
   // is shown as typed, never read as a replacement pattern or filled again.
   return s.replace(/\{(\w+)\}/g, (slot, name: string) => (Object.hasOwn(vars, name) ? vars[name] : slot));
+}
+
+/** Whether a language has its own text for a key, rather than the English t() falls back to. */
+export function hasOwnText(locale: LocaleCode, key: MessageKey): boolean {
+  return Object.hasOwn(TABLE[locale], key);
 }
 
 export { en, id };
