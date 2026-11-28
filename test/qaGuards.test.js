@@ -172,7 +172,8 @@ describe('history after a transaction', () => {
   it('shows a placeholder, not a zero, while the wallet loads', () => {
     const wallet = read('web/components/WalletBalances.tsx');
     assert.doesNotMatch(wallet, /: '0\.000000'\}/);
-    assert.match(wallet, /aria-label="Loading balance"/);
+    assert.match(wallet, /aria-label=\{t\('balances\.loading'\)\}/);
+    assert.match(read('web/lib/i18n/wallet.ts'), /'balances\.loading': 'Loading balance',/);
   });
 });
 

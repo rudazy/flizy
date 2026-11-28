@@ -2,20 +2,28 @@
  * How History draws a row: its filter, title, status pill and day group.
  * Pure (no React, no fetch), so test/historyView.test.js loads it directly and
  * the Wallet slide and the History tab, which share ActivityPanels, agree.
+ *
+ * Each label has a message key (lib/i18n/wallet.ts): the screen shows the key
+ * in the reader's language, and the English label here is that key's English.
  */
 
 import type { ActivityItem, TransferRow } from './dashboardTypes';
+import { t, type MessageKey } from './i18n/messages.ts';
 
 export type HistoryFilter = 'all' | 'send' | 'receive' | 'swap' | 'claim' | 'nft';
 
-export const HISTORY_FILTERS: Array<{ id: HistoryFilter; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'send', label: 'Send' },
-  { id: 'receive', label: 'Receive' },
-  { id: 'swap', label: 'Swap' },
-  { id: 'claim', label: 'Claim' },
-  { id: 'nft', label: 'NFT' },
-];
+export const HISTORY_FILTER_KEY: Record<HistoryFilter, MessageKey> = {
+  all: 'history.filter.all',
+  send: 'history.filter.send',
+  receive: 'history.filter.receive',
+  swap: 'history.filter.swap',
+  claim: 'history.filter.claim',
+  nft: 'history.filter.nft',
+};
+
+export const HISTORY_FILTERS: Array<{ id: HistoryFilter; label: string }> = (
+  ['all', 'send', 'receive', 'swap', 'claim', 'nft'] as const
+).map((id) => ({ id, label: t('en', HISTORY_FILTER_KEY[id]) }));
 
 /** The row's filter. Older responses without a category fall back to the row type. */
 export function categoryOf(row: ActivityItem): Exclude<HistoryFilter, 'all'> {
@@ -32,16 +40,65 @@ export function matchesFilter(row: ActivityItem, filter: HistoryFilter): boolean
 
 export type Tone = 'good' | 'pending' | 'bad' | 'neutral';
 
+/** The pill's key and tone. A status it does not know has no key: the screen shows it as written. */
+export function statusPillKey(status: string): { key: MessageKey | null; tone: Tone } {
+  const s = String(status || '').toLowerCase();
+  if (['confirmed', 'success', 'succeeded', 'completed', 'complete', 'sent'].includes(s)) return { key: 'history.status.confirmed', tone: 'good' };
+  if (s === 'claimed') return { key: 'history.status.claimed', tone: 'good' };
+  if (['pending', 'processing', 'held', 'submitted', 'queued'].includes(s)) return { key: 'history.status.pending', tone: 'pending' };
+  if (['failed', 'error', 'reverted'].includes(s)) return { key: 'history.status.failed', tone: 'bad' };
+  if (s === 'cancelled' || s === 'canceled' || s === 'refunded') return { key: 'history.status.refunded', tone: 'neutral' };
+  if (s === 'expired') return { key: 'history.status.expired', tone: 'neutral' };
+  return { key: s ? null : 'history.status.unknown', tone: 'neutral' };
+}
+
 /** The pill on the right: words a person reads, with a tone. */
 export function statusPill(status: string): { label: string; tone: Tone } {
+  const { key, tone } = statusPillKey(status);
   const s = String(status || '').toLowerCase();
-  if (['confirmed', 'success', 'succeeded', 'completed', 'complete', 'sent'].includes(s)) return { label: 'Confirmed', tone: 'good' };
-  if (s === 'claimed') return { label: 'Claimed', tone: 'good' };
-  if (['pending', 'processing', 'held', 'submitted', 'queued'].includes(s)) return { label: 'Pending', tone: 'pending' };
-  if (['failed', 'error', 'reverted'].includes(s)) return { label: 'Failed', tone: 'bad' };
-  if (s === 'cancelled' || s === 'canceled' || s === 'refunded') return { label: 'Refunded', tone: 'neutral' };
-  if (s === 'expired') return { label: 'Expired', tone: 'neutral' };
-  return { label: s ? s[0].toUpperCase() + s.slice(1) : 'Unknown', tone: 'neutral' };
+  return { label: key ? t('en', key) : s[0].toUpperCase() + s.slice(1), tone };
+}
+
+/** A sent claim's status, as lib/claimEvents.js claimStatusLabel words it, to its key. */
+const CLAIM_STATUS_KEY: Record<string, MessageKey> = {
+  Claimed: 'history.status.claimed',
+  Refunded: 'history.status.refunded',
+  Expired: 'history.status.expired',
+  Cancelled: 'history.status.cancelled',
+  Processing: 'history.status.processing',
+  'Link opened': 'history.status.linkOpened',
+  'Recipient notified': 'history.status.notified',
+  'Link shared': 'history.status.linkShared',
+  Waiting: 'history.status.waiting',
+};
+
+export function claimStatusKey(label: string): MessageKey | null {
+  return CLAIM_STATUS_KEY[label] ?? null;
+}
+
+/**
+ * One line of a sent claim's timeline, as lib/claimEvents.js eventLabel words
+ * it, to its key and values. A line it does not know has no key.
+ */
+export function claimStepKey(label: string): { key: MessageKey; vars?: Record<string, string> } | null {
+  const fixed: Record<string, MessageKey> = {
+    Sent: 'history.step.sent',
+    'Recipient notified by email': 'history.step.notifiedEmail',
+    'Claim link shared': 'history.step.shared',
+    'Link opened': 'history.status.linkOpened',
+    Claimed: 'history.status.claimed',
+    Cancelled: 'history.status.cancelled',
+    Expired: 'history.status.expired',
+    'Refunded to you': 'history.step.refunded',
+  };
+  if (fixed[label]) return { key: fixed[label] };
+  const on = /^Recipient notified on (.+)$/.exec(label);
+  if (on) return { key: 'history.step.notifiedOn', vars: { where: on[1] } };
+  const to = /^Claim link shared to (.+)$/.exec(label);
+  if (to) return { key: 'history.step.sharedTo', vars: { where: to[1] } };
+  const confirmed = /^Recipient confirmed on (.+)$/.exec(label);
+  if (confirmed) return { key: 'history.step.confirmedOn', vars: { where: confirmed[1] } };
+  return null;
 }
 
 /**
@@ -49,33 +106,44 @@ export function statusPill(status: string): { label: string; tone: Tone } {
  * (web/app/api/market/[action]/route.ts, web/app/api/mints/). The more
  * specific prefixes come first: "Cancel offer" before "Offer".
  */
-const NFT_TITLES: Array<[RegExp, string]> = [
-  [/^Cancel offer/, 'Offer Cancelled'],
-  [/^Cancel listing/, 'Listing Cancelled'],
-  [/^Mint /, 'NFT Mint'],
-  [/^Buy /, 'NFT Bought'],
-  [/^Sell /, 'NFT Sold'],
-  [/^Offer /, 'NFT Offer'],
-  [/^List /, 'NFT Listed'],
-  [/^Withdraw /, 'Sale Proceeds'],
-  [/^Set .* royalty/, 'Royalty Set'],
-  [/^Set up mint/, 'Mint Set Up'],
-  [/^Publish allowlist/, 'Allowlist Published'],
-  [/^Pause mint/, 'Mint Paused'],
-  [/^Resume mint/, 'Mint Resumed'],
-  [/^Create collection/, 'Collection Created'],
+const NFT_TITLES: Array<[RegExp, MessageKey]> = [
+  [/^Cancel offer/, 'history.title.offerCancelled'],
+  [/^Cancel listing/, 'history.title.listingCancelled'],
+  [/^Mint /, 'history.title.nftMint'],
+  [/^Buy /, 'history.title.nftBought'],
+  [/^Sell /, 'history.title.nftSold'],
+  [/^Offer /, 'history.title.nftOffer'],
+  [/^List /, 'history.title.nftListed'],
+  [/^Withdraw /, 'history.title.proceeds'],
+  [/^Set .* royalty/, 'history.title.royalty'],
+  [/^Set up mint/, 'history.title.mintSetUp'],
+  [/^Publish allowlist/, 'history.title.allowlist'],
+  [/^Pause mint/, 'history.title.mintPaused'],
+  [/^Resume mint/, 'history.title.mintResumed'],
+  [/^Create collection/, 'history.title.collection'],
 ];
+
+/** The key of a row's title. */
+export function rowTitleKey(row: ActivityItem): MessageKey {
+  const cat = categoryOf(row);
+  if (cat === 'nft') return NFT_TITLES.find(([re]) => re.test(row.label))?.[1] ?? 'history.title.nft';
+  if (cat === 'swap') return 'history.title.swap';
+  if (row.type === 'withdraw') return 'history.title.withdraw';
+  if (row.type === 'claim') return 'history.title.claim';
+  if (row.direction === 'in') return String(row.status).toLowerCase() === 'cancelled' ? 'history.title.refund' : 'history.title.received';
+  return 'history.title.sent';
+}
 
 /** "Received", "Sent", "Swap", "Claim", "NFT Offer", "Withdraw", "Refund". */
 export function rowTitle(row: ActivityItem): string {
-  const cat = categoryOf(row);
-  if (cat === 'nft') return NFT_TITLES.find(([re]) => re.test(row.label))?.[1] ?? 'NFT';
-  if (cat === 'swap') return 'Swap';
-  if (row.type === 'withdraw') return 'Withdraw';
-  if (row.type === 'claim') return 'Claim';
-  if (row.direction === 'in') return String(row.status).toLowerCase() === 'cancelled' ? 'Refund' : 'Received';
-  return 'Sent';
+  return t('en', rowTitleKey(row));
 }
+
+export const DAY_KEY: Record<DayGroup['key'], MessageKey> = {
+  today: 'history.day.today',
+  yesterday: 'history.day.yesterday',
+  earlier: 'history.day.earlier',
+};
 
 export type DayGroup = { key: 'today' | 'yesterday' | 'earlier'; label: string; rows: ActivityItem[] };
 
@@ -90,9 +158,9 @@ export function groupByDay(rows: ActivityItem[], nowMs = Date.now()): DayGroup[]
   const today = dayStart(nowMs);
   const yesterday = today - 86_400_000;
   const groups: DayGroup[] = [
-    { key: 'today', label: 'Today', rows: [] },
-    { key: 'yesterday', label: 'Yesterday', rows: [] },
-    { key: 'earlier', label: 'Earlier', rows: [] },
+    { key: 'today', label: t('en', DAY_KEY.today), rows: [] },
+    { key: 'yesterday', label: t('en', DAY_KEY.yesterday), rows: [] },
+    { key: 'earlier', label: t('en', DAY_KEY.earlier), rows: [] },
   ];
   const sorted = [...rows].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   for (const row of sorted) {

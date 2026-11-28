@@ -31,7 +31,7 @@ describe('the slide exists, in the order the lock specifies', () => {
   });
 
   it('History is second in the visible nav, not appended at the end', () => {
-    const ids = [...WALLET.matchAll(/\{ id: '([a-z]+)', label: '[^']+'/g)].map((m) => m[1]);
+    const ids = [...WALLET.matchAll(/\{ id: '([a-z]+)', label: t\('[^']+'\)/g)].map((m) => m[1]);
     assert.deepEqual(ids, ['balances', 'history', 'fund', 'scan']);
   });
 
@@ -57,8 +57,12 @@ describe('one implementation, two surfaces', () => {
     // surfaces have started to drift and fixing one stops fixing the other.
     for (const marker of ['function typeBadge', 'function typeClass', 'function relativeTime', 'function secondaryLine']) {
       assert.ok(!HISTORY.includes(marker), `history page re-grew ${marker}`);
+    }
+    for (const marker of ['function typeBadge', 'function typeClass', 'function secondaryLine']) {
       assert.ok(PANELS.includes(marker), `ActivityPanels is missing ${marker}`);
     }
+    // The relative time is shared with Scan now, from one helper.
+    assert.match(PANELS, /import \{ relativeTime \} from '\.\.\/lib\/relativeTime';/);
   });
 
   it('the panels render no top bar, since each host supplies its own', () => {

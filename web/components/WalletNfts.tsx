@@ -6,6 +6,7 @@ import { AppCollapsibleCard } from './AppCard';
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, NftsIcon } from './ExploreIcons';
 import { NftArt } from './NftCollection';
 import { ethFromWei, groupByCollection } from '../lib/nftFormat';
+import { useLocale } from './LocaleProvider';
 
 type WalletNft = {
   collection: string;
@@ -28,10 +29,6 @@ const HIDDEN = '••••';
 const ROW =
   'flex h-[53.5px] w-full items-center gap-[12px] rounded-[5px] border border-[#1f1f22] bg-[#0d0d0e] pl-[7px] pr-[12px] text-left no-underline';
 
-function count(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 /**
  * Every NFT in the wallet, from any collection, not only the verified ones.
  * The card opens on tap. Inside, a collection the wallet holds more than once
@@ -40,6 +37,7 @@ function count(n: number, one: string, many: string): string {
  * rest say they cannot.
  */
 export function WalletNfts({ chainName, hidden }: { chainName: string; hidden: boolean }) {
+  const { t } = useLocale();
   const [nfts, setNfts] = useState<WalletNft[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -50,14 +48,14 @@ export function WalletNfts({ chainName, hidden }: { chainName: string; hidden: b
     try {
       const res = await fetch(`/api/nfts/mine${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(typeof body.error === 'string' ? body.error : 'Could not load your NFTs.');
+      if (!res.ok) throw new Error(typeof body.error === 'string' ? body.error : t('nfts.errLoad'));
       setNfts((prev) => (cursor && prev ? [...prev, ...body.nfts] : body.nfts));
       setNext(body.next);
       setError('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load your NFTs.');
+      setError(e instanceof Error ? e.message : t('nfts.errLoad'));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load(null);
@@ -79,9 +77,13 @@ export function WalletNfts({ chainName, hidden }: { chainName: string; hidden: b
   const subtitle =
     nfts && !error && !hidden
       ? nfts.length
-        ? `${nfts.length}${next ? '+' : ''} ${nfts.length === 1 && !next ? 'NFT' : 'NFTs'} in ${count(groups.length, 'collection', 'collections')} on ${chainName}.`
-        : `No NFTs on ${chainName} yet.`
-      : `Your NFTs on ${chainName}.`;
+        ? t('nfts.summary', {
+            nfts: t(nfts.length === 1 && !next ? 'nfts.one' : 'nfts.many', { count: `${nfts.length}${next ? '+' : ''}` }),
+            collections: t(groups.length === 1 ? 'nfts.collectionOne' : 'nfts.collectionMany', { count: String(groups.length) }),
+            chain: chainName,
+          })
+        : t('nfts.none', { chain: chainName })
+      : t('nfts.yours', { chain: chainName });
 
   function toggleGroup(collection: string) {
     setOpenGroups((prev) => {
@@ -96,15 +98,15 @@ export function WalletNfts({ chainName, hidden }: { chainName: string; hidden: b
     <AppCollapsibleCard
       id="wallet-nfts"
       icon={<NftsIcon size={15} />}
-      title="NFTs"
+      title={t('nfts.title')}
       subtitle={subtitle}
       open={open}
       onToggle={() => setOpen((o) => !o)}
     >
       <ul className="m-0 mt-[11px] grid list-none gap-[5px] p-0">
         {error ? <Note>{error}</Note> : null}
-        {!nfts && !error ? <Note>Loading...</Note> : null}
-        {nfts && nfts.length === 0 && !error ? <Note>NFTs appear here after you mint, buy or receive them.</Note> : null}
+        {!nfts && !error ? <Note>{t('common.loading')}</Note> : null}
+        {nfts && nfts.length === 0 && !error ? <Note>{t('nfts.empty')}</Note> : null}
         {groups.map((g) => {
           if (g.items.length === 1) return <NftRow key={g.collection} n={g.items[0]} hidden={hidden} />;
           const isOpen = openGroups.has(g.collection);
@@ -126,7 +128,8 @@ export function WalletNfts({ chainName, hidden }: { chainName: string; hidden: b
                     {g.verified ? <VerifiedCheck /> : null}
                   </span>
                   <span className="block truncate font-sans text-[9.3px] text-[#a9a9a9]">
-                    {hidden ? HIDDEN : g.items.length} NFTs{listed && !hidden ? ` · ${listed} listed` : ''}
+                    {t('nfts.many', { count: hidden ? HIDDEN : String(g.items.length) })}
+                    {listed && !hidden ? ` · ${t('nfts.listedCount', { count: String(listed) })}` : ''}
                   </span>
                 </span>
                 <ChevronDownIcon
@@ -151,7 +154,7 @@ export function WalletNfts({ chainName, hidden }: { chainName: string; hidden: b
               onClick={() => load(next)}
               className="h-[36px] w-full rounded-[5px] border border-[#1f1f22] font-sans text-[10px] text-[#ececec]"
             >
-              Load more
+              {t('common.loadMore')}
             </button>
           </li>
         ) : null}
@@ -160,7 +163,7 @@ export function WalletNfts({ chainName, hidden }: { chainName: string; hidden: b
         href="/dashboard/explore/nfts/me"
         className="mt-[8px] flex h-[32px] items-center justify-center rounded-[5px] border border-[#1f1f22] font-sans text-[9.6px] text-[#ececec] no-underline hover:text-white"
       >
-        My NFTs and offers
+        {t('nfts.mine')}
       </Link>
     </AppCollapsibleCard>
   );
@@ -175,8 +178,9 @@ function Note({ children }: { children: string }) {
 }
 
 function VerifiedCheck() {
+  const { t } = useLocale();
   return (
-    <span className="inline-flex h-[11px] w-[11px] shrink-0 items-center justify-center rounded-full bg-sun text-[#1a1405]" title="Verified by Flizy">
+    <span className="inline-flex h-[11px] w-[11px] shrink-0 items-center justify-center rounded-full bg-sun text-[#1a1405]" title={t('nfts.verified')}>
       <CheckIcon size={7} strokeWidth={3.2} />
     </span>
   );
@@ -184,19 +188,21 @@ function VerifiedCheck() {
 
 /** One NFT. Inside its collection's group the collection name is already above it, so the line leaves it out. */
 function NftRow({ n, hidden, inGroup = false }: { n: WalletNft; hidden: boolean; inGroup?: boolean }) {
+  const { t } = useLocale();
+  const held = t('nfts.heldNotSendable', { amount: hidden ? HIDDEN : n.amount });
   const line = n.listedWei
-    ? `Listed for ${hidden ? HIDDEN : ethFromWei(n.listedWei)} ETH`
+    ? t('nfts.listedFor', { amount: hidden ? HIDDEN : ethFromWei(n.listedWei) ?? '' })
     : inGroup
       ? n.sendableInChat
-        ? 'Can be sent in chat'
+        ? t('nfts.sendable')
         : n.standard === 'ERC-1155'
-          ? `${hidden ? HIDDEN : n.amount} held · not sendable in chat`
-          : "Can't be sent in chat"
+          ? held
+          : t('nfts.notSendable')
       : n.sendableInChat
         ? n.collectionName
         : n.standard === 'ERC-1155'
-          ? `${n.collectionName} · ${hidden ? HIDDEN : n.amount} held · not sendable in chat`
-          : `${n.collectionName} · can't be sent in chat`;
+          ? `${n.collectionName} · ${held}`
+          : `${n.collectionName} · ${t('nfts.notSendableAfter')}`;
   return (
     <li>
       <Link href={`/dashboard/explore/nfts/${n.collection}/${n.tokenId}`} className={ROW}>

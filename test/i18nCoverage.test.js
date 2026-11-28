@@ -54,7 +54,7 @@ describe('Indonesian coverage', () => {
   });
 });
 
-describe('payer screens text', () => {
+describe('translated screens text', () => {
   const fs = require('fs');
   const WEB = path.join(__dirname, '..', 'web');
   /** A line of JSX text or a quoted English sentence the screen writes itself. */
@@ -75,6 +75,19 @@ describe('payer screens text', () => {
     'components/ReceiptCard.tsx',
     'app/dashboard/received/page.tsx',
     'components/PayIdentity.tsx',
+    'app/dashboard/wallet/page.tsx',
+    'app/dashboard/history/page.tsx',
+    'components/WalletBalances.tsx',
+    'components/SavingsButton.tsx',
+    'components/WalletNfts.tsx',
+    'components/WalletOffers.tsx',
+    'components/WalletEarnings.tsx',
+    'components/AddTokenSheet.tsx',
+    'components/ActivityPanels.tsx',
+    'components/FaucetPanel.tsx',
+    'components/WalletScan.tsx',
+    'components/ComingSoon.tsx',
+    'components/CopyButton.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {
@@ -93,5 +106,10 @@ describe('payer screens layout', () => {
     const row = card.slice(card.indexOf('<div className="mt-6 grid grid-cols-3'), card.indexOf('<div className="mt-5 grid grid-cols-5'));
     assert.doesNotMatch(row, /whitespace-nowrap/);
     assert.equal((row.match(/text-center leading-tight/g) || []).length, 3);
+  });
+
+  it('holds the Balances cards to the screen, so a longer subtitle truncates', () => {
+    const balances = require('fs').readFileSync(path.join(__dirname, '..', 'web', 'components', 'WalletBalances.tsx'), 'utf8');
+    assert.ok(balances.includes('<div className="grid grid-cols-[minmax(0,1fr)] gap-[12.5px]">'));
   });
 });

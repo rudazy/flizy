@@ -10,11 +10,12 @@
 import type { LocaleCode } from '../locale';
 import { payEn, payKo, payZh, payId } from './pay.ts';
 import { payerEn, payerId, type PayerKey } from './payer.ts';
+import { walletEn, walletId, type WalletKey } from './wallet.ts';
 
 export type MessageKey = keyof typeof en;
 
 /** Keys Korean and Chinese carry. The rest fall back to English for them. */
-type KoZhKey = Exclude<MessageKey, PayerKey>;
+type KoZhKey = Exclude<MessageKey, PayerKey | WalletKey>;
 
 const en = {
   // Auth
@@ -102,6 +103,7 @@ const en = {
 
   ...payEn,
   ...payerEn,
+  ...walletEn,
 } as const;
 
 const ko: Record<KoZhKey, string> = {
@@ -348,6 +350,7 @@ const id: Record<MessageKey, string> = {
 
   ...payId,
   ...payerId,
+  ...walletId,
 };
 
 const TABLE: Record<LocaleCode, Partial<Record<MessageKey, string>>> = {

@@ -4,6 +4,7 @@ import { AppTopBar } from '../../../components/AppTopBar';
 import { AppPage } from '../../../components/AppSection';
 import { ActivityPanels } from '../../../components/ActivityPanels';
 import { useDashboard } from '../../../components/DashboardProvider';
+import { useLocale } from '../../../components/LocaleProvider';
 
 /**
  * History as its own tab.
@@ -18,12 +19,13 @@ import { useDashboard } from '../../../components/DashboardProvider';
  */
 export default function HistoryPage() {
   const { refreshing, refreshAll } = useDashboard();
+  const { t, locale } = useLocale();
 
   return (
-    <AppPage>
+    <AppPage lang={locale}>
       <AppTopBar
-        title="History"
-        actionLabel="Refresh"
+        title={t('nav.history')}
+        actionLabel={t('common.refresh')}
         onAction={refreshAll}
         actionBusy={refreshing}
       />

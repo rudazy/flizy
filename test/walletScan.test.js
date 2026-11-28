@@ -217,6 +217,7 @@ describe('the screen does not ship the sample figures', () => {
     'lib/walletScan.ts',
     'components/WalletScan.tsx',
     'app/dashboard/wallet/page.tsx',
+    'lib/i18n/wallet.ts',
   ].map((file) => fs.readFileSync(path.join(web, file), 'utf8')).join('\n');
 
   it('has none of the mock totals, rows, or chain label', () => {
@@ -235,9 +236,10 @@ describe('the screen does not ship the sample figures', () => {
     const ui = fs.readFileSync(path.join(web, 'components', 'WalletScan.tsx'), 'utf8');
     assert.ok(ui.includes('/api/scan'));
     assert.ok(ui.includes('/api/scan?q='));
-    assert.ok(ui.includes('every Flizy account'));
-    assert.ok(ui.includes('Showing '));
-    assert.ok(ui.includes('No account named @'));
+    const words = fs.readFileSync(path.join(web, 'lib', 'i18n', 'wallet.ts'), 'utf8');
+    assert.ok(ui.includes("t('scan.intro1')") && words.includes('every Flizy account'));
+    assert.ok(ui.includes("t('scan.showing')") && words.includes("'scan.showing': 'Showing {who}',"));
+    assert.ok(ui.includes("t('scan.noAccount'") && words.includes("'scan.noAccount': 'No account named @{name}',"));
     assert.ok(!ui.includes('activityRows'));
   });
 

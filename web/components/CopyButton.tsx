@@ -1,16 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import { useLocale } from './LocaleProvider';
 
 export function CopyButton({
   value,
-  label = 'Copy',
+  label,
   className = '',
 }: {
   value: string;
   label?: string;
   className?: string;
 }) {
+  const { t } = useLocale();
   const [done, setDone] = useState(false);
 
   async function onCopy() {
@@ -25,7 +27,7 @@ export function CopyButton({
 
   return (
     <button type="button" className={`btn btn-ghost text-sm ${className}`} onClick={onCopy}>
-      {done ? 'Copied' : label}
+      {done ? t('pay.copied') : label ?? t('common.copy')}
     </button>
   );
 }

@@ -12,6 +12,7 @@ import { WalletBalances } from '../../../components/WalletBalances';
 import { WalletScan } from '../../../components/WalletScan';
 import { FaucetPanel } from '../../../components/FaucetPanel';
 import { HistoryIcon, PlusCircleIcon, ScanIcon, WalletIcon } from '../../../components/ExploreIcons';
+import { useLocale } from '../../../components/LocaleProvider';
 
 /**
  * Balances, History, Fund, Scan. History sits second because it is this
@@ -22,21 +23,22 @@ const SLIDES = ['balances', 'history', 'fund', 'scan'] as const;
 export default function WalletPage() {
   const { data, refreshing, refreshAll } = useDashboard();
   const [slide, setSlide] = useSlide(SLIDES, 'balances');
+  const { t, locale } = useLocale();
 
   if (!data) return null;
 
   const nav = [
-    { id: 'balances', label: 'Balances', icon: <WalletIcon size={15} /> },
-    { id: 'history', label: 'History', icon: <HistoryIcon size={15} /> },
-    { id: 'fund', label: 'Fund', icon: <PlusCircleIcon size={15} /> },
-    { id: 'scan', label: 'Scan', icon: <ScanIcon size={15} /> },
+    { id: 'balances', label: t('wallet.balances'), icon: <WalletIcon size={15} /> },
+    { id: 'history', label: t('nav.history'), icon: <HistoryIcon size={15} /> },
+    { id: 'fund', label: t('wallet.fund'), icon: <PlusCircleIcon size={15} /> },
+    { id: 'scan', label: t('wallet.scan'), icon: <ScanIcon size={15} /> },
   ];
 
   return (
-    <AppPage>
+    <AppPage lang={locale}>
       <AppTopBar
-        title="Wallet"
-        actionLabel="Refresh"
+        title={t('nav.wallet')}
+        actionLabel={t('common.refresh')}
         onAction={refreshAll}
         actionBusy={refreshing}
       />

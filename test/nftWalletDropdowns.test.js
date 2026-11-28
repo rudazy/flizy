@@ -142,7 +142,7 @@ describe('wallet cards', () => {
 
   it('the eye covers the counts and totals in the summaries', () => {
     assert.match(NFTS, /nfts && !error && !hidden/);
-    assert.match(NFTS, /\{hidden \? HIDDEN : g\.items\.length\} NFTs/);
+    assert.match(NFTS, /t\('nfts\.many', \{ count: hidden \? HIDDEN : String\(g\.items\.length\) \}\)/);
     assert.match(OFFERS, /offers && !error && !hidden/);
     assert.match(OFFERS, /hidden \? HIDDEN : `\$\{ethFromWei\(totalWei\(g\.items\)\)\} ETH`/);
   });

@@ -7,6 +7,8 @@ import { ChevronDownIcon, TagIcon } from './ExploreIcons';
 import { NftArt } from './NftCollection';
 import { NftTradeSheet, type TradeIntent } from './NftTradeSheet';
 import { ethFromWei, groupByCollection, usdLabel } from '../lib/nftFormat';
+import { useLocale } from './LocaleProvider';
+import { DATE_LOCALE } from '../lib/locale';
 
 type MyOffer = {
   offerId: string;
@@ -42,6 +44,7 @@ function totalWei(offers: MyOffer[]): bigint {
  * the ETH to the wallet.
  */
 export function WalletOffers({ hidden }: { hidden: boolean }) {
+  const { t, locale } = useLocale();
   const [offers, setOffers] = useState<MyOffer[] | null>(null);
   const [usdPerEth, setUsdPerEth] = useState<number | null>(null);
   const [network, setNetwork] = useState('GIWA Sepolia');
@@ -54,15 +57,15 @@ export function WalletOffers({ hidden }: { hidden: boolean }) {
     try {
       const res = await fetch('/api/nfts/offers');
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(typeof body.error === 'string' ? body.error : 'Could not load your offers.');
+      if (!res.ok) throw new Error(typeof body.error === 'string' ? body.error : t('offers.errLoad'));
       setOffers(Array.isArray(body.made) ? body.made : []);
       setUsdPerEth(typeof body.usdPerEth === 'number' ? body.usdPerEth : null);
       if (typeof body.network === 'string') setNetwork(body.network);
       setError('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load your offers.');
+      setError(e instanceof Error ? e.message : t('offers.errLoad'));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -76,8 +79,12 @@ export function WalletOffers({ hidden }: { hidden: boolean }) {
   const expired = (offers ?? []).filter((o) => o.expired).length;
   const subtitle =
     offers && !error && !hidden
-      ? `${offers.length} ${offers.length === 1 ? 'offer' : 'offers'} · ${ethFromWei(totalWei(offers))} ETH held${expired ? ` · ${expired} expired` : ''}`
-      : 'ETH held by the marketplace until accepted or cancelled.';
+      ? [
+          offers.length === 1 ? t('offers.one') : t('offers.many', { count: String(offers.length) }),
+          t('offers.held', { amount: ethFromWei(totalWei(offers)) ?? '' }),
+          ...(expired ? [t('offers.expiredCount', { count: String(expired) })] : []),
+        ].join(' · ')
+      : t('offers.heldNote');
 
   function toggleGroup(collection: string) {
     setOpenGroups((prev) => {
@@ -89,7 +96,7 @@ export function WalletOffers({ hidden }: { hidden: boolean }) {
   }
 
   function offerRow(o: MyOffer) {
-    const what = o.tokenId ? `${o.collectionName} #${o.tokenId}` : `Any ${o.collectionName}`;
+    const what = o.tokenId ? `${o.collectionName} #${o.tokenId}` : t('offers.any', { collection: o.collectionName });
     const usd = usdLabel(o.amountWei, usdPerEth);
     const href = o.tokenId ? `/dashboard/explore/nfts/${o.collection}/${o.tokenId}` : `/dashboard/explore/nfts/${o.collection}`;
     return (
@@ -104,8 +111,10 @@ export function WalletOffers({ hidden }: { hidden: boolean }) {
             </span>
             <span className={`block font-sans text-[9px] ${o.expired ? 'text-sun' : 'text-[#7d7d7d]'}`}>
               {o.expired
-                ? 'Expired. Cancel it to get your ETH back.'
-                : `Open until ${new Date(o.expiry * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
+                ? t('offers.expired')
+                : t('offers.openUntil', {
+                    date: new Date(o.expiry * 1000).toLocaleDateString(locale === 'en' ? 'en-US' : DATE_LOCALE[locale], { month: 'short', day: 'numeric' }),
+                  })}
             </span>
           </span>
         </Link>
@@ -114,7 +123,7 @@ export function WalletOffers({ hidden }: { hidden: boolean }) {
           onClick={() => setIntent({ action: 'offer-cancel', offerId: o.offerId, name: what, amountWei: o.amountWei })}
           className="hit-y-44 h-[28px] shrink-0 rounded-[4px] border border-[#3a3b40] bg-[#0f0f10] px-[10px] font-sans text-[9.6px] text-[#ececec] hover:text-white"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </li>
     );
@@ -124,7 +133,7 @@ export function WalletOffers({ hidden }: { hidden: boolean }) {
     <AppCollapsibleCard
       id="wallet-offers"
       icon={<TagIcon size={15} />}
-      title="Your offers"
+      title={t('offers.title')}
       subtitle={subtitle}
       open={open}
       onToggle={() => setOpen((o) => !o)}
@@ -134,7 +143,7 @@ export function WalletOffers({ hidden }: { hidden: boolean }) {
           <li className="rounded-[5px] border border-[#1f1f22] bg-[#0d0d0e] px-[10px] py-[12px] font-sans text-[9px] text-[#a9a9a9]">{error}</li>
         ) : null}
         {!offers && !error ? (
-          <li className="rounded-[5px] border border-[#1f1f22] bg-[#0d0d0e] px-[10px] py-[12px] font-sans text-[9px] text-[#a9a9a9]">Loading...</li>
+          <li className="rounded-[5px] border border-[#1f1f22] bg-[#0d0d0e] px-[10px] py-[12px] font-sans text-[9px] text-[#a9a9a9]">{t('common.loading')}</li>
         ) : null}
         {groups.map((g) => {
           if (g.items.length === 1) return offerRow(g.items[0]);
@@ -154,9 +163,9 @@ export function WalletOffers({ hidden }: { hidden: boolean }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-sans text-[11.5px] font-medium text-white">{g.items[0].collectionName}</span>
                   <span className="block truncate font-sans text-[9.3px] text-[#a9a9a9]">
-                    {g.items.length} offers · {hidden ? HIDDEN : `${ethFromWei(totalWei(g.items))} ETH`}
+                    {t('offers.many', { count: String(g.items.length) })} · {hidden ? HIDDEN : `${ethFromWei(totalWei(g.items))} ETH`}
                   </span>
-                  {late ? <span className="block font-sans text-[9px] text-sun">{late} expired. Cancel to get the ETH back.</span> : null}
+                  {late ? <span className="block font-sans text-[9px] text-sun">{t('offers.lateGroup', { count: String(late) })}</span> : null}
                 </span>
                 <ChevronDownIcon
                   size={13}
@@ -176,7 +185,7 @@ export function WalletOffers({ hidden }: { hidden: boolean }) {
         href="/dashboard/explore/nfts/me?tab=made"
         className="mt-[8px] flex h-[32px] items-center justify-center rounded-[5px] border border-[#1f1f22] font-sans text-[9.6px] text-[#ececec] no-underline hover:text-white"
       >
-        Manage offers
+        {t('offers.manage')}
       </Link>
       {intent ? (
         <NftTradeSheet

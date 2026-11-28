@@ -17,6 +17,7 @@ import { WalletOffers } from './WalletOffers';
 import { AddTokenSheet } from './AddTokenSheet';
 import { WalletEarnings } from './WalletEarnings';
 import { EyeMark } from './BalanceEye';
+import { useLocale } from './LocaleProvider';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -62,6 +63,7 @@ function formatEth(value: number): string {
 
 export function WalletBalances() {
   const { data, holdings, explorerBase, refreshAll } = useDashboard();
+  const { t } = useLocale();
   const [comingSoon, comingSoonNote] = useComingSoon();
   const [hidden, setHidden] = useState(false);
   const [market, setMarket] = useState<Market | null>(null);
@@ -179,6 +181,8 @@ export function WalletBalances() {
   // there is something in it. See isHeld: an unreadable
   // row stays visible rather than being reported as none.
   const tokens = tokenRows.filter((t) => isHeld(t.balance));
+  // Worked out here: inside the token list below, t is each token.
+  const removeLabel = t('balances.remove');
 
   async function copyAddress() {
     if (!address) return;
@@ -209,20 +213,22 @@ export function WalletBalances() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setTokenError(body.error || 'Could not remove that token.');
+        setTokenError(body.error || t('balances.errRemove'));
         return;
       }
-      setTokenNote('Token removed.');
+      setTokenNote(t('balances.removed'));
       await refreshAll();
     } catch {
-      setTokenError('Could not remove that token.');
+      setTokenError(t('balances.errRemove'));
     } finally {
       setTokenBusy(false);
     }
   }
 
+  // minmax(0,1fr): a grid column grows to its widest card, so a long subtitle (longer in some
+  // languages) widened every card past a 360px screen. Held to the column, it truncates instead.
   return (
-    <div className="grid gap-[12.5px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-[12.5px]">
       {/* Available */}
       <section
         className="relative h-[118.7px] overflow-hidden rounded-[6px] border border-[#4a3d1c]"
@@ -231,12 +237,12 @@ export function WalletBalances() {
         <HeroGlow />
         <div className="relative px-[16.5px] pt-[16.5px]">
           <div className="flex items-center gap-[10px]">
-            <span className="font-mono text-[9.4px] uppercase tracking-[0.12em] text-[#cfcfcf]">Available</span>
+            <span className="font-mono text-[9.4px] uppercase tracking-[0.12em] text-[#cfcfcf]">{t('balances.available')}</span>
             <button
               type="button"
               onClick={() => setHidden((h) => !h)}
               aria-pressed={hidden}
-              aria-label={hidden ? 'Show balances' : 'Hide balances'}
+              aria-label={hidden ? t('balances.show') : t('balances.hide')}
               className="hit-44 flex h-[14px] w-[16px] items-center justify-center text-[#ececec] hover:text-white"
             >
               <EyeMark hidden={hidden} className="h-[15px] w-[15px]" />
@@ -261,13 +267,13 @@ export function WalletBalances() {
                 '0'
               ) : (
                 // Still loading: a placeholder, never a zero that looks like an empty wallet.
-                <span className="inline-block h-[26px] w-[150px] animate-pulse rounded-[5px] bg-[#1a1a1d] align-middle" aria-label="Loading balance" />
+                <span className="inline-block h-[26px] w-[150px] animate-pulse rounded-[5px] bg-[#1a1a1d] align-middle" aria-label={t('balances.loading')} />
               )}
             </span>
             <button
               type="button"
-              onClick={() => comingSoon('Other assets')}
-              aria-label="Show the total in another asset, coming soon"
+              onClick={() => comingSoon(t('balances.otherAssets'))}
+              aria-label={t('balances.otherAssetsAria')}
               className="flex items-center gap-[8px] text-[#ececec] hover:text-white"
             >
               <EthDiamondIcon size={14} className="text-[#cfcfcf]" />
@@ -276,11 +282,9 @@ export function WalletBalances() {
             </button>
           </div>
           <p className="m-0 mt-[9px] font-sans text-[9px] text-[#a9a9a9]">
-            {credit > 0 ? (
-              <>Credit {hidden ? HIDDEN : `${credit} ETH`} on {chainName}</>
-            ) : (
-              <>Testnet ETH on {chainName}. No dollar price.</>
-            )}
+            {credit > 0
+              ? t('balances.credit', { amount: hidden ? HIDDEN : `${credit} ETH`, chain: chainName })
+              : t('balances.testnet', { chain: chainName })}
           </p>
         </div>
         <div className="absolute right-[17px] top-[26px] flex w-[66px] flex-col items-center text-white">
@@ -296,11 +300,11 @@ export function WalletBalances() {
       <Card className="px-[13.5px] pb-[9.5px] pt-[14px]">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-[8px] font-mono text-[8.8px] uppercase tracking-[0.1em] text-[#d6d6d6]">
-            Flizy wallet address
+            {t('balances.addressTitle')}
             <CopyIcon size={11} className="text-[#cfcfcf]" />
           </span>
           <span className="flex items-center gap-[7px] font-sans text-[6.8px] text-[#a9a9a9]">
-            Tap to copy {'\u00b7'} Double tap to open
+            {t('balances.tapHint')}
             <InfoIcon size={11} className="text-[#cfcfcf]" />
           </span>
         </div>
@@ -308,11 +312,11 @@ export function WalletBalances() {
           type="button"
           onClick={onAddressTap}
           disabled={!address}
-          aria-label="Wallet address. Tap to copy it. Double tap opens it on the explorer."
+          aria-label={t('balances.addressAria')}
           className="mt-[9px] flex h-[33.5px] w-full items-center justify-between gap-2 rounded-[4px] border border-[#2a2b30] bg-[#0b0b0c] pl-[11px] pr-[11px] text-left"
         >
           <span className="min-w-0 truncate font-sans text-[10.6px] text-[#e6e6e6]">
-            {copied ? 'Copied' : address || 'Generating...'}
+            {copied ? t('pay.copied') : address || t('balances.generating')}
           </span>
           <CopyIcon size={13} className="shrink-0 text-[#d9d9d9]" />
         </button>
@@ -324,7 +328,7 @@ export function WalletBalances() {
             className="hit-y-44 flex h-[31.5px] items-center justify-center gap-[12px] rounded-[4px] border border-[#2a2b30] bg-[#0f0f10] font-sans text-[10px] font-semibold text-[#ececec] hover:text-white"
           >
             <CopyIcon size={13} />
-            {copied ? 'Copied' : 'Copy address'}
+            {copied ? t('pay.copied') : t('passkey.copyAddress')}
           </button>
           <a
             href={address ? `${explorerBase}/address/${address}` : undefined}
@@ -333,7 +337,7 @@ export function WalletBalances() {
             className="hit-y-44 flex h-[31.5px] items-center justify-center gap-[12px] rounded-[4px] border border-[#2a2b30] bg-[#0f0f10] font-sans text-[10px] font-semibold text-[#ececec] no-underline hover:text-white"
           >
             <ExternalLinkIcon size={13} />
-            View on explorer
+            {t('pay.viewOnExplorer')}
           </a>
         </div>
       </Card>
@@ -342,8 +346,8 @@ export function WalletBalances() {
       <Card className="px-[9.8px] pb-[8.5px] pt-[10.5px]">
         <CardHeader
           icon={<TokensIcon size={15} />}
-          title="Tokens"
-          subtitle={`Tokens in your Flizy wallet on ${chainName}.`}
+          title={t('balances.tokens')}
+          subtitle={t('balances.tokensIn', { chain: chainName })}
           action={
             <button
               type="button"
@@ -355,7 +359,7 @@ export function WalletBalances() {
               className="hit-y-44 flex h-[26px] items-center gap-[10px] rounded-[4px] border border-sun bg-[#14120a] px-[10.5px] font-sans text-[9.6px] font-semibold text-sun"
             >
               <PlusIcon size={11} strokeWidth={2} />
-              {addingToken ? 'Done' : 'Add token'}
+              {addingToken ? t('common.done') : t('balances.addToken')}
             </button>
           }
         />
@@ -374,7 +378,7 @@ export function WalletBalances() {
                 </span>
               }
               symbol={native.symbol}
-              tag={<span className="rounded-[5px] bg-[#26272b] px-[6px] py-[2px] font-sans text-[8.6px] text-[#e0e0e0]">Native</span>}
+              tag={<span className="rounded-[5px] bg-[#26272b] px-[6px] py-[2px] font-sans text-[8.6px] text-[#e0e0e0]">{t('balances.native')}</span>}
               name="Ethereum"
               amount={hidden ? HIDDEN : formatAmount(native.balance)}
             />
@@ -417,7 +421,7 @@ export function WalletBalances() {
                       disabled={tokenBusy}
                       onClick={() => removeToken(t.address as string)}
                     >
-                      Remove
+                      {removeLabel}
                     </button>
                   ) : null
                 }
@@ -426,7 +430,7 @@ export function WalletBalances() {
           })}
           {!native && !tokens.length ? (
             <li className="rounded-[5px] border border-[#1f1f22] bg-[#0d0d0e] px-[10px] py-[12px] font-sans text-[9px] text-[#a9a9a9]">
-              {!holdings ? 'Loading balances...' : holdings.holdings?.note || 'Tokens appear here once you hold some.'}
+              {!holdings ? t('balances.loadingAll') : holdings.holdings?.note || t('balances.empty')}
             </li>
           ) : null}
         </ul>
@@ -504,6 +508,7 @@ function AssetRow({
   change?: number | null;
   extra?: ReactNode;
 }) {
+  const { t } = useLocale();
   const body = (
     <>
       <span className="shrink-0">{logo}</span>
@@ -519,8 +524,7 @@ function AssetRow({
         {value ? <span className="font-sans text-[8.6px] text-[#b5b5b5]">{value}</span> : null}
         {change != null ? (
           <span className={`font-sans text-[8px] ${change >= 0 ? 'text-[#2fd27a]' : 'text-[#f05252]'}`}>
-            {change >= 0 ? '\u25b2' : '\u25bc'} {change >= 0 ? '+' : ''}
-            {change.toFixed(1)}% (1h)
+            {change >= 0 ? '\u25b2' : '\u25bc'} {t('balances.change1h', { pct: `${change >= 0 ? '+' : ''}${change.toFixed(1)}` })}
           </span>
         ) : null}
         {extra}

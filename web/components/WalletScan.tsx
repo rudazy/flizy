@@ -17,8 +17,12 @@ import {
 } from './ExploreIcons';
 import type { ActivityItem } from '../lib/dashboardTypes';
 import { parseScanFocus } from '../lib/flizyFeed';
-import { statusPill, type Tone } from '../lib/historyView';
+import { statusPill, statusPillKey, type Tone } from '../lib/historyView';
+import { useLocale } from './LocaleProvider';
+import { DATE_LOCALE } from '../lib/locale';
+import { relativeTime } from '../lib/relativeTime';
 import {
+  SCAN_LABEL_KEY,
   SCAN_CHIPS,
   SCAN_RANGES,
   SCAN_SORTS,
@@ -27,13 +31,13 @@ import {
   filterScanRows,
   formatScanPct,
   formatScanUsd,
-  relativeWhen,
   scanActor,
   scanChannel,
   scanChipOf,
   scanHeadline,
   scanRailLine,
   scanKind,
+  scanKindKey,
   scanStats,
   scanWho,
   type ScanChip,
@@ -57,9 +61,13 @@ const LEDGER_GRID =
  * History stays the signed-in account. Dollars appear only when walletScan
  * can price the window. The instrument is drawn here. It is not a picture
  * of sample trades.
+ *
+ * Words are in the reader's UI language. A row's own description (row.label)
+ * and its rail ("Flizy pay") are the feed's and stay as written.
  */
 export function WalletScan() {
   const { explorerBase, refreshing } = useDashboard();
+  const { t, locale } = useLocale();
   const [feed, setFeed] = useState<ActivityItem[] | null>(null);
   const [usdPerEth, setUsdPerEth] = useState<number | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -212,7 +220,8 @@ export function WalletScan() {
     sort,
   });
   const focusCaption = focusActive && focus ? (focus.kind === 'username' ? `@${focus.username}` : scanWho(focus.address)) : '';
-  const sortLabel = SCAN_SORTS.find((item) => item.id === sort)?.label || 'Latest first';
+  const sortLabel = t(SCAN_LABEL_KEY[`sort:${sort}`]);
+  const [showingBefore, showingAfter] = t('scan.showing').split('{who}');
 
   function pickRange(id: Exclude<ScanRange, 'custom'>) {
     setRange(id);
@@ -236,7 +245,7 @@ export function WalletScan() {
   }
 
   return (
-    <div className="scan-desk grid min-w-0 gap-4" aria-label="Scan">
+    <div lang={locale} className="scan-desk grid min-w-0 gap-4" aria-label={t('wallet.scan')}>
       <section
         className="relative min-w-0 rounded-[16px] border border-[#4a3d1c]"
         style={{ background: 'linear-gradient(105deg, #0e0d0b 0%, #14120c 48%, #1c1709 100%)' }}
@@ -257,14 +266,14 @@ export function WalletScan() {
 
         <div className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_112px] items-center gap-3 px-4 py-5 md:grid-cols-[minmax(0,1fr)_180px] md:gap-6 md:px-7 md:py-7 lg:grid-cols-[minmax(0,34rem)_220px] lg:gap-10 lg:py-8">
           <div className="min-w-0 max-w-xl flex-1">
-            <p className="m-0 font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-sun">Activity</p>
+            <p className="m-0 font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-sun">{t('history.activity')}</p>
             <h2 className="m-0 mt-2 bg-gradient-to-br from-[#fff6d8] via-[#f7d047] to-[#c4893f] bg-clip-text font-sans text-[36px] font-semibold leading-none tracking-[0.03em] text-transparent sm:text-[44px] lg:text-[52px]">
-              Scan
+              {t('wallet.scan')}
             </h2>
             <p className="mb-0 mt-3 max-w-md font-sans text-[13px] leading-relaxed text-[#d4ccbf] sm:text-[14px]">
-              Recent activity across every Flizy account.
+              {t('scan.intro1')}
               <br />
-              Swaps, sends, claims, pools, NFTs and more.
+              {t('scan.intro2')}
             </p>
             <div className="mt-4 max-w-[9rem]">
               <div className="section-rule" />
@@ -274,7 +283,7 @@ export function WalletScan() {
         </div>
 
         <div className="relative flex min-w-0 items-center gap-2 border-t border-[#3a3220] px-4 py-3 md:px-7">
-          <div className={`flex min-w-0 flex-1 gap-1.5 overflow-x-auto ${NO_SCROLL}`} role="tablist" aria-label="Time range">
+          <div className={`flex min-w-0 flex-1 gap-1.5 overflow-x-auto ${NO_SCROLL}`} role="tablist" aria-label={t('scan.range')}>
             {SCAN_RANGES.map((item) => {
               const active = range === item.id;
               return (
@@ -290,7 +299,7 @@ export function WalletScan() {
                       : 'border border-[#3a3424] bg-[#14130f]/80 text-[#d6d0c6] hover:border-[#5a4a28] hover:text-white'
                   }`}
                 >
-                  {item.label}
+                  {t(SCAN_LABEL_KEY[`range:${item.id}`])}
                 </button>
               );
             })}
@@ -298,7 +307,7 @@ export function WalletScan() {
           <div className="relative shrink-0" ref={datesRef}>
             <button
               type="button"
-              aria-label="Choose dates"
+              aria-label={t('scan.dates')}
               aria-expanded={datesOpen}
               onClick={() => {
                 setDatesOpen((open) => !open);
@@ -316,8 +325,8 @@ export function WalletScan() {
               <div className="absolute right-0 z-30 mt-2 w-[min(220px,calc(100vw-2.5rem))] overflow-hidden rounded-[12px] border border-[#4a3d1c] bg-[#14130f] p-3 shadow-[0_18px_44px_rgba(0,0,0,0.5)]">
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sun/70 to-transparent" />
                 <div className="grid min-w-0 gap-2">
-                  <DateField label="From" value={from} onChange={(value) => pickDate('from', value)} />
-                  <DateField label="To" value={to} onChange={(value) => pickDate('to', value)} />
+                  <DateField label={t('scan.dateFrom')} value={from} onChange={(value) => pickDate('from', value)} />
+                  <DateField label={t('scan.dateTo')} value={to} onChange={(value) => pickDate('to', value)} />
                 </div>
               </div>
             ) : null}
@@ -327,36 +336,37 @@ export function WalletScan() {
 
       {focusActive && focus && focus.kind === 'username' ? (
         <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-sun">
-          Showing{' '}
+          {showingBefore}
           <ProfileLink username={focus.username} className="text-sun no-underline">
             @{focus.username}
           </ProfileLink>
+          {showingAfter}
         </p>
       ) : focusCaption ? (
-        <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-sun">Showing {focusCaption}</p>
+        <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-sun">{t('scan.showing', { who: focusCaption })}</p>
       ) : missingName ? (
-        <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#9a9388]">No account named @{missingName}</p>
+        <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#9a9388]">{t('scan.noAccount', { name: missingName })}</p>
       ) : null}
       <div
         className={`flex min-w-0 gap-2.5 overflow-x-auto sm:grid sm:grid-cols-4 sm:overflow-visible ${NO_SCROLL}`}
         role="list"
-        aria-label={focusCaption ? `Totals for ${focusCaption}` : 'Totals for this range'}
+        aria-label={focusCaption ? t('scan.totalsFor', { who: focusCaption }) : t('scan.totalsRange')}
       >
-        <StatCard icon={<BarsGlyph />} value={cardsReady ? formatScanUsd(stats.volumeUsd) : '-'} label="Volume" pct={cardsReady ? stats.volumePct : null} unavailable={!cardsReady || stats.volumeUsd == null} />
-        <StatCard icon={<RowsGlyph />} value={cardsReady ? String(stats.transactions) : '-'} label="Transactions" pct={cardsReady ? stats.transactionsPct : null} />
-        <StatCard icon={<SwapArrowsIcon size={15} />} value={cardsReady ? String(stats.swaps) : '-'} label="Swaps" pct={cardsReady ? stats.swapsPct : null} />
-        <StatCard icon={<NftsIcon size={15} />} value={cardsReady ? String(stats.nfts) : '-'} label="NFTs" pct={cardsReady ? stats.nftsPct : null} />
+        <StatCard icon={<BarsGlyph />} value={cardsReady ? formatScanUsd(stats.volumeUsd) : '-'} label={t('scan.volume')} pct={cardsReady ? stats.volumePct : null} unavailable={!cardsReady || stats.volumeUsd == null} />
+        <StatCard icon={<RowsGlyph />} value={cardsReady ? String(stats.transactions) : '-'} label={t('scan.transactions')} pct={cardsReady ? stats.transactionsPct : null} />
+        <StatCard icon={<SwapArrowsIcon size={15} />} value={cardsReady ? String(stats.swaps) : '-'} label={t('scan.swaps')} pct={cardsReady ? stats.swapsPct : null} />
+        <StatCard icon={<NftsIcon size={15} />} value={cardsReady ? String(stats.nfts) : '-'} label={t('nfts.title')} pct={cardsReady ? stats.nftsPct : null} />
       </div>
 
       <section className="min-w-0 rounded-[16px] border border-[#2c2820] bg-[#0e0d0b]">
         <div className="flex min-w-0 items-center gap-2 px-3 pt-3 sm:px-4">
           <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-[12px] border border-[#2c2820] bg-[#100e0b] px-3.5 transition-colors focus-within:border-[#c4893f]">
             <SearchIcon size={16} className="shrink-0 text-[#9a9388]" />
-            <span className="sr-only">Search activity</span>
+            <span className="sr-only">{t('scan.search')}</span>
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search a username, address, token..."
+              placeholder={t('scan.searchPh')}
               autoComplete="off"
               className="min-w-0 flex-1 bg-transparent font-sans text-base text-white outline-none placeholder:text-[#8a847c]"
             />
@@ -376,10 +386,10 @@ export function WalletScan() {
               }`}
             >
               <FilterIcon size={14} />
-              Filter
+              {t('scan.filter')}
             </button>
             {filterOpen ? (
-              <div className="absolute right-0 z-30 mt-2 w-[180px] overflow-hidden rounded-[12px] border border-[#4a3d1c] bg-[#14130f] p-1.5 shadow-[0_18px_44px_rgba(0,0,0,0.5)]" role="listbox" aria-label="Status">
+              <div className="absolute right-0 z-30 mt-2 w-[180px] overflow-hidden rounded-[12px] border border-[#4a3d1c] bg-[#14130f] p-1.5 shadow-[0_18px_44px_rgba(0,0,0,0.5)]" role="listbox" aria-label={t('history.statusLabel')}>
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sun/70 to-transparent" />
                 {SCAN_STATUSES.map((item) => (
                   <button
@@ -395,7 +405,7 @@ export function WalletScan() {
                       status === item.id ? 'bg-sun-wash text-sun' : 'text-[#d6d0c6] hover:bg-[#1c1a14] hover:text-white'
                     }`}
                   >
-                    {item.label}
+                    {t(SCAN_LABEL_KEY[`status:${item.id}`])}
                   </button>
                 ))}
               </div>
@@ -403,7 +413,7 @@ export function WalletScan() {
           </div>
         </div>
 
-        <div className={`mt-3 flex min-w-0 gap-1.5 overflow-x-auto px-3 pb-3 sm:px-4 ${NO_SCROLL}`} role="tablist" aria-label="Activity type">
+        <div className={`mt-3 flex min-w-0 gap-1.5 overflow-x-auto px-3 pb-3 sm:px-4 ${NO_SCROLL}`} role="tablist" aria-label={t('scan.typeAria')}>
           {SCAN_CHIPS.map((item) => {
             const active = chip === item.id;
             return (
@@ -420,14 +430,14 @@ export function WalletScan() {
                 }`}
               >
                 <ChipMark id={item.id} />
-                {item.label}
+                {t(SCAN_LABEL_KEY[`chip:${item.id}`])}
               </button>
             );
           })}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-[#2c2820] px-4 py-3">
-          <h3 className="m-0 font-sans text-[15px] font-semibold tracking-[0.04em] text-white sm:text-[16px]">Recent Activity</h3>
+          <h3 className="m-0 font-sans text-[15px] font-semibold tracking-[0.04em] text-white sm:text-[16px]">{t('scan.recent')}</h3>
           <div className="relative" ref={sortRef}>
             <button
               type="button"
@@ -457,7 +467,7 @@ export function WalletScan() {
                       sort === item.id ? 'bg-sun-wash text-sun' : 'text-[#d6d0c6] hover:bg-[#1c1a14] hover:text-white'
                     }`}
                   >
-                    {item.label}
+                    {t(SCAN_LABEL_KEY[`sort:${item.id}`])}
                   </button>
                 ))}
               </div>
@@ -471,12 +481,12 @@ export function WalletScan() {
             aria-hidden
           >
             <span />
-            <span>Type</span>
-            <span>Detail</span>
-            <span>Asset</span>
-            <span>Channel</span>
-            <span>When</span>
-            <span>Status</span>
+            <span>{t('scan.head.type')}</span>
+            <span>{t('scan.head.detail')}</span>
+            <span>{t('ext.asset')}</span>
+            <span>{t('history.channel')}</span>
+            <span>{t('history.when')}</span>
+            <span>{t('history.statusLabel')}</span>
             <span />
           </div>
         ) : null}
@@ -488,12 +498,12 @@ export function WalletScan() {
             </div>
             <p className="m-0 mt-3 text-center font-sans text-[13px] text-[#c8c0b2]">
               {!loaded
-                ? 'Loading activity.'
+                ? t('scan.loading')
                 : unavailable && rows.length === 0
-                  ? 'Activity is unavailable right now.'
+                  ? t('scan.unavailable')
                   : !focusActive && query.trim()
-                    ? 'Nothing matches that search.'
-                    : 'Nothing in this range.'}
+                    ? t('scan.noMatch')
+                    : t('scan.noRange')}
             </p>
           </div>
         ) : (
@@ -528,6 +538,7 @@ function StatCard({
   pct: number | null;
   unavailable?: boolean;
 }) {
+  const { t } = useLocale();
   const printed = formatScanPct(pct);
   const up = pct != null && Math.round(pct) > 0;
   const down = pct != null && Math.round(pct) < 0;
@@ -548,7 +559,7 @@ function StatCard({
       <span
         className="mt-3 block truncate font-sans text-[22px] font-semibold leading-none tracking-tight text-white lg:text-[28px]"
         title={value}
-        aria-label={unavailable ? `${label} unavailable` : undefined}
+        aria-label={unavailable ? t('scan.unavailableStat', { label }) : undefined}
       >
         {value}
       </span>
@@ -586,13 +597,17 @@ function ScanRow({
   open: boolean;
   onToggle: () => void;
 }) {
+  const { t, locale } = useLocale();
   const kind = scanKind(row);
+  const kindText = t(scanKindKey(row));
   const actor = scanActor(row);
   const pill = statusPill(row.status);
+  const pillKey = statusPillKey(row.status).key;
+  const pillText = pillKey ? t(pillKey) : pill.label;
   const channel = scanChannel(row.channel);
-  const headline = scanHeadline(row);
+  const headline = scanHeadline(row, t('scan.from'));
   const rail = scanRailLine(row);
-  const when = relativeWhen(row.createdAt, now);
+  const when = relativeTime(row.createdAt, now, t, locale === 'en' ? 'en-US' : DATE_LOCALE[locale]);
   const url = explorerTxUrl(explorerBase, row.txHash);
   const detailsId = `scan-${row.id}`;
 
@@ -609,7 +624,7 @@ function ScanRow({
           <KindIcon row={row} />
           <span className="grid min-w-0 flex-1 gap-1">
             <span className="flex items-center justify-between gap-2">
-              <KindLabel kind={kind} />
+              <KindLabel kind={kind} text={kindText} />
               <span className="shrink-0 font-mono text-[11px] text-[#8f887c]">{when}</span>
             </span>
             <span className="grid min-w-0">
@@ -623,7 +638,7 @@ function ScanRow({
                 <AssetBits row={row} />
               </span>
               {channel ? <ChannelPill channel={channel} /> : null}
-              <StatusText tone={pill.tone} label={pill.label} />
+              <StatusText tone={pill.tone} label={pillText} />
             </span>
           </span>
           <ChevronRightIcon size={15} className={`shrink-0 text-[#8f887c] transition-transform ${open ? 'rotate-90 text-sun' : ''}`} />
@@ -631,7 +646,7 @@ function ScanRow({
 
         <span className={`hidden w-full items-center px-4 py-3.5 lg:grid ${LEDGER_GRID}`}>
           <KindIcon row={row} />
-          <KindLabel kind={kind} />
+          <KindLabel kind={kind} text={kindText} />
           <span className="grid min-w-0">
             <span className="truncate font-sans text-[14px] font-medium text-white" title={headline}>
               {headline}
@@ -643,7 +658,7 @@ function ScanRow({
           </span>
           <span className="min-w-0">{channel ? <ChannelPill channel={channel} /> : null}</span>
           <span className="font-mono text-[12px] text-[#b7b0a4]">{when}</span>
-          <StatusText tone={pill.tone} label={pill.label} />
+          <StatusText tone={pill.tone} label={pillText} />
           <ChevronRightIcon size={15} className={`text-[#8f887c] transition-transform ${open ? 'rotate-90 text-sun' : ''}`} />
         </span>
       </button>
@@ -659,7 +674,7 @@ function ScanRow({
               rel="noreferrer noopener"
               className="inline-flex h-11 w-fit items-center gap-1.5 rounded-[6px] border border-[#4a3d1c] bg-[#1b190e] px-3 font-sans text-[12px] text-sun no-underline hover:border-sun"
             >
-              View on explorer <ExternalLinkIcon size={12} />
+              {t('pay.viewOnExplorer')} <ExternalLinkIcon size={12} />
             </a>
           ) : null}
         </div>
@@ -676,8 +691,9 @@ function KindIcon({ row }: { row: ActivityItem }) {
   );
 }
 
-function KindLabel({ kind }: { kind: string }) {
-  return <span className={`truncate font-sans text-[11px] font-semibold tracking-[0.08em] ${kindClass(kind)}`}>{kind}</span>;
+/** `kind` is the English kind, which picks the colour; `text` is what is shown. */
+function KindLabel({ kind, text }: { kind: string; text: string }) {
+  return <span className={`truncate font-sans text-[11px] font-semibold tracking-[0.08em] ${kindClass(kind)}`}>{text}</span>;
 }
 
 function ChannelPill({ channel }: { channel: string }) {

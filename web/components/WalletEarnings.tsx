@@ -4,11 +4,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppCard, AppCardHeader } from './AppCard';
 import { TagIcon } from './ExploreIcons';
 import { ethFromWei } from '../lib/nftFormat';
+import { useLocale } from './LocaleProvider';
+import type { MessageKey } from '../lib/i18n/messages';
 
 type Source = 'market' | 'drop';
 type Earnings = { market: string | null; drop: string | null };
 
-const LABEL: Record<Source, string> = { market: 'NFT sales', drop: 'Mint sales' };
+const LABEL: Record<Source, MessageKey> = { market: 'earnings.market', drop: 'earnings.drop' };
 
 /**
  * ETH from NFT sales and mint sales that waits on chain for this wallet
@@ -17,6 +19,7 @@ const LABEL: Record<Source, string> = { market: 'NFT sales', drop: 'Mint sales' 
  * money. Withdrawing asks for the PIN only when the server says so.
  */
 export function WalletEarnings({ hidden }: { hidden: boolean }) {
+  const { t } = useLocale();
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [busy, setBusy] = useState<Source | null>(null);
   const [needPin, setNeedPin] = useState<Source | null>(null);
@@ -50,14 +53,14 @@ export function WalletEarnings({ hidden }: { hidden: boolean }) {
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
         if (body.code === 'PIN_REQUIRED' || body.code === 'PIN_WRONG') setNeedPin(source);
-        setMsg({ ok: false, text: typeof body.error === 'string' ? body.error : 'Could not withdraw.' });
+        setMsg({ ok: false, text: typeof body.error === 'string' ? body.error : t('earnings.err') });
         return;
       }
       setNeedPin(null);
-      setMsg({ ok: true, text: 'Withdrawn to your Flizy wallet.' });
+      setMsg({ ok: true, text: t('earnings.ok') });
       await load();
     } catch {
-      setMsg({ ok: false, text: 'Could not withdraw. Check History before trying again.' });
+      setMsg({ ok: false, text: t('earnings.errCheck') });
     } finally {
       setBusy(null);
       setPin('');
@@ -75,12 +78,12 @@ export function WalletEarnings({ hidden }: { hidden: boolean }) {
 
   return (
     <AppCard className="px-[12px] pb-[12px] pt-[12.5px]">
-      <AppCardHeader icon={<TagIcon size={15} />} title="Earnings to withdraw" subtitle="ETH from your sales, held on chain until you withdraw it." />
+      <AppCardHeader icon={<TagIcon size={15} />} title={t('earnings.title')} subtitle={t('earnings.sub')} />
       <ul className="m-0 mt-[11px] grid list-none gap-[6px] p-0">
         {rows.map((source) => (
           <li key={source} className="grid gap-[6px] rounded-[5px] border border-[#1f1f22] bg-[#0d0d0e] px-[10px] py-[9px]">
             <div className="flex items-center justify-between gap-3 font-sans text-[11px]">
-              <span className="text-[#cfcfcf]">{LABEL[source]}</span>
+              <span className="text-[#cfcfcf]">{t(LABEL[source])}</span>
               <span className="font-semibold text-white">{hidden ? '****' : `${ethFromWei(earnings?.[source] ?? '0')} ETH`}</span>
             </div>
             {needPin === source ? (
@@ -102,7 +105,7 @@ export function WalletEarnings({ hidden }: { hidden: boolean }) {
               disabled={busy != null || (needPin === source && !pin)}
               onClick={() => void withdraw(source)}
             >
-              {busy === source ? 'Withdrawing...' : 'Withdraw to my wallet'}
+              {busy === source ? t('earnings.withdrawing') : t('earnings.withdraw')}
             </button>
           </li>
         ))}

@@ -92,7 +92,20 @@ describe('Indonesian', () => {
   });
 
   it('has its own text for every key, not the English fallback', () => {
-    const same = new Set(['auth.signup.email', 'auth.login.email', 'pay.total', 'passkey.testnet']);
+    // The same word in Indonesian: Email, Total, Testnet, NFT, Status, Volume, POOL.
+    const same = new Set([
+      'auth.signup.email',
+      'auth.login.email',
+      'pay.total',
+      'passkey.testnet',
+      'nfts.one',
+      'history.filter.nft',
+      'history.title.nft',
+      'history.statusLabel',
+      'scan.volume',
+      'scan.kind.pool',
+      'scan.kind.nft',
+    ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);
       assert.ok(text && text !== key, key);

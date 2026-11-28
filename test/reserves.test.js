@@ -509,7 +509,8 @@ describe('the site mirror agrees with the engine', () => {
     const button = read('web/components/SavingsButton.tsx');
     const wallet = read('web/components/WalletBalances.tsx');
     assert.match(button, /<PlusIcon size=\{11\} \/>/);
-    assert.match(button, /aria-label="Savings"/);
+    assert.match(button, /aria-label=\{t\('savings\.title'\)\}/);
+    assert.match(read('web/lib/i18n/wallet.ts'), /'savings\.title': 'Savings',/);
     // Nothing about Savings renders outside the sheet: no card, no amount, no row count.
     assert.doesNotMatch(button, /AppCard/);
     assert.match(button, /\{open \? \(\s*<SavingsSheet/);
@@ -520,26 +521,42 @@ describe('the site mirror agrees with the engine', () => {
 
   it('shows what is in Savings inside the sheet, with a review step before anything moves', () => {
     const button = read('web/components/SavingsButton.tsx');
-    assert.match(button, /In Savings/);
+    assert.match(button, /t\('savings\.inSavings'\)/);
     assert.match(button, /setStage\('review'\)/);
-    assert.match(button, /\{busy \? 'Moving\.\.\.' : 'Confirm'\}/);
+    assert.match(button, /\{busy \? t\('savings\.moving'\) : t\('savings\.confirm'\)\}/);
+    const words = read('web/lib/i18n/wallet.ts');
+    assert.match(words, /'savings\.inSavings': 'In Savings',/);
+    assert.match(words, /'savings\.moving': 'Moving\.\.\.',/);
+    assert.match(words, /'savings\.confirm': 'Confirm',/);
   });
 
   it('ends on a done step that says what moved and what is left in Savings, from the server', () => {
     const button = read('web/components/SavingsButton.tsx');
-    assert.match(button, /'Move complete' : 'Transfer complete'/);
-    assert.match(button, /'Now in Savings' : 'Remaining in Savings'/);
+    assert.match(button, /t\('savings\.moveComplete'\) : t\('savings\.transferComplete'\)/);
+    assert.match(button, /t\('savings\.nowIn'\) : t\('savings\.remaining'\)/);
+    const words = read('web/lib/i18n/wallet.ts');
+    assert.match(words, /'savings\.moveComplete': 'Move complete',/);
+    assert.match(words, /'savings\.transferComplete': 'Transfer complete',/);
+    assert.match(words, /'savings\.nowIn': 'Now in Savings',/);
+    assert.match(words, /'savings\.remaining': 'Remaining in Savings',/);
     assert.match(button, /saved: typeof body\.saved === 'string' \? body\.saved : null/);
     assert.match(read('web/app/api/reserves/route.ts'), /saved: formatAmount\(formatUnits\(BigInt\(next\), decimals\)\),/);
   });
 
   it('shows the same helper in the sheet', () => {
     const card = read('web/components/SavingsButton.tsx');
-    assert.match(card, /SAVINGS_HELPER/);
-    assert.match(card, /Move to Savings/);
-    assert.match(card, /tab\('to_spending', 'Transfer to Spending'\)/);
+    const words = read('web/lib/i18n/wallet.ts');
+    // The sheet shows savings.helper, whose English is SAVINGS_HELPER word for word.
+    assert.match(card, /\{t\('savings\.helper'\)\}/);
+    const helper = /export const SAVINGS_HELPER =\s*'([^']+)';/.exec(read('web/lib/reservesMath.ts'))[1];
+    assert.ok(words.includes(`'savings.helper': '${helper}',`));
+    assert.match(card, /tab\('to_savings', t\('savings\.moveTo'\)\)/);
+    assert.match(card, /tab\('to_spending', t\('savings\.transferTo'\)\)/);
+    assert.match(words, /'savings\.moveTo': 'Move to Savings',/);
+    assert.match(words, /'savings\.transferTo': 'Transfer to Spending',/);
     assert.match(read('web/lib/reservesMath.ts'), /This is not a bank account and it does not earn yield\./);
-    assert.match(read('web/components/WalletBalances.tsx'), />Available</);
+    assert.match(read('web/components/WalletBalances.tsx'), />\{t\('balances\.available'\)\}</);
+    assert.match(words, /'balances\.available': 'Available',/);
     assert.match(read('web/app/dashboard/page.tsx'), />Available</);
   });
 });

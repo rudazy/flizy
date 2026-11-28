@@ -95,8 +95,11 @@ describe('where it shows', () => {
 
   it('the History row says what Flizy kept, and so do its details', () => {
     const ui = read('web/components/ActivityPanels.tsx');
-    assert.match(ui, /Flizy kept \{row\.businessFee\.kept\} \{row\.asset\} of \{row\.businessFee\.gross\} \{row\.asset\}/);
-    assert.match(ui, /<Detail label="Business fee"/);
+    assert.match(ui, /t\('history\.businessFee', \{ kept: row\.businessFee\.kept, gross: row\.businessFee\.gross, unit: row\.asset \}\)/);
+    assert.match(ui, /label=\{t\('history\.businessFeeLabel'\)\}/);
+    const words = read('web/lib/i18n/wallet.ts');
+    assert.match(words, /'history\.businessFee': 'Flizy kept \{kept\} \{unit\} of \{gross\} \{unit\}',/);
+    assert.match(words, /'history\.businessFeeLabel': 'Business fee',/);
   });
 });
 

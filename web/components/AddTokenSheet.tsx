@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon, CopyIcon, TokensIcon } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
 
 type Found = { address: string; symbol: string; decimals: number };
 
@@ -30,6 +31,7 @@ export function AddTokenSheet({
   onAdded: (message: string) => void;
   onManage: (() => void) | null;
 }) {
+  const { t } = useLocale();
   const [contract, setContract] = useState('');
   const [symbol, setSymbol] = useState('');
   const [decimals, setDecimals] = useState('');
@@ -51,13 +53,13 @@ export function AddTokenSheet({
     setFound(null);
     setError('');
     setBusy(false);
-    const t = window.setTimeout(() => contractRef.current?.focus(), 50);
+    const focusTimer = window.setTimeout(() => contractRef.current?.focus(), 50);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => {
-      window.clearTimeout(t);
+      window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -79,7 +81,7 @@ export function AddTokenSheet({
         const body = await res.json().catch(() => ({}));
         if (cancelled) return;
         if (!res.ok || !body.token) {
-          setError(typeof body.error === 'string' ? body.error : 'Could not read that contract.');
+          setError(typeof body.error === 'string' ? body.error : t('addToken.errRead'));
           return;
         }
         const token = body.token as Found;
@@ -87,7 +89,7 @@ export function AddTokenSheet({
         setSymbol(token.symbol);
         setDecimals(String(token.decimals));
       } catch {
-        if (!cancelled) setError('Could not read that contract.');
+        if (!cancelled) setError(t('addToken.errRead'));
       } finally {
         if (!cancelled) setLooking(false);
       }
@@ -105,7 +107,7 @@ export function AddTokenSheet({
       const text = await navigator.clipboard.readText();
       if (text) setContract(text.trim().slice(0, 200));
     } catch {
-      setError('Paste is blocked here. Long-press the field to paste.');
+      setError(t('addToken.pasteBlocked'));
     }
   }
 
@@ -113,12 +115,12 @@ export function AddTokenSheet({
     const address = contract.trim();
     if (busy) return;
     if (!ADDRESS.test(address)) {
-      setError('Enter a contract address: 0x and 40 characters.');
+      setError(t('addToken.errAddress'));
       return;
     }
     const typedDecimals = decimals.trim();
     if (typedDecimals && !/^\d{1,3}$/.test(typedDecimals)) {
-      setError('Decimals is a whole number, like 18.');
+      setError(t('addToken.errDecimals'));
       return;
     }
     setBusy(true);
@@ -135,15 +137,15 @@ export function AddTokenSheet({
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof body.error === 'string' ? body.error : 'Could not add that token.');
+        setError(typeof body.error === 'string' ? body.error : t('addToken.errAdd'));
         return;
       }
       const name = body.token?.symbol || 'Token';
       const balance = body.token?.balance;
       const holds = balance != null && Number(balance) > 0;
-      onAdded(holds ? `${name} added.` : `${name} added. It shows here once this wallet holds some.`);
+      onAdded(holds ? t('addToken.added', { name }) : t('addToken.addedEmpty', { name }));
     } catch {
-      setError('Could not add that token.');
+      setError(t('addToken.errAdd'));
     } finally {
       setBusy(false);
     }
@@ -166,14 +168,14 @@ export function AddTokenSheet({
           </span>
           <div className="min-w-0 flex-1 pt-[1px]">
             <h2 id="add-token-title" className="m-0 font-sans text-[20px] font-bold leading-[24px] text-white">
-              Add token
+              {t('balances.addToken')}
             </h2>
-            <p className="m-0 mt-[3px] font-sans text-[13px] text-[#bdbdbd]">Add a GIWA token to your wallet</p>
+            <p className="m-0 mt-[3px] font-sans text-[13px] text-[#bdbdbd]">{t('addToken.sub')}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('common.close')}
             className="hit-44 flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full border border-[#3a3b40] bg-[#1a1a1c] text-white"
           >
             <CloseIcon size={16} />
@@ -187,17 +189,17 @@ export function AddTokenSheet({
             void submit();
           }}
         >
-          <Label htmlFor="add-token-network">Network</Label>
+          <Label htmlFor="add-token-network">{t('pay.network')}</Label>
           <div className="relative flex h-[50px] items-center gap-[10px] rounded-[10px] border border-[#6b5a25] bg-[#1a160b] px-[10px]">
             <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-sun font-sans text-[15px] font-bold text-sun-ink">
               G
             </span>
             <span className="font-sans text-[14px] font-semibold text-white">GIWA Sepolia</span>
-            <span className="rounded-[5px] bg-[#2a2924] px-[7px] py-[2px] font-sans text-[11px] text-[#ececec]">Testnet</span>
+            <span className="rounded-[5px] bg-[#2a2924] px-[7px] py-[2px] font-sans text-[11px] text-[#ececec]">{t('passkey.testnet')}</span>
             {/* One network today. The select is real so the field says what it is, and offers nothing else. */}
             <select
               id="add-token-network"
-              aria-label="Network"
+              aria-label={t('pay.network')}
               className="absolute inset-0 cursor-pointer opacity-0"
               value="giwa-sepolia"
               onChange={() => undefined}
@@ -208,10 +210,10 @@ export function AddTokenSheet({
               <path d="M6.5 9.5L12 15l5.5-5.5" />
             </svg>
           </div>
-          <p className="m-0 font-sans text-[11.5px] text-[#a9a9a9]">Only GIWA tokens can be added.</p>
+          <p className="m-0 font-sans text-[11.5px] text-[#a9a9a9]">{t('addToken.onlyGiwa')}</p>
 
           <Label htmlFor="add-token-contract" className="mt-[10px]">
-            Contract address
+            {t('addToken.contract')}
           </Label>
           <div className={FIELD}>
             <span className={FIELD_ICON}>
@@ -226,25 +228,25 @@ export function AddTokenSheet({
                 setContract(e.target.value.slice(0, 200));
                 setError('');
               }}
-              placeholder="Enter contract address"
+              placeholder={t('addToken.contractPh')}
               spellCheck={false}
               autoComplete="off"
               autoCapitalize="off"
               autoCorrect="off"
             />
-            <button type="button" onClick={() => void paste()} aria-label="Paste contract address" className="hit-44 shrink-0 text-[#e6e6e6] hover:text-white">
+            <button type="button" onClick={() => void paste()} aria-label={t('addToken.paste')} className="hit-44 shrink-0 text-[#e6e6e6] hover:text-white">
               <CopyIcon size={18} />
             </button>
           </div>
-          {looking ? <p className="m-0 font-sans text-[11.5px] text-[#a9a9a9]">Reading the contract...</p> : null}
+          {looking ? <p className="m-0 font-sans text-[11.5px] text-[#a9a9a9]">{t('addToken.reading')}</p> : null}
           {found ? (
             <p className="m-0 font-sans text-[11.5px] text-[#2fd27a]">
-              Found {found.symbol} on GIWA Sepolia, {found.decimals} decimals.
+              {t('addToken.found', { symbol: found.symbol, decimals: String(found.decimals) })}
             </p>
           ) : null}
 
           <Label htmlFor="add-token-symbol" className="mt-[10px]">
-            Symbol
+            {t('addToken.symbol')}
           </Label>
           <div className={FIELD}>
             <span className={FIELD_ICON}>
@@ -258,7 +260,7 @@ export function AddTokenSheet({
                 setSymbol(e.target.value.slice(0, 32));
                 setError('');
               }}
-              placeholder="Enter token symbol (e.g. FLZ)"
+              placeholder={t('addToken.symbolPh')}
               spellCheck={false}
               autoComplete="off"
               autoCapitalize="characters"
@@ -266,7 +268,7 @@ export function AddTokenSheet({
           </div>
 
           <Label htmlFor="add-token-decimals" className="mt-[10px]">
-            Decimal point
+            {t('addToken.decimals')}
           </Label>
           <div className={FIELD}>
             <span className={`${FIELD_ICON} font-sans text-[18px] font-semibold`}>#</span>
@@ -278,7 +280,7 @@ export function AddTokenSheet({
                 setDecimals(e.target.value.replace(/[^0-9]/g, '').slice(0, 3));
                 setError('');
               }}
-              placeholder="Enter decimals (e.g. 18)"
+              placeholder={t('addToken.decimalsPh')}
               inputMode="numeric"
               autoComplete="off"
             />
@@ -297,19 +299,19 @@ export function AddTokenSheet({
               disabled={busy}
               className="h-[46px] rounded-[10px] border border-[#3a3b40] bg-transparent font-sans text-[15px] font-medium text-white hover:border-[#55565c] disabled:opacity-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={busy || !contract.trim()}
               className="btn-sun h-[46px] rounded-[10px] font-sans text-[15px] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {busy ? 'Adding...' : 'Add token'}
+              {busy ? t('addToken.adding') : t('balances.addToken')}
             </button>
           </div>
           {onManage ? (
             <button type="button" onClick={onManage} className="hit-y-44 mx-auto mt-[6px] font-sans text-[12px] text-[#a9a9a9] hover:text-white">
-              Remove a token you added
+              {t('addToken.manage')}
             </button>
           ) : null}
         </form>

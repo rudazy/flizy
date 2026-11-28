@@ -18,8 +18,13 @@ import { classifyTap } from '../lib/tapGesture.ts';
  * grow into the leftover space. Bottom spacing belongs to .app-shell-tabbed,
  * which derives it from the nav token -- not to this component.
  */
-export function AppPage({ children }: { children: ReactNode }) {
-  return <div className="flex flex-1 flex-col space-y-4">{children}</div>;
+/** `lang` names the page's UI language once it is translated. */
+export function AppPage({ children, lang }: { children: ReactNode; lang?: string }) {
+  return (
+    <div lang={lang} className="flex flex-1 flex-col space-y-4">
+      {children}
+    </div>
+  );
 }
 
 export type SlideNavItem = { id: string; label: string; badge?: string; icon?: ReactNode };

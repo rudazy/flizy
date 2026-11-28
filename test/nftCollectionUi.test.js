@@ -126,7 +126,8 @@ describe('wallet', () => {
   it('lists every NFT the wallet holds from the explorer, and links each one', () => {
     assert.match(WALLET_NFTS, /fetch\(`\/api\/nfts\/mine/);
     assert.match(WALLET_NFTS, /href=\{`\/dashboard\/explore\/nfts\/\$\{n\.collection\}\/\$\{n\.tokenId\}`\}/);
-    assert.ok(WALLET_NFTS.includes("can't be sent in chat"));
+    assert.ok(WALLET_NFTS.includes("t('nfts.notSendableAfter')"));
+    assert.ok(read('lib/i18n/wallet.ts').includes(`'nfts.notSendableAfter': "can't be sent in chat",`));
   });
 });
 

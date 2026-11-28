@@ -4,6 +4,7 @@
  * Display does not subtract gas. A spend of ETH does, in the caller.
  */
 
+/** Also the English of savings.helper (lib/i18n/wallet.ts), which the Savings sheet shows. */
 export const SAVINGS_HELPER =
   'Funds here are not available for normal spending. This is not a bank account and it does not earn yield.';
 

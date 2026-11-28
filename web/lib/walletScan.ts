@@ -7,45 +7,71 @@
  * or one with no settled ETH, is $0.00. A settled row in another asset, or
  * settled ETH with no rate, is a hyphen. Failed rows stay in the counts and
  * stay out of the volume.
+ *
+ * Each label has a message key (lib/i18n/wallet.ts): the screen shows the key
+ * in the reader's language, and the English label here is that key's English.
  */
 
 import { formatAmount } from './amountDisplay.ts';
 import { shortAddr, type ActivityItem } from './dashboardTypes.ts';
 import { categoryOf, statusPill, type Tone } from './historyView.ts';
+import { t, type MessageKey } from './i18n/messages.ts';
 
 export type ScanRange = '24h' | '7d' | '30d' | 'all' | 'custom';
 export type ScanChip = 'all' | 'swap' | 'send' | 'receive' | 'pool' | 'nft' | 'other';
 export type ScanSort = 'latest' | 'oldest';
 export type ScanStatus = 'all' | Tone;
 
+/** The message key of every range, chip, status and sort below. */
+export const SCAN_LABEL_KEY: Record<string, MessageKey> = {
+  'range:24h': 'scan.range.24h',
+  'range:7d': 'scan.range.7d',
+  'range:30d': 'scan.range.30d',
+  'range:all': 'scan.range.all',
+  'chip:all': 'history.filter.all',
+  'chip:swap': 'scan.swaps',
+  'chip:send': 'scan.chip.send',
+  'chip:receive': 'scan.chip.receive',
+  'chip:pool': 'scan.chip.pool',
+  'chip:nft': 'nfts.title',
+  'chip:other': 'scan.chip.other',
+  'status:all': 'scan.status.all',
+  'status:good': 'history.status.confirmed',
+  'status:pending': 'history.status.pending',
+  'status:bad': 'history.status.failed',
+  'status:neutral': 'scan.status.other',
+  'sort:latest': 'scan.latest',
+  'sort:oldest': 'scan.oldest',
+};
+
 export const SCAN_RANGES: Array<{ id: Exclude<ScanRange, 'custom'>; label: string }> = [
-  { id: '24h', label: '24H' },
-  { id: '7d', label: '7D' },
-  { id: '30d', label: '30D' },
-  { id: 'all', label: 'All time' },
+  { id: '24h', label: t('en', 'scan.range.24h') },
+  { id: '7d', label: t('en', 'scan.range.7d') },
+  { id: '30d', label: t('en', 'scan.range.30d') },
+  { id: 'all', label: t('en', 'scan.range.all') },
 ];
 
 export const SCAN_CHIPS: Array<{ id: ScanChip; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'swap', label: 'Swaps' },
-  { id: 'send', label: 'Sends' },
-  { id: 'receive', label: 'Receives' },
-  { id: 'pool', label: 'Pools' },
-  { id: 'nft', label: 'NFTs' },
-  { id: 'other', label: 'Other' },
+  { id: 'all', label: t('en', 'history.filter.all') },
+  { id: 'swap', label: t('en', 'scan.swaps') },
+  { id: 'send', label: t('en', 'scan.chip.send') },
+  { id: 'receive', label: t('en', 'scan.chip.receive') },
+  { id: 'pool', label: t('en', 'scan.chip.pool') },
+  { id: 'nft', label: t('en', 'nfts.title') },
+  { id: 'other', label: t('en', 'scan.chip.other') },
 ];
 
 export const SCAN_STATUSES: Array<{ id: ScanStatus; label: string }> = [
-  { id: 'all', label: 'All statuses' },
-  { id: 'good', label: 'Confirmed' },
-  { id: 'pending', label: 'Pending' },
-  { id: 'bad', label: 'Failed' },
-  { id: 'neutral', label: 'Other status' },
+  { id: 'all', label: t('en', 'scan.status.all') },
+  { id: 'good', label: t('en', 'history.status.confirmed') },
+  { id: 'pending', label: t('en', 'history.status.pending') },
+  { id: 'bad', label: t('en', 'history.status.failed') },
+  { id: 'neutral', label: t('en', 'scan.status.other') },
 ];
 
 export const SCAN_SORTS: Array<{ id: ScanSort; label: string }> = [
-  { id: 'latest', label: 'Latest first' },
-  { id: 'oldest', label: 'Oldest first' },
+  { id: 'latest', label: t('en', 'scan.latest') },
+  { id: 'oldest', label: t('en', 'scan.oldest') },
 ];
 
 const HOUR = 3_600_000;
@@ -118,6 +144,11 @@ export function scanChipOf(row: ActivityItem): Exclude<ScanChip, 'all'> {
 }
 
 /** The small word on the row. A withdraw stays under Sends and keeps its own word. */
+/** The key of a row's kind; scanKind is its English, which the screen also colours by. */
+export function scanKindKey(row: ActivityItem): MessageKey {
+  return `scan.kind.${scanKind(row).toLowerCase()}` as MessageKey;
+}
+
 export function scanKind(row: ActivityItem): string {
   const chip = scanChipOf(row);
   if (chip === 'pool') return 'POOL';
@@ -160,7 +191,8 @@ export function scanRailLine(row: ActivityItem): string | null {
   return scanActor(row) ? scanRail(row) : null;
 }
 
-export function scanHeadline(row: ActivityItem): string {
+/** `fromWord` is the reader's word for "from" on a received row. */
+export function scanHeadline(row: ActivityItem, fromWord = 'from'): string {
   const who = actorPrefix(row);
   const chip = scanChipOf(row);
   if (chip === 'nft' || chip === 'pool' || chip === 'other') return `${who}${row.label || scanKind(row)}`;
@@ -170,7 +202,7 @@ export function scanHeadline(row: ActivityItem): string {
   const amount = `${formatAmount(row.amount)} ${row.asset}`;
   if (chip === 'swap') return `${who}${amount}`;
   const peer = scanWho(row.counterparty);
-  if (row.direction === 'in') return `${who}${peer ? `${amount} from ${peer}` : amount}`;
+  if (row.direction === 'in') return `${who}${peer ? `${amount} ${fromWord} ${peer}` : amount}`;
   return `${who}${peer ? `${amount} → ${peer}` : amount}`;
 }
 
@@ -189,17 +221,6 @@ export function scanChannel(channel: string | null | undefined): string | null {
   const name = channel.trim();
   if (!name || /x layer/i.test(name)) return null;
   return name.toLowerCase() === 'flizy app' ? 'Flizy' : name;
-}
-
-export function relativeWhen(iso: string, now: number): string {
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return '';
-  const sec = Math.round((now - t) / 1000);
-  if (sec < 60) return 'just now';
-  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
-  if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
-  if (sec < 86400 * 7) return `${Math.floor(sec / 86400)}d ago`;
-  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 export function explorerTxUrl(base: string | null | undefined, hash: string | null | undefined): string | null {

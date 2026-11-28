@@ -122,7 +122,8 @@ describe('Your offers card', () => {
   });
 
   it('tells the maker an expired offer still holds their ETH, and cancels through the sheet', () => {
-    assert.ok(CARD.includes('Expired. Cancel it to get your ETH back.'));
+    assert.ok(CARD.includes("t('offers.expired')"));
+    assert.ok(read('lib', 'i18n', 'wallet.ts').includes("'offers.expired': 'Expired. Cancel it to get your ETH back.',"));
     assert.match(CARD, /setIntent\(\{ action: 'offer-cancel', offerId: o\.offerId, name: what, amountWei: o\.amountWei \}\)/);
   });
 });
