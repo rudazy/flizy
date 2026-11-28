@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useLocale } from '../../../components/LocaleProvider';
+import type { MessageKey } from '../../../lib/i18n/messages';
 
 /**
  * Enter the PIN for one chat request: an unlock, a payment that needs it, or
@@ -13,6 +15,10 @@ import Link from 'next/link';
  * line is the session window, 30 minutes of activity and never longer than 8
  * hours, the screen says so in the channel's words. Any other instruction is
  * shown as the server wrote it.
+ *
+ * The page is in the visitor's UI language. The bot writes its request in
+ * English; the two fixed ones (unlock and unlink, see lib/router.js) are shown
+ * in that language too, and a payment's own lines stay as the bot wrote them.
  */
 
 type Loaded =
@@ -23,18 +29,37 @@ type Loaded =
 
 type Channel = 'whatsapp' | 'telegram';
 
-const CLOSED_COPY: Record<string, string> = {
-  expired: 'This link expired. Nothing happened. Go back to the chat and start again.',
-  used: 'This link was already used.',
-  replaced: 'This request was replaced or cancelled. Nothing happened.',
-  missing: 'This link is not valid. Go back to the chat and start again.',
-  error: 'Something went wrong. Try again in a moment.',
+const CLOSED_COPY: Record<string, MessageKey> = {
+  expired: 'chatApprove.expired',
+  used: 'chatApprove.used',
+  replaced: 'chatApprove.replaced',
+  missing: 'chatApprove.missing',
+  error: 'chatApprove.error',
 };
 
 /** The one line startUnlock stores. Anything else is shown instead of the window cards. */
 const UNLOCK_WINDOW = 'Opens this chat for 30 minutes of activity, and never longer than 8 hours.';
 
+/** The one line handleUnlink stores. */
+const UNLINK_LINE = 'Payments and notices stop reaching that chat until it is linked again.';
+
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
+
+/** The bot's fixed unlock and unlink titles and line in the UI language; anything else as written. */
+function requestTitle(title: string, t: T): string {
+  const unlock = /^Unlock (.+) for Flizy$/.exec(title);
+  if (unlock) return t('chatApprove.unlockTitle', { channel: unlock[1] });
+  const unlink = /^Unlink (.+) from Flizy$/.exec(title);
+  if (unlink) return t('chatApprove.unlinkTitle', { channel: unlink[1] });
+  return title;
+}
+
+function requestLine(line: string, t: T): string {
+  return line.trim() === UNLINK_LINE ? t('chatApprove.unlinkLine') : line;
+}
+
 export function ApprovalForm({ token }: { token: string }) {
+  const { t, locale } = useLocale();
   const [state, setState] = useState<Loaded>({ status: 'loading' });
   const [pin, setPin] = useState('');
   const [shown, setShown] = useState(false);
@@ -93,9 +118,9 @@ export function ApprovalForm({ token }: { token: string }) {
         setState({ status: body.status in CLOSED_COPY ? body.status : 'missing' });
         return;
       }
-      setError(String(body?.error || 'That did not work. Try again.'));
+      setError(String(body?.error || t('chatApprove.errRetry')));
     } catch {
-      setError('Could not reach Flizy. Try again.');
+      setError(t('chatApprove.errReach'));
     } finally {
       setBusy(false);
     }
@@ -106,14 +131,14 @@ export function ApprovalForm({ token }: { token: string }) {
   const windowCards = Boolean(channel && open && standardWindow(open.lines));
 
   return (
-    <div className="fade-up mx-auto w-full max-w-[440px] font-sans">
+    <div lang={locale} className="fade-up mx-auto w-full max-w-[440px] font-sans">
       <div
         className="relative overflow-hidden rounded-[22px] border border-[#2c2a26] px-3.5 py-7 shadow-[0_24px_70px_rgba(0,0,0,0.45)] sm:px-5"
         style={cardStyle(channel)}
       >
         <Waves channel={channel} />
         <div className="relative">
-          {state.status === 'loading' ? <p className="m-0 text-[14px] text-[#b7b1a8]">Loading...</p> : null}
+          {state.status === 'loading' ? <p className="m-0 text-[14px] text-[#b7b1a8]">{t('common.loading')}</p> : null}
 
           {open ? (
             <form onSubmit={onSubmit} className="grid gap-4">
@@ -121,19 +146,23 @@ export function ApprovalForm({ token }: { token: string }) {
                 {channel === 'whatsapp' ? <WhatsAppMark /> : null}
                 {channel === 'telegram' ? <TelegramMark /> : null}
                 {channel === 'whatsapp' ? (
-                  <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.28em] text-sun">Approve</p>
+                  <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.28em] text-sun">{t('chatApprove.kicker')}</p>
                 ) : null}
                 <div>
                   <h1 className="m-0 text-[22px] font-bold leading-[1.15] tracking-tight text-white min-[400px]:text-[26px] sm:text-[30px]">
-                    {channel ? <GoldTitle title={open.title} word={channel === 'whatsapp' ? 'WhatsApp' : 'Telegram'} /> : open.title}
+                    {channel ? (
+                      <GoldTitle title={requestTitle(open.title, t)} word={channel === 'whatsapp' ? 'WhatsApp' : 'Telegram'} />
+                    ) : (
+                      requestTitle(open.title, t)
+                    )}
                   </h1>
-                  {open.chatLabel ? <p className="m-0 mt-2 text-[15px] text-[#9a958c]">For {open.chatLabel}</p> : null}
+                  {open.chatLabel ? <p className="m-0 mt-2 text-[15px] text-[#9a958c]">{t('chatApprove.for', { chat: open.chatLabel })}</p> : null}
                 </div>
               </div>
 
               {windowCards && channel === 'telegram' ? (
                 <p className="m-0 text-center text-[15px] leading-relaxed text-[#c4beb4]">
-                  This will open your Telegram chat for 30 minutes of activity, and never longer than 8 hours.
+                  {t('chatApprove.telegramWindow')}
                 </p>
               ) : null}
 
@@ -143,7 +172,7 @@ export function ApprovalForm({ token }: { token: string }) {
                 <div className="grid gap-1">
                   {open.lines.map((line, i) => (
                     <p key={i} className="m-0 break-words text-[14px] leading-relaxed text-[#d9d4ca]">
-                      {line}
+                      {requestLine(line, t)}
                     </p>
                   ))}
                 </div>
@@ -152,14 +181,14 @@ export function ApprovalForm({ token }: { token: string }) {
               <div>
                 <div className="mb-2 flex min-h-[44px] items-center justify-between gap-3">
                   <label htmlFor="approval-pin" className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#d9d4ca]">
-                    Your PIN
+                    {t('chatApprove.pinLabel')}
                   </label>
                   <Link
                     href="/dashboard/account?s=pin"
                     prefetch={false}
                     className="text-[13px] font-medium text-sun underline decoration-sun/50 underline-offset-[3px]"
                   >
-                    Forgot PIN?
+                    {t('chatApprove.forgot')}
                   </Link>
                 </div>
                 <div className="relative">
@@ -186,7 +215,7 @@ export function ApprovalForm({ token }: { token: string }) {
                   <button
                     type="button"
                     className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-[#9a958c]"
-                    aria-label={shown ? 'Hide PIN' : 'Show PIN'}
+                    aria-label={shown ? t('chatApprove.hidePin') : t('chatApprove.showPin')}
                     aria-pressed={shown}
                     onClick={() => setShown((value) => !value)}
                   >
@@ -198,9 +227,9 @@ export function ApprovalForm({ token }: { token: string }) {
               <div className="flex overflow-hidden rounded-[12px] border border-[#2a2a2e] bg-[#141311]">
                 {channel === 'telegram' ? null : <span className="w-[3px] shrink-0 bg-sun" aria-hidden />}
                 <p className="m-0 px-4 py-3.5 text-[13.5px] leading-[1.55] text-[#b7b1a8]">
-                  Only ever type your PIN here, on flizy.app.
+                  {t('chatApprove.onlyHere')}
                   <br />
-                  Flizy never asks for it in a chat.
+                  {t('chatApprove.neverChat')}
                 </p>
               </div>
 
@@ -211,31 +240,31 @@ export function ApprovalForm({ token }: { token: string }) {
               ) : null}
 
               <button className="btn-sun h-[54px] w-full rounded-[12px] text-[16px] font-semibold" type="submit" disabled={busy || pin.length < 4}>
-                {busy ? 'Checking' : 'Approve'}
+                {busy ? t('chatApprove.checking') : t('chatApprove.approve')}
               </button>
             </form>
           ) : null}
 
           {state.status === 'approved' ? (
             <div className="grid gap-2" role="status">
-              <h1 className="m-0 text-[26px] font-bold tracking-tight text-white">Approved</h1>
+              <h1 className="m-0 text-[26px] font-bold tracking-tight text-white">{t('chatApprove.approved')}</h1>
               <p className="m-0 text-[15px] leading-relaxed text-[#b7b1a8]">
-                Go back to {state.chatLabel || 'the chat'}. Flizy carries on there in a moment.
+                {t('chatApprove.goBack', { chat: state.chatLabel || t('chatApprove.theChat') })}
               </p>
             </div>
           ) : null}
 
           {state.status === 'locked' ? (
             <div className="grid gap-2" role="alert">
-              <h1 className="m-0 text-[26px] font-bold tracking-tight text-white">Paused</h1>
-              <p className="m-0 text-[15px] leading-relaxed text-[#b7b1a8]">{state.message || 'Too many wrong PINs.'}</p>
-              <p className="m-0 text-[15px] leading-relaxed text-[#b7b1a8]">Nothing happened. This link no longer works.</p>
+              <h1 className="m-0 text-[26px] font-bold tracking-tight text-white">{t('chatApprove.paused')}</h1>
+              <p className="m-0 text-[15px] leading-relaxed text-[#b7b1a8]">{state.message || t('chatApprove.tooMany')}</p>
+              <p className="m-0 text-[15px] leading-relaxed text-[#b7b1a8]">{t('chatApprove.nothingHappened')}</p>
             </div>
           ) : null}
 
           {state.status in CLOSED_COPY ? (
             <p className="m-0 text-[15px] leading-relaxed text-[#b7b1a8]" role="status">
-              {CLOSED_COPY[state.status]}
+              {t(CLOSED_COPY[state.status])}
             </p>
           ) : null}
         </div>
@@ -268,20 +297,19 @@ function GoldTitle({ title, word }: { title: string; word: string }) {
 }
 
 function WindowCards({ channel }: { channel: Channel }) {
-  const activity =
-    channel === 'whatsapp' ? 'This will open your chat for 30 minutes of activity.' : 'Your chat will be open for activity.';
-  const limit =
-    channel === 'whatsapp' ? 'The chat will automatically lock after 8 hours.' : 'Auto-locks after 8 hours for your security.';
+  const { t } = useLocale();
+  const activity = channel === 'whatsapp' ? t('chatApprove.waActivity') : t('chatApprove.tgActivity');
+  const limit = channel === 'whatsapp' ? t('chatApprove.waLimit') : t('chatApprove.tgLimit');
   return (
     <div className="grid grid-cols-2 overflow-hidden rounded-[16px] border border-[#2a2a2e] bg-[#101011]">
       <div className="min-w-0 border-r border-[#2a2a2e] px-3 py-3.5 sm:px-3.5">
-        <p className="m-0 text-[12.5px] text-[#9a958c]">Chat unlock duration</p>
-        <p className="m-0 mt-1.5 text-[18px] font-semibold leading-none text-white sm:text-[20px]">30 minutes</p>
+        <p className="m-0 text-[12.5px] text-[#9a958c]">{t('chatApprove.duration')}</p>
+        <p className="m-0 mt-1.5 text-[18px] font-semibold leading-none text-white sm:text-[20px]">{t('chatApprove.minutes30')}</p>
         <p className="m-0 mt-1.5 text-[12.5px] leading-snug text-[#8d867c]">{activity}</p>
       </div>
       <div className="min-w-0 px-3 py-3.5 sm:px-3.5">
-        <p className="m-0 text-[12.5px] text-[#9a958c]">Security limit</p>
-        <p className="m-0 mt-1.5 text-[18px] font-semibold leading-none text-white sm:text-[20px]">Max 8 hours</p>
+        <p className="m-0 text-[12.5px] text-[#9a958c]">{t('chatApprove.limit')}</p>
+        <p className="m-0 mt-1.5 text-[18px] font-semibold leading-none text-white sm:text-[20px]">{t('chatApprove.max8')}</p>
         <p className="m-0 mt-1.5 text-[12.5px] leading-snug text-[#8d867c]">{limit}</p>
       </div>
     </div>

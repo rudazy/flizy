@@ -15,10 +15,12 @@ const read = (rel) => fs.readFileSync(path.join(WEB, rel), 'utf8');
 const PAY = read('components/PayIdentity.tsx');
 const PREFS = read('components/AccountPrefs.tsx');
 const PAGE = read('app/dashboard/account/page.tsx');
+// The English a key shows, as written in the payer catalog.
+const PAYER = read('lib/i18n/payer.ts');
 
 describe('Pay me', () => {
   it('prints the QR and the Flizy number only, never the username or the link', () => {
-    assert.match(PAY, /<div className="relative grid gap-3 sm:grid-cols-2 print:hidden">\s*\{username \? <Field label="Username"/);
+    assert.match(PAY, /<div className="relative grid gap-3 sm:grid-cols-2 print:hidden">\s*\{username \? <Field label=\{t\('account\.username'\)\}/);
     assert.match(PAY, /<div className="print:hidden">\s*<PrefHero/);
     assert.match(PAY, /print:bg-white/);
   });
@@ -39,7 +41,9 @@ describe('Pay me', () => {
   it('the ask link row is always there, so typing never moves the copy button', () => {
     // Rendered whatever is typed: no {ask ? ... : null} around it.
     assert.doesNotMatch(PAY, /\{ask \? \(\s*<div className="relative min-w-0">/);
-    assert.match(PAY, /<div className="relative min-w-0">\s*<Field\s+label="Link for this ask"\s+value=\{ask \? ask\.replace\(\/\^https\?:\\\/\\\/\/, ''\) : 'Enter an amount to get your link'\}/);
+    assert.match(PAY, /<div className="relative min-w-0">\s*<Field\s+label=\{t\('payMe\.askLink'\)\}\s+value=\{ask \? ask\.replace\(\/\^https\?:\\\/\\\/\/, ''\) : t\('payMe\.askEmpty'\)\}/);
+    assert.match(PAYER, /'payMe\.askLink': 'Link for this ask',/);
+    assert.match(PAYER, /'payMe\.askEmpty': 'Enter an amount to get your link',/);
     assert.match(PAY, /copyValue=\{ask \?\? ''\}/);
     assert.match(PAY, /disabled=\{!ask\}/);
     // Off until there is a link, and it copies in in-app browsers that refuse the async clipboard.
@@ -88,7 +92,7 @@ describe('Indonesian', () => {
   });
 
   it('has its own text for every key, not the English fallback', () => {
-    const same = new Set(['auth.signup.email', 'auth.login.email', 'pay.total']);
+    const same = new Set(['auth.signup.email', 'auth.login.email', 'pay.total', 'passkey.testnet']);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);
       assert.ok(text && text !== key, key);

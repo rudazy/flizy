@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { telegramShareHref } from '../lib/claimShare.ts';
 import { CopyIcon, MoreHorizontalIcon, TelegramGlyph, WhatsAppGlyph } from './ExploreIcons';
 import type { ClaimShare } from '../lib/claimShareView.ts';
+import { useLocale } from './LocaleProvider';
 
 type Channel = 'share_link' | 'whatsapp' | 'telegram';
 
@@ -15,8 +16,11 @@ type Channel = 'share_link' | 'whatsapp' | 'telegram';
  * `page` is the claim page's form: the message in a box with a copy button,
  * then WhatsApp, Telegram and More as equal buttons. History keeps the
  * compact form.
+ *
+ * The message itself is the chat's, so it stays as the server wrote it.
  */
 export function ShareClaimCard({ claimId, share, page = false }: { claimId: string; share: ClaimShare; page?: boolean }) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
   const canShareSheet = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
@@ -57,8 +61,8 @@ export function ShareClaimCard({ claimId, share, page = false }: { claimId: stri
     return (
       <div className="grid min-w-0 gap-4">
         <div>
-          <h2 className="m-0 font-sans text-[22px] font-semibold tracking-wide text-paper">Share claim link</h2>
-          <p className="m-0 mt-1 text-[14px] text-[#bdb6ab]">Send the link to the person who should receive this payment.</p>
+          <h2 className="m-0 font-sans text-[22px] font-semibold tracking-wide text-paper">{t('claim.shareTitle')}</h2>
+          <p className="m-0 mt-1 text-[14px] text-[#bdb6ab]">{t('claim.shareText')}</p>
         </div>
         <div className="flex min-w-0 items-start gap-3 rounded-[10px] border border-chrome-line bg-[#141414] p-3">
           <p className="m-0 min-w-0 flex-1 text-[14px] leading-relaxed text-[#d8d2c8] [overflow-wrap:anywhere]">
@@ -68,11 +72,11 @@ export function ShareClaimCard({ claimId, share, page = false }: { claimId: stri
           </p>
           <button
             type="button"
-            aria-label={copied ? 'Copied' : 'Copy the message'}
+            aria-label={copied ? t('pay.copied') : t('claim.copyMessage')}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] border border-chrome-line bg-[#0d0c0a] text-paper hover:border-sun/50"
             onClick={() => void copy()}
           >
-            {copied ? <span className="text-[11px] text-sun">Copied</span> : <CopyIcon size={18} />}
+            {copied ? <span className="text-[11px] text-sun">{t('pay.copied')}</span> : <CopyIcon size={18} />}
           </button>
         </div>
         <div className={`grid gap-3 ${canShareSheet ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -87,7 +91,7 @@ export function ShareClaimCard({ claimId, share, page = false }: { claimId: stri
           {canShareSheet ? (
             <button type="button" className={button} onClick={() => void sheet()}>
               <MoreHorizontalIcon size={18} className="text-sun" />
-              More
+              {t('claim.more')}
             </button>
           ) : null}
         </div>
@@ -97,11 +101,11 @@ export function ShareClaimCard({ claimId, share, page = false }: { claimId: stri
 
   return (
     <div className="grid gap-[8px] rounded-[10px] border border-[#23242a] bg-[#111111] p-[12px]">
-      <p className="m-0 font-sans text-[12.5px] font-semibold text-white">Share claim link</p>
+      <p className="m-0 font-sans text-[12.5px] font-semibold text-white">{t('claim.shareTitle')}</p>
       <p className="m-0 break-words font-mono text-[11.5px] leading-relaxed text-[#bdbdbd]">{share.text}</p>
       <div className="flex flex-wrap gap-[8px]">
         <button type="button" className="btn btn-ghost text-sm" onClick={() => void copy()}>
-          {copied ? 'Copied' : 'Copy link'}
+          {copied ? t('pay.copied') : t('claim.copyLink')}
         </button>
         <a href={wa} target="_blank" rel="noreferrer noopener" className="btn btn-ghost text-sm no-underline" onClick={() => noted('whatsapp')}>
           WhatsApp
@@ -111,7 +115,7 @@ export function ShareClaimCard({ claimId, share, page = false }: { claimId: stri
         </a>
         {canShareSheet ? (
           <button type="button" className="btn btn-ghost text-sm" onClick={() => void sheet()}>
-            More
+            {t('claim.more')}
           </button>
         ) : null}
       </div>

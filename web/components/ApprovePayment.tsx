@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link';
 import { CopyIcon, ShieldCheckIcon } from './ExploreIcons';
 import { CUSTODY_DOOR_CHAIN } from '../lib/custodyDoor';
+import { useLocale } from './LocaleProvider';
+import type { MessageKey } from '../lib/i18n/messages';
 
 /**
  * Approve one chat payment over the daily passkey limit.
@@ -73,25 +75,24 @@ function shortAddress(address: string): string {
 
 /**
  * After the passkey. Submitted is the two lines on the sent screen.
- * Every other status stays one sentence, the same words as before, so a
- * reader still finds "Approved. Sending now.", "Sent." and
- * "Cancelled. Nothing was sent."
+ * Every other status stays one sentence: in English "Approved. Sending now.",
+ * "Sent." and "Cancelled. Nothing was sent." (lib/i18n/payer.ts).
  */
-function outcome(status: string): { title: string; body: string | null; wait: boolean } {
-  if (status === 'submitted') {
-    return { title: 'Sent to the network', body: 'Waiting for it to confirm. You will also get a message in chat.', wait: true };
-  }
-  if (status === 'signed' || status === 'sending') return { title: 'Approved. Sending now.', body: null, wait: true };
-  if (status === 'sent') return { title: 'Sent.', body: null, wait: false };
-  if (status === 'failed') return { title: 'It was approved, but could not be sent. Nothing moved.', body: null, wait: false };
-  if (status === 'cancelled') return { title: 'Cancelled. Nothing was sent.', body: null, wait: false };
-  if (status === 'expired') {
-    return { title: 'Not approved in time, so nothing was sent. Start the payment again in chat.', body: null, wait: false };
-  }
-  return { title: 'This payment can no longer be approved.', body: null, wait: false };
+function outcome(status: string): { title: MessageKey; body: MessageKey | null; wait: boolean } {
+  if (status === 'submitted') return { title: 'passkey.submittedTitle', body: 'passkey.submittedBody', wait: true };
+  if (status === 'signed' || status === 'sending') return { title: 'passkey.sending', body: null, wait: true };
+  if (status === 'sent') return { title: 'passkey.sent', body: null, wait: false };
+  if (status === 'failed') return { title: 'passkey.failed', body: null, wait: false };
+  if (status === 'cancelled') return { title: 'passkey.cancelled', body: null, wait: false };
+  if (status === 'expired') return { title: 'passkey.expired', body: null, wait: false };
+  return { title: 'passkey.closed', body: null, wait: false };
 }
 
 export function ApprovePayment({ token, usdPerEth = null }: { token: string; usdPerEth?: number | null }) {
+  const { t, locale } = useLocale();
+  // Read inside load and post without making a language change reload the approval.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [view, setView] = useState<View | null>(null);
   const [state, setState] = useState<'loading' | 'signed-out' | 'error' | 'ready'>('loading');
   const [error, setError] = useState('');
@@ -105,13 +106,13 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
       if (res.status === 401) return setState('signed-out');
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof data.error === 'string' ? data.error : 'This approval could not be opened.');
+        setError(typeof data.error === 'string' ? data.error : tRef.current('passkey.errOpen'));
         return setState('error');
       }
       setView(data as View);
       setState('ready');
     } catch {
-      setError('This approval could not be opened.');
+      setError(tRef.current('passkey.errOpen'));
       setState('error');
     }
   }, [token]);
@@ -122,21 +123,21 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
 
   // The countdown, and following an approved payment until it settles.
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
     if (!view || !['signed', 'sending', 'submitted'].includes(view.status)) return;
-    const t = window.setInterval(() => void load(), 3000);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(() => void load(), 3000);
+    return () => window.clearInterval(timer);
   }, [view, load]);
   // Once the clock hits zero, read the row again so the page stops offering Approve.
   useEffect(() => {
     if (!view || view.status !== 'pending') return;
     const ms = new Date(view.expiresAt).getTime() - Date.now();
     if (ms > 0) {
-      const t = window.setTimeout(() => void load(), ms + 200);
-      return () => window.clearTimeout(t);
+      const timer = window.setTimeout(() => void load(), ms + 200);
+      return () => window.clearTimeout(timer);
     }
     if (expiredAsk.current === view.expiresAt) return;
     expiredAsk.current = view.expiresAt;
@@ -150,7 +151,7 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
       body: JSON.stringify(body),
     });
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Something went wrong. Try again.');
+    if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : tRef.current('passkey.errGeneric'));
     return data;
   }
 
@@ -167,7 +168,7 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
           userVerification: 'required',
         },
       })) as PublicKeyCredential | null;
-      if (!got) throw new Error('The payment was not approved.');
+      if (!got) throw new Error(t('passkey.notApproved'));
       const a = got.response as AuthenticatorAssertionResponse;
       await post({
         action: 'finish',
@@ -177,7 +178,7 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
         signature: b64(a.signature),
       });
     } catch (err) {
-      setError(err instanceof Error && err.name !== 'NotAllowedError' ? err.message : 'The payment was not approved.');
+      setError(err instanceof Error && err.name !== 'NotAllowedError' ? err.message : t('passkey.notApproved'));
     } finally {
       setBusy('');
       await load();
@@ -190,7 +191,7 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
     try {
       await post({ action: 'cancel' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'It could not be cancelled.');
+      setError(err instanceof Error ? err.message : t('passkey.errCancel'));
     } finally {
       setBusy('');
       await load();
@@ -200,31 +201,34 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
   const pending = state === 'ready' && view?.status === 'pending';
   const done = state === 'ready' && view && view.status !== 'pending' ? outcome(view.status) : null;
   const dollars = view ? usdLine(view.amount, view.asset, usdPerEth) : null;
+  const [titleBefore, titleAfter] = t('passkey.title').split('{payment}');
 
   return (
-    <div className="fade-up mx-auto w-full max-w-[460px]">
+    <div lang={locale} className="fade-up mx-auto w-full max-w-[460px]">
       <div
         className="rounded-[22px] border border-[#4a3b1c] px-3.5 py-6 shadow-[0_0_0_1px_rgba(247,208,71,0.05),0_0_80px_rgba(247,208,71,0.07),0_28px_80px_rgba(0,0,0,0.5)] sm:px-5"
         style={CARD}
       >
-        <p className="m-0 font-sans text-[11px] font-semibold uppercase tracking-[0.28em] text-sun">Passkey approval</p>
+        <p className="m-0 font-sans text-[11px] font-semibold uppercase tracking-[0.28em] text-sun">{t('passkey.kicker')}</p>
         <h1 className="m-0 mt-3 font-sans text-[30px] font-bold leading-[1.1] tracking-tight text-white sm:text-[34px]">
-          Approve this <span className="text-sun">payment</span>
+          {titleBefore}
+          <span className="text-sun">{t('passkey.titleWord')}</span>
+          {titleAfter}
         </h1>
         <p className="m-0 mt-2 font-sans text-[15px] leading-relaxed text-[#b7b1a8]">
-          Use your passkey to securely approve this transaction.
+          {t('passkey.intro')}
         </p>
 
-        {state === 'loading' ? <p className="mt-5 font-sans text-[14px] text-[#b7b1a8]">Loading the payment.</p> : null}
+        {state === 'loading' ? <p className="mt-5 font-sans text-[14px] text-[#b7b1a8]">{t('passkey.loading')}</p> : null}
 
         {state === 'signed-out' ? (
           <div className="mt-5 grid gap-3">
-            <p className="m-0 font-sans text-[14px] text-[#b7b1a8]">Log in with the account that made this payment to see and approve it.</p>
+            <p className="m-0 font-sans text-[14px] text-[#b7b1a8]">{t('passkey.signedOut')}</p>
             <Link
               href={`/login?next=${encodeURIComponent(`/approve/${token}`)}`}
               className="btn-sun flex h-[54px] items-center justify-center rounded-[14px] font-sans text-[16px] font-semibold no-underline"
             >
-              Log in
+              {t('auth.login.title')}
             </Link>
           </div>
         ) : null}
@@ -234,7 +238,7 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
         {state === 'ready' && view ? (
           <div className="mt-5 grid gap-4">
             <dl className="m-0 overflow-hidden rounded-[16px] border border-[#2a2a2e] bg-[#101011]">
-              <Detail label={pending ? 'Recipient' : 'To'}>
+              <Detail label={pending ? t('passkey.recipient') : t('pay.to')}>
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     {view.recipientLabel ? <p className="m-0 truncate font-sans text-[15px] font-semibold text-white">{view.recipientLabel}</p> : null}
@@ -246,23 +250,23 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
                 </div>
               </Detail>
               {pending ? (
-                <Detail label="Network">
+                <Detail label={t('pay.network')}>
                   <NetworkName />
                 </Detail>
               ) : null}
-              <Detail label="Amount">
+              <Detail label={t('pay.amount')}>
                 <p className="m-0 font-sans text-[26px] font-bold leading-none tracking-tight text-white">{view.amount}</p>
                 {dollars ? <p className="m-0 mt-1 font-sans text-[13px] text-[#9a958c]">{dollars}</p> : null}
               </Detail>
               {pending ? (
-                <Detail label="Expires in" last>
+                <Detail label={t('passkey.expiresIn')} last>
                   <p className="m-0 font-sans text-[22px] font-bold leading-none text-sun">{clock(view.expiresAt, now)}</p>
                   <span className="mt-2.5 block h-1 w-full max-w-[220px] overflow-hidden rounded-full bg-[#2a2a2e]">
                     <span className="block h-full rounded-full bg-sun" style={{ width: `${remainingShare(view.expiresAt, now)}%` }} />
                   </span>
                 </Detail>
               ) : (
-                <Detail label="Network" last>
+                <Detail label={t('pay.network')} last>
                   <NetworkName />
                 </Detail>
               )}
@@ -270,18 +274,15 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
 
             {pending ? (
               <div className="rounded-[14px] border border-[#6a5420] border-l-4 border-l-sun bg-[#14110a] px-4 py-3.5">
-                <p className="m-0 font-sans text-[15px] font-semibold text-white">One-time permission</p>
-                <p className="m-0 mt-1 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">
-                  This is more than your passkey allows each day. Approving signs a permission for this one payment only: this
-                  recipient, this amount, once, for the next few minutes.
-                </p>
+                <p className="m-0 font-sans text-[15px] font-semibold text-white">{t('passkey.oneTime')}</p>
+                <p className="m-0 mt-1 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">{t('passkey.oneTimeText')}</p>
               </div>
             ) : done ? (
               <div className="flex items-center gap-3.5 rounded-[14px] border border-[#6a5420] bg-[#14110a] px-4 py-4 shadow-[0_0_28px_rgba(247,208,71,0.06)]" role="status">
                 {done.wait ? <WaitRing /> : null}
                 <div className="min-w-0">
-                  <p className="m-0 font-sans text-[15px] font-semibold text-white">{done.title}</p>
-                  {done.body ? <p className="m-0 mt-0.5 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">{done.body}</p> : null}
+                  <p className="m-0 font-sans text-[15px] font-semibold text-white">{t(done.title)}</p>
+                  {done.body ? <p className="m-0 mt-0.5 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">{t(done.body)}</p> : null}
                 </div>
               </div>
             ) : null}
@@ -293,7 +294,7 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
                 disabled={busy !== ''}
                 className="btn-sun h-[54px] w-full rounded-[14px] font-sans text-[16px] font-semibold disabled:opacity-50"
               >
-                {busy === 'approve' ? 'Waiting for your passkey' : 'Approve with passkey'}
+                {busy === 'approve' ? t('passkey.waiting') : t('passkey.approveWith')}
               </button>
             ) : null}
 
@@ -304,7 +305,7 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
                 rel="noreferrer noopener"
                 className="btn-sun flex h-[54px] w-full items-center justify-center rounded-[14px] font-sans text-[16px] font-semibold no-underline"
               >
-                View the transaction
+                {t('passkey.viewTx')}
               </a>
             ) : null}
 
@@ -315,14 +316,14 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
                 disabled={busy !== ''}
                 className="h-[54px] w-full rounded-[14px] border border-[#3a3834] bg-transparent font-sans text-[16px] font-medium text-white hover:bg-[#161614] disabled:opacity-50"
               >
-                {busy === 'cancel' ? 'Cancelling' : 'Cancel payment'}
+                {busy === 'cancel' ? t('passkey.cancelling') : t('passkey.cancelPay')}
               </button>
             ) : (
               <Link
                 href="/dashboard/wallet"
                 className="flex h-[54px] w-full items-center justify-center rounded-[14px] border border-[#3a3834] bg-transparent font-sans text-[16px] font-medium text-white no-underline hover:bg-[#161614]"
               >
-                Back to wallet
+                {t('passkey.backWallet')}
               </Link>
             )}
 
@@ -336,8 +337,8 @@ export function ApprovePayment({ token, usdPerEth = null }: { token: string; usd
               <div className="flex items-start gap-3 px-1 pt-1">
                 <ShieldCheckIcon size={22} className="mt-0.5 shrink-0 text-[#8d867c]" />
                 <div>
-                  <p className="m-0 font-sans text-[13.5px] text-[#d9d4ca]">Protected by your passkey</p>
-                  <p className="m-0 font-sans text-[12.5px] text-[#8d867c]">Secure. Private. Only you can approve.</p>
+                  <p className="m-0 font-sans text-[13.5px] text-[#d9d4ca]">{t('passkey.protected')}</p>
+                  <p className="m-0 font-sans text-[12.5px] text-[#8d867c]">{t('passkey.protectedText')}</p>
                 </div>
               </div>
             ) : null}
@@ -358,22 +359,24 @@ function Detail({ label, children, last = false }: { label: string; children: Re
 }
 
 function NetworkName() {
+  const { t } = useLocale();
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <span className="font-sans text-[15px] font-semibold text-white">{CUSTODY_DOOR_CHAIN.name}</span>
       {CUSTODY_DOOR_CHAIN.id === 91342 ? (
-        <span className="rounded-[6px] bg-[#2a2a2e] px-2 py-0.5 font-sans text-[12px] text-[#c8c2b8]">Testnet</span>
+        <span className="rounded-[6px] bg-[#2a2a2e] px-2 py-0.5 font-sans text-[12px] text-[#c8c2b8]">{t('passkey.testnet')}</span>
       ) : null}
     </span>
   );
 }
 
 function CopyButton({ text }: { text: string }) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
-      aria-label={copied ? 'Copied' : 'Copy address'}
+      aria-label={copied ? t('pay.copied') : t('passkey.copyAddress')}
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border border-[#3a3834] bg-[#141416] ${copied ? 'text-sun' : 'text-[#d9d4ca] hover:text-white'}`}
       onClick={() => {
         void navigator.clipboard?.writeText(text).catch(() => undefined);

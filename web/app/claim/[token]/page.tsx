@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { track } from '../../../lib/analytics';
@@ -9,6 +9,9 @@ import { ShareClaimCard } from '../../../components/ShareClaimCard';
 import { ClaimEmailVerify } from '../../../components/ClaimEmailVerify';
 import type { ClaimShare } from '../../../lib/claimShareView.ts';
 import { emailFromHash, emailHashSuffix } from '../../../lib/emailHint.ts';
+import { useLocale } from '../../../components/LocaleProvider';
+import { DATE_LOCALE, type LocaleCode } from '../../../lib/locale';
+import type { MessageKey } from '../../../lib/i18n/messages';
 
 type ClaimView = {
   error?: string;
@@ -28,12 +31,12 @@ type ClaimView = {
   sent_to?: string | null;
 };
 
-/** 16 Feb 2027, 14:30, in the reader's own time. */
-function when(iso: string): string {
+/** 16 Feb 2027, 14:30, in the reader's own time and UI language. */
+function when(iso: string, locale: LocaleCode): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ''
-    : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    : d.toLocaleString(DATE_LOCALE[locale], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 /** "0.01 ETH" as the number and the asset, so the asset can be drawn in gold. */
@@ -45,9 +48,9 @@ function amountParts(text: string): [string, string] {
 const CARD = 'rounded-[12px] border border-chrome-line bg-[#0e0e0f] p-5';
 
 /** Where on Account an identity of this kind is added and verified. */
-const VERIFY_PLACE: Record<string, { href: string; label: string }> = {
-  platform: { href: '/dashboard/account?s=platforms', label: 'Link it on Account, Platforms' },
-  phone: { href: '/dashboard/account?s=chat', label: 'Link WhatsApp or Telegram with that number' },
+const VERIFY_PLACE: Record<string, { href: string; label: MessageKey }> = {
+  platform: { href: '/dashboard/account?s=platforms', label: 'claim.linkPlatform' },
+  phone: { href: '/dashboard/account?s=chat', label: 'claim.linkPhone' },
 };
 
 /**
@@ -64,9 +67,13 @@ const VERIFY_PLACE: Record<string, { href: string; label: string }> = {
 export default function ClaimPage() {
   const params = useParams();
   const token = String(params.token || '');
+  const { t, locale } = useLocale();
+  // Read inside load without making a language change fetch the claim again.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [data, setData] = useState<ClaimView | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [toHint, setToHint] = useState('');
 
   useEffect(() => {
@@ -80,7 +87,7 @@ export default function ClaimPage() {
     if (!token) return;
     const res = await fetch(`/api/claim/${token}`, { cache: 'no-store' });
     const json = await res.json().catch(() => ({}));
-    setData(res.ok ? json : { error: json.error || 'Claim not found' });
+    setData(res.ok ? json : { error: json.error || tRef.current('claim.notFound') });
   }, [token]);
 
   useEffect(() => {
@@ -89,7 +96,7 @@ export default function ClaimPage() {
 
   async function onClaim() {
     setBusy(true);
-    setMsg('');
+    setMsg(null);
     try {
       const res = await fetch('/api/claim/payout', {
         method: 'POST',
@@ -98,14 +105,14 @@ export default function ClaimPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg(json.error || 'Could not claim.');
+        setMsg({ text: json.error || t('claim.errClaim'), ok: false });
         return;
       }
       track('claim_completed');
-      setMsg('Received. The funds are in your Flizy wallet.');
+      setMsg({ text: t('claim.received'), ok: true });
       await load();
     } catch {
-      setMsg('Could not claim. Try again.');
+      setMsg({ text: t('claim.errRetry'), ok: false });
     } finally {
       setBusy(false);
     }
@@ -121,18 +128,19 @@ export default function ClaimPage() {
     ? ''
     : isSender
       ? pending
-        ? "You've sent a payment on Flizy that can be claimed."
-        : 'A payment you sent on Flizy.'
-      : `${data.sender} sent you a payment on Flizy.`;
+        ? t('claim.youSentPending')
+        : t('claim.youSent')
+      : t('claim.sentYou', { sender: data.sender || '' });
+  const [phoneBefore, phoneAfter] = t('claim.phone').split('{command}');
 
   return (
-    <div className="mx-auto w-full max-w-[560px] space-y-5 font-sans">
+    <div lang={locale} className="mx-auto w-full max-w-[560px] space-y-5 font-sans">
       <header>
-        <h1 className="m-0 text-[30px] font-semibold leading-tight tracking-wide text-paper sm:text-[34px]">A payment for you</h1>
+        <h1 className="m-0 text-[30px] font-semibold leading-tight tracking-wide text-paper sm:text-[34px]">{t('claim.title')}</h1>
         {subtitle ? <p className="m-0 mt-2 text-[15px] text-[#bdb6ab]">{subtitle}</p> : null}
       </header>
 
-      {!data ? <p className="text-muted">Loading...</p> : null}
+      {!data ? <p className="text-muted">{t('common.loading')}</p> : null}
       {data?.error ? <p className="text-gold">{data.error}</p> : null}
 
       {data && !data.error ? (
@@ -145,15 +153,15 @@ export default function ClaimPage() {
             <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_92%_20%,rgba(247,208,71,0.10),transparent_55%)]" />
             <div className={`relative grid gap-4 ${data.expires_at ? 'grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]' : ''}`}>
               <div>
-                <p className="m-0 text-[14px] text-[#bdb6ab]">{isSender ? 'Amount sent' : 'Amount'}</p>
+                <p className="m-0 text-[14px] text-[#bdb6ab]">{isSender ? t('claim.amountSent') : t('pay.amount')}</p>
                 <p className="m-0 mt-1 whitespace-nowrap text-[28px] font-semibold leading-tight tracking-wide text-paper sm:text-[40px]">
                   {number} {asset ? <span className="text-sun">{asset}</span> : null}
                 </p>
               </div>
               {data.expires_at ? (
                 <div className="border-l border-chrome-line pl-4">
-                  <p className="m-0 text-[14px] text-[#bdb6ab]">Expires</p>
-                  <p className="m-0 mt-2 text-[15px] font-semibold text-paper sm:text-[18px]">{when(data.expires_at)}</p>
+                  <p className="m-0 text-[14px] text-[#bdb6ab]">{t('claim.expires')}</p>
+                  <p className="m-0 mt-2 text-[15px] font-semibold text-paper sm:text-[18px]">{when(data.expires_at, locale)}</p>
                 </div>
               ) : null}
             </div>
@@ -162,20 +170,20 @@ export default function ClaimPage() {
           <div className={CARD}>
             {!pending ? (
               <p className="m-0 text-[15px] text-[#d8d2c8]">
-                {data.status === 'claimed' ? 'This payment has been received.' : 'This payment is no longer waiting to be claimed.'}
+                {data.status === 'claimed' ? t('claim.wasReceived') : t('claim.notWaiting')}
               </p>
             ) : !data.viewer ? (
               <div className="grid gap-4">
                 <div>
-                  <h2 className="m-0 text-[22px] font-semibold tracking-wide text-paper">Receive this payment</h2>
-                  <p className="m-0 mt-1 text-[14px] text-[#bdb6ab]">Create a Flizy account with the email it was sent to, or sign in to yours.</p>
+                  <h2 className="m-0 text-[22px] font-semibold tracking-wide text-paper">{t('claim.receiveTitle')}</h2>
+                  <p className="m-0 mt-1 text-[14px] text-[#bdb6ab]">{t('claim.receiveText')}</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Link href={`/signup?next=${next}${emailHashSuffix(toHint)}`} className="btn btn-primary min-h-[48px] no-underline">
-                    Create a Flizy account
+                    {t('claim.create')}
                   </Link>
                   <Link href={`/login?next=${next}${emailHashSuffix(toHint)}`} className="btn btn-ghost min-h-[48px] no-underline">
-                    Sign in
+                    {t('auth.login.submit')}
                   </Link>
                 </div>
               </div>
@@ -186,33 +194,33 @@ export default function ClaimPage() {
             ) : data.viewer === 'recipient' ? (
               data.can_claim_on_web ? (
                 <div className="grid gap-4">
-                  <h2 className="m-0 text-[22px] font-semibold tracking-wide text-paper">It is for you</h2>
+                  <h2 className="m-0 text-[22px] font-semibold tracking-wide text-paper">{t('claim.forYou')}</h2>
                   <button type="button" className="btn btn-primary min-h-[48px] w-full font-semibold" disabled={busy} onClick={() => void onClaim()}>
-                    {busy ? 'Receiving...' : 'Receive it in my Flizy wallet'}
+                    {busy ? t('claim.receiving') : t('claim.receiveIt')}
                   </button>
                 </div>
               ) : (
                 <p className="m-0 text-[15px] text-[#d8d2c8]">
-                  This was sent to your phone, so you receive it in WhatsApp or Telegram: send <span className="font-mono text-paper">flizy claim</span>.
+                  {phoneBefore}
+                  <span className="font-mono text-paper">flizy claim</span>
+                  {phoneAfter}
                 </p>
               )
             ) : (
               <div className="grid gap-3">
-                <h2 className="m-0 text-[22px] font-semibold tracking-wide text-paper">Add the address it was sent to</h2>
-                <p className="m-0 text-[14px] text-[#bdb6ab]">
-                  This payment was sent to {data.sent_to || 'another identity'}. Add and verify it on your account to claim, then open this link again.
-                </p>
+                <h2 className="m-0 text-[22px] font-semibold tracking-wide text-paper">{t('claim.addTitle')}</h2>
+                <p className="m-0 text-[14px] text-[#bdb6ab]">{t('claim.addText', { to: data.sent_to || t('claim.anotherIdentity') })}</p>
                 {data.recipient_kind === 'email' ? (
                   <ClaimEmailVerify initialEmail={toHint} onVerified={() => void load()} />
                 ) : data.recipient_kind && VERIFY_PLACE[data.recipient_kind] ? (
                   <Link href={VERIFY_PLACE[data.recipient_kind].href} className="btn btn-ghost no-underline">
-                    {VERIFY_PLACE[data.recipient_kind].label}
+                    {t(VERIFY_PLACE[data.recipient_kind].label)}
                   </Link>
                 ) : null}
               </div>
             )}
 
-            {msg ? <div className={`alert mt-4 text-sm ${msg.startsWith('Received') ? 'alert-ok' : 'alert-error'}`}>{msg}</div> : null}
+            {msg ? <div className={`alert mt-4 text-sm ${msg.ok ? 'alert-ok' : 'alert-error'}`}>{msg.text}</div> : null}
           </div>
         </>
       ) : null}

@@ -96,8 +96,11 @@ describe('the checkout page links', () => {
     const page = read('web/app/checkout/[id]/page.tsx');
     assert.match(page, /const chat = payable \? checkoutChatLinks\(view\.id\) : \{ telegram: null, whatsapp: null \};/);
     const branch = page.slice(page.indexOf(') : payable ? ('), page.indexOf(') : open ? ('));
-    assert.match(branch, /Pay in Telegram/);
-    assert.match(branch, /Pay in WhatsApp/);
+    assert.match(branch, /t\('checkout\.payTelegram'\)/);
+    assert.match(branch, /t\('checkout\.payWhatsApp'\)/);
+    const words = read('web/lib/i18n/payer.ts');
+    assert.match(words, /'checkout\.payTelegram': 'Pay in Telegram',/);
+    assert.match(words, /'checkout\.payWhatsApp': 'Pay in WhatsApp',/);
   });
 });
 

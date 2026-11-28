@@ -263,8 +263,12 @@ describe('chat and the site', () => {
     const page = read('web/app/claim/[token]/page.tsx');
     // The page no longer says it (Ludarep's design); the email and the share message still do.
     assert.doesNotMatch(page, /Testnet: these are test funds/);
-    assert.match(page, /Create a Flizy account/);
-    assert.match(page, /This payment was sent to \{data\.sent_to \|\| 'another identity'\}\. Add and verify it on your account to claim/);
+    assert.match(page, /t\('claim\.create'\)/);
+    assert.match(page, /t\('claim\.addText', \{ to: data\.sent_to \|\| t\('claim\.anotherIdentity'\) \}\)/);
+    const words = read('web/lib/i18n/payer.ts');
+    assert.match(words, /'claim\.create': 'Create a Flizy account',/);
+    assert.match(words, /'claim\.addText': 'This payment was sent to \{to\}\. Add and verify it on your account to claim/);
+    assert.match(words, /'claim\.anotherIdentity': 'another identity',/);
   });
 
   it('the share card and its record: the sender only, their pending claims, capped', () => {

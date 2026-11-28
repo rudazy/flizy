@@ -11,11 +11,15 @@ import {
   ShieldCheckIcon,
   XLogoIcon,
 } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
+import { DATE_LOCALE } from '../lib/locale';
+import { ANON_PARTY, partyNoteKey, receiptWhen } from '../lib/receiptView';
 
 /**
  * The shared receipt at /r/{token}: a ticket with the payment on it, then ways
  * to pass it on. Everything here is already on the page for whoever holds the
  * link; the buttons only copy or hand off that same link and its image.
+ * Written in the visitor's UI language; the image stays English.
  */
 
 export type ReceiptCardProps = {
@@ -23,12 +27,13 @@ export type ReceiptCardProps = {
   unit: string;
   usd: string | null;
   from: string;
-  fromNote: string;
+  fromKind: PartyKind;
   to: string;
-  toNote: string;
+  toKind: PartyKind;
   toIsFlizy: boolean;
   note: string | null;
-  when: string;
+  /** ISO time of the payment. */
+  at: string;
   network: string;
   txHash: string | null;
   hashLabel: string | null;
@@ -37,6 +42,8 @@ export type ReceiptCardProps = {
   pagePath: string;
   imagePath: string;
 };
+
+type PartyKind = 'flizy' | 'external' | 'wallet';
 
 function copy(text: string) {
   void navigator.clipboard?.writeText(text).catch(() => undefined);
@@ -47,6 +54,7 @@ function absolute(path: string): string {
 }
 
 export function ReceiptCard(p: ReceiptCardProps) {
+  const { t, locale } = useLocale();
   const [status, setStatus] = useState({ text: '', ok: true });
 
   function flash(text: string, ok = true) {
@@ -54,18 +62,21 @@ export function ReceiptCard(p: ReceiptCardProps) {
     window.setTimeout(() => setStatus({ text: '', ok: true }), 1800);
   }
 
-  const shareText = `Flizy receipt: ${p.amount} ${p.unit}`;
+  const shareText = t('receiptPage.shareText', { amount: p.amount, unit: p.unit });
+  const party = (name: string) => (name === ANON_PARTY ? t('receiptPage.aFlizyAccount') : name);
+  const from = party(p.from);
+  const to = party(p.to);
 
   function copyLink() {
     copy(absolute(p.pagePath));
-    flash('Link copied');
+    flash(t('receiptPage.linkCopied'));
   }
 
   async function shareLink() {
     const url = absolute(p.pagePath);
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: 'Flizy receipt', text: shareText, url });
+        await navigator.share({ title: t('receipt.title'), text: shareText, url });
         return;
       } catch {
         // A closed share sheet is not a failure; nothing else to do.
@@ -92,15 +103,15 @@ export function ReceiptCard(p: ReceiptCardProps) {
     a.download = file.name;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    flash('Image saved');
+    flash(t('receiptPage.imageSaved'));
   }
 
   async function shareImage() {
     const file = await imageFile();
-    if (!file) return flash('Could not make the image', false);
+    if (!file) return flash(t('receiptPage.errImage'), false);
     if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'Flizy receipt', text: shareText });
+        await navigator.share({ files: [file], title: t('receipt.title'), text: shareText });
       } catch {
         // Closing the share sheet is not a failure.
       }
@@ -113,23 +124,23 @@ export function ReceiptCard(p: ReceiptCardProps) {
   async function download() {
     const file = await imageFile();
     if (file) save(file);
-    else flash('Could not make the image', false);
+    else flash(t('receiptPage.errImage'), false);
   }
 
   const encodedUrl = () => encodeURIComponent(absolute(p.pagePath));
   const encodedText = encodeURIComponent(shareText);
 
   return (
-    <div className="fade-up mx-auto w-full max-w-[480px]">
+    <div lang={locale} className="fade-up mx-auto w-full max-w-[480px]">
       <div className="rounded-[22px] border border-[#2a2620] bg-[#0d0c0b] px-4 pb-6 pt-5 shadow-[0_30px_80px_rgba(0,0,0,0.55)] sm:px-6">
         <header className="mb-4 flex items-start justify-between gap-4 sm:px-2">
           <div>
-            <h1 className="m-0 font-sans text-[24px] font-bold text-white">Payment receipt</h1>
-            <p className="m-0 mt-1 font-sans text-[15px] text-[#a8a29a]">A record of a payment made on Flizy.</p>
+            <h1 className="m-0 font-sans text-[24px] font-bold text-white">{t('receiptPage.heading')}</h1>
+            <p className="m-0 mt-1 font-sans text-[15px] text-[#a8a29a]">{t('receiptPage.sub')}</p>
           </div>
           <Link
             href="/"
-            aria-label="Close"
+            aria-label={t('receiptPage.close')}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[#2c2a27] bg-[#121110] text-white no-underline hover:opacity-80"
           >
             <CloseIcon size={18} />
@@ -140,7 +151,7 @@ export function ReceiptCard(p: ReceiptCardProps) {
           <GoldSweep className="pointer-events-none absolute right-0 top-10 h-[150px] w-[120px]" />
 
           <div className="relative flex items-start justify-between gap-3">
-            <Link href="/" className="flex items-center gap-3 no-underline" aria-label="Flizy home">
+            <Link href="/" className="flex items-center gap-3 no-underline" aria-label={t('receiptPage.home')}>
               <span className="flex h-[46px] w-[46px] items-center justify-center rounded-[8px] border border-[#3a3017] bg-[#0a0908] font-sans text-[26px] font-bold text-sun">
                 F
               </span>
@@ -148,8 +159,8 @@ export function ReceiptCard(p: ReceiptCardProps) {
             </Link>
             <div className="flex items-center gap-2 text-right">
               <div className="font-sans text-[12px] leading-tight">
-                <p className="m-0 text-sun">Payment Receipt</p>
-                <p className="m-0 mt-0.5 text-[#a8a29a]">Verified on blockchain</p>
+                <p className="m-0 text-sun">{t('receiptPage.badge')}</p>
+                <p className="m-0 mt-0.5 text-[#a8a29a]">{t('receiptPage.verified')}</p>
               </div>
               <ShieldCheckIcon size={26} className="shrink-0 text-sun" />
             </div>
@@ -157,44 +168,44 @@ export function ReceiptCard(p: ReceiptCardProps) {
 
           <div className="relative mt-3 grid justify-items-center text-center">
             <CheckSeal />
-            <h2 className="m-0 mt-3 font-sans text-[26px] font-bold text-white">Payment Successful</h2>
-            <p className="m-0 mt-1.5 font-sans text-[16px] text-[#b7b1a8]">Amount sent</p>
+            <h2 className="m-0 mt-3 font-sans text-[26px] font-bold text-white">{t('receiptPage.success')}</h2>
+            <p className="m-0 mt-1.5 font-sans text-[16px] text-[#b7b1a8]">{t('claim.amountSent')}</p>
             <p className="m-0 mt-1 flex flex-wrap items-baseline justify-center gap-x-3 font-sans font-bold leading-none">
               <span className="text-[52px] tracking-tight text-white">{p.amount}</span>
               <span className="text-[44px] text-sun">{p.unit}</span>
             </p>
             <span className="mt-4 inline-flex max-w-full items-center gap-3 rounded-full border border-[#2c2a27] bg-[#0c0b0a] px-4 py-2 font-sans text-[15px]">
-              <span className="truncate text-white">{p.to}</span>
+              <span className="truncate text-white">{to}</span>
               {p.toIsFlizy ? (
                 <span className="inline-flex shrink-0 items-center gap-1.5 text-[#3ddc84]">
                   <CheckBadge />
-                  Flizy user
+                  {t('pay.flizyUser')}
                 </span>
               ) : null}
             </span>
           </div>
 
           <dl className="relative m-0 mt-4 border-t border-[#24211d] px-1">
-            <Row name="From" copyText={p.from}>
-              <span className="block truncate">{p.from}</span>
-              <span className="block text-[14px] text-[#9a958c]">{p.fromNote}</span>
+            <Row name={t('pay.from')} copyText={from}>
+              <span className="block truncate">{from}</span>
+              <span className="block text-[14px] text-[#9a958c]">{t(partyNoteKey(p.fromKind, 'from'))}</span>
             </Row>
-            <Row name="To" copyText={p.to}>
-              <span className="block truncate">{p.to}</span>
-              <span className="block text-[14px] text-[#9a958c]">{p.toNote}</span>
+            <Row name={t('pay.to')} copyText={to}>
+              <span className="block truncate">{to}</span>
+              <span className="block text-[14px] text-[#9a958c]">{t(partyNoteKey(p.toKind, 'to'))}</span>
             </Row>
-            <Row name="Amount" copyText={`${p.amount} ${p.unit}`}>
+            <Row name={t('pay.amount')} copyText={`${p.amount} ${p.unit}`}>
               <span className="block">
                 {p.amount} {p.unit}
               </span>
               {p.usd ? <span className="block text-[14px] text-[#9a958c]">{p.usd}</span> : null}
             </Row>
             {p.note ? (
-              <Row name="For">
+              <Row name={t('pay.for')}>
                 <span className="block break-words">{p.note}</span>
               </Row>
             ) : null}
-            <Row name="Network" copyText={p.network}>
+            <Row name={t('pay.network')} copyText={p.network}>
               <span className="flex min-w-0 items-center justify-end gap-2.5">
                 <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border border-[#5a4718] bg-[#14110a] text-sun">
                   <GiwaMarkIcon size={13} />
@@ -202,11 +213,9 @@ export function ReceiptCard(p: ReceiptCardProps) {
                 <span className="min-w-0 truncate">{p.network}</span>
               </span>
             </Row>
-            <Row name="Date & time">
-              {p.when}
-            </Row>
+            <Row name={t('receiptPage.dateTime')}>{receiptWhen(p.at, DATE_LOCALE[locale])}</Row>
             {p.txHash && p.hashLabel ? (
-              <Row name="Transaction hash" copyText={p.txHash} href={p.explorerUrl} last>
+              <Row name={t('receiptPage.txHash')} copyText={p.txHash} href={p.explorerUrl} last>
                 <span className="block truncate">{p.hashLabel}</span>
               </Row>
             ) : null}
@@ -217,9 +226,9 @@ export function ReceiptCard(p: ReceiptCardProps) {
             <div className="relative flex items-start gap-3">
               <InfoIcon size={20} className="mt-0.5 shrink-0 text-sun" />
               <p className="m-0 font-sans text-[13px] leading-relaxed text-[#b7b1a8]">
-                This receipt was shared by someone in this payment.
+                {t('receiptPage.sharedBy')}
                 <br />
-                {p.network} is a test network; these funds have no cash value.
+                {t('receiptPage.testnet', { network: p.network })}
               </p>
             </div>
           </div>
@@ -230,26 +239,26 @@ export function ReceiptCard(p: ReceiptCardProps) {
           <button
             type="button"
             onClick={() => void shareImage()}
-            className="flex min-h-[52px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] bg-sun px-1.5 font-sans text-[14px] sm:gap-2 sm:text-[15px] font-semibold text-sun-ink hover:opacity-90"
+            className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-[6px] text-center leading-tight bg-sun px-1.5 font-sans text-[14px] sm:gap-2 sm:text-[15px] font-semibold text-sun-ink hover:opacity-90"
           >
             <ShareGlyph />
-            Share image
+            {t('receiptPage.shareImage')}
           </button>
           <button
             type="button"
             onClick={copyLink}
-            className="flex min-h-[52px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[#2c2a27] bg-[#0c0b0a] px-1.5 font-sans text-[14px] sm:gap-2 sm:text-[15px] text-white hover:opacity-80"
+            className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-[6px] text-center leading-tight border border-[#2c2a27] bg-[#0c0b0a] px-1.5 font-sans text-[14px] sm:gap-2 sm:text-[15px] text-white hover:opacity-80"
           >
             <CopyIcon size={18} />
-            Copy link
+            {t('claim.copyLink')}
           </button>
           <button
             type="button"
             onClick={() => void download()}
-            className="flex min-h-[52px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[#2c2a27] bg-[#0c0b0a] px-1.5 font-sans text-[14px] sm:gap-2 sm:text-[15px] text-white hover:opacity-80"
+            className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-[6px] text-center leading-tight border border-[#2c2a27] bg-[#0c0b0a] px-1.5 font-sans text-[14px] sm:gap-2 sm:text-[15px] text-white hover:opacity-80"
           >
             <DownloadGlyph />
-            Download
+            {t('receiptPage.download')}
           </button>
         </div>
 
@@ -276,10 +285,10 @@ export function ReceiptCard(p: ReceiptCardProps) {
           >
             <XLogoIcon size={24} />
           </ShareTarget>
-          <ShareTarget label="Copy link" onClick={copyLink}>
+          <ShareTarget label={t('claim.copyLink')} onClick={copyLink}>
             <LinkGlyph />
           </ShareTarget>
-          <ShareTarget label="More" onClick={() => void shareLink()}>
+          <ShareTarget label={t('claim.more')} onClick={() => void shareLink()}>
             <DotsGlyph />
           </ShareTarget>
         </div>
@@ -306,6 +315,7 @@ function Row({
   href?: string | null;
   last?: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <div className={`flex min-h-[64px] items-center gap-3 py-3 ${last ? '' : 'border-b border-[#24211d]'}`}>
       <dt className="w-[108px] shrink-0 font-sans text-[14px] leading-snug text-[#a8a29a] sm:text-[15px]">{name}</dt>
@@ -316,24 +326,25 @@ function Row({
             href={href}
             target="_blank"
             rel="noreferrer noopener"
-            aria-label="Open on explorer"
+            aria-label={t('pay.openOnExplorer')}
             className="inline-flex text-[#d9d4ca] hover:text-white"
           >
             <ExternalLinkIcon size={20} />
           </a>
         ) : null}
-        {copyText ? <CopyButton text={copyText} label={`Copy ${name.toLowerCase()}`} /> : <span className="w-5" aria-hidden />}
+        {copyText ? <CopyButton text={copyText} label={t('pay.copyField', { field: name.toLowerCase() })} /> : <span className="w-5" aria-hidden />}
       </span>
     </div>
   );
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
-      aria-label={copied ? 'Copied' : label}
+      aria-label={copied ? t('pay.copied') : label}
       className={`inline-flex ${copied ? 'text-[#3ddc84]' : 'text-[#d9d4ca] hover:text-white'}`}
       onClick={() => {
         copy(text);

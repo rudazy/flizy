@@ -5,7 +5,8 @@ import { loadReceipt } from '../../../lib/receipts.ts';
 import { getWebChain, explorerTxUrl } from '../../../lib/dexServer';
 import { pageMetadata } from '../../../lib/seo';
 import { ethUsd } from '../../../lib/ethUsd.ts';
-import { partyNote, receiptAmount, receiptHash, receiptUsd, receiptWhen } from '../../../lib/receiptView';
+import { receiptAmount, receiptHash, receiptUsd, receiptWhen } from '../../../lib/receiptView';
+import { serverT } from '../../../lib/i18n/server';
 import { ReceiptCard } from '../../../components/ReceiptCard';
 
 /**
@@ -50,12 +51,13 @@ export default async function ReceiptPage({ params: paramsIn }: Props) {
   const r = await readReceipt(params.token);
 
   if (!r) {
+    const { locale, t } = await serverT();
     return (
-      <div className="fade-up mx-auto max-w-md space-y-4">
-        <h1 className="font-sans text-3xl tracking-wide text-paper">Receipt not found</h1>
-        <p className="text-sm text-muted">This link does not open a payment. It may have been mistyped.</p>
+      <div lang={locale} className="fade-up mx-auto max-w-md space-y-4">
+        <h1 className="font-sans text-3xl tracking-wide text-paper">{t('receiptPage.notFound')}</h1>
+        <p className="text-sm text-muted">{t('receiptPage.notFoundText')}</p>
         <Link href="/" className="text-sm text-sun no-underline hover:opacity-80">
-          Home
+          {t('pay.home')}
         </Link>
       </div>
     );
@@ -71,12 +73,12 @@ export default async function ReceiptPage({ params: paramsIn }: Props) {
       unit={r.unit}
       usd={receiptUsd(r.amount, r.unit, usdPerEth)}
       from={r.from}
-      fromNote={partyNote(r.fromKind, 'from')}
+      fromKind={r.fromKind}
       to={r.to}
-      toNote={partyNote(r.toKind, 'to')}
+      toKind={r.toKind}
       toIsFlizy={r.toKind === 'flizy'}
       note={r.note}
-      when={receiptWhen(r.at)}
+      at={r.at}
       network={r.network}
       txHash={r.txHash}
       hashLabel={r.txHash ? receiptHash(r.txHash) : null}

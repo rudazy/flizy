@@ -6,6 +6,7 @@ import { PREF_CARD, PrefHero } from './AccountPrefs';
 import { buildPayLink, PAY_NOTE_MAX } from '../lib/payLink';
 import { PAY_ASSETS, type PayAsset } from '../lib/payAsset';
 import { symbolLabel } from '../lib/listedTokens';
+import { useLocale } from './LocaleProvider';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -52,6 +53,7 @@ export function PayIdentity({
    */
   code?: string | null;
 }) {
+  const { t } = useLocale();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [qrReady, setQrReady] = useState(false);
 
@@ -105,10 +107,10 @@ export function PayIdentity({
     <section className={`pay-print ${PREF_CARD} print:border-0 print:bg-white print:shadow-none`}>
       <div className="print:hidden">
         <PrefHero
-          eyebrow="Receive payment"
-          title="Pay"
-          accent="me"
-          text="Let others pay you easily. Scan the QR code or share your username or Flizy number."
+          eyebrow={t('payMe.eyebrow')}
+          title={t('payMe.title')}
+          accent={t('payMe.accent')}
+          text={t('payMe.text')}
           art={<Swoosh />}
           corner={<BrandMark />}
         />
@@ -125,11 +127,11 @@ export function PayIdentity({
                 width={280}
                 height={280}
                 className="block aspect-square h-auto w-full rounded-[10px] bg-[#f5f5f5]"
-                aria-label="Pay QR"
+                aria-label={t('payMe.qr')}
               />
             </div>
           </div>
-          {!qrReady ? <p className="m-0 mt-2 text-center font-sans text-[12px] text-[#9a958c] print:hidden">Preparing QR...</p> : null}
+          {!qrReady ? <p className="m-0 mt-2 text-center font-sans text-[12px] text-[#9a958c] print:hidden">{t('payMe.preparing')}</p> : null}
         </div>
 
         {/*
@@ -142,28 +144,28 @@ export function PayIdentity({
         <div className="relative flex items-center gap-3 rounded-[14px] border border-[#5a4a1f] bg-[linear-gradient(180deg,rgba(247,208,71,0.06),rgba(247,208,71,0.01))] px-5 py-4 print:justify-center print:border-0 print:bg-none print:p-0">
           <div className="min-w-0 flex-1 print:flex-none print:text-center">
             <p className="m-0 font-mono text-[10.5px] font-medium uppercase tracking-[0.24em] text-[#d9c58a] print:text-black">
-              Flizy number
+              {t('payMe.number')}
             </p>
             {code ? (
               <p className="m-0 mt-1.5 font-mono text-[26px] font-semibold tracking-[0.18em] text-white print:text-black sm:text-[30px]">
                 {formatPayCode(code)}
               </p>
             ) : (
-              <p className="m-0 mt-1.5 font-sans text-[13px] text-[#9a958c]">Your Flizy number is issued shortly.</p>
+              <p className="m-0 mt-1.5 font-sans text-[13px] text-[#9a958c]">{t('payMe.numberSoon')}</p>
             )}
           </div>
           {/* Copy gives the bare digits; the grouping is for eyes only. */}
-          {code ? <CopyTile value={code} label="Copy Flizy number" /> : null}
+          {code ? <CopyTile value={code} label={t('payMe.copyNumber')} /> : null}
         </div>
 
         <div className="relative grid gap-3 sm:grid-cols-2 print:hidden">
-          {username ? <Field label="Username" value={`@${username}`} copyLabel="Copy @username" /> : null}
-          <Field label="Pay link" value={link} copyValue={url} copyLabel="Copy pay link" muted />
+          {username ? <Field label={t('account.username')} value={`@${username}`} copyLabel={t('payMe.copyUsername')} /> : null}
+          <Field label={t('payMe.payLink')} value={link} copyValue={url} copyLabel={t('payMe.copyPayLink')} muted />
         </div>
 
         <div className="relative mt-3 print:hidden">
-          <h3 className="m-0 font-sans text-[22px] font-bold leading-tight tracking-[0.01em] text-white">Request payment</h3>
-          <p className="m-0 mt-1.5 font-sans text-[14px] text-[#b7b1a8]">Create a payment link or QR for any amount.</p>
+          <h3 className="m-0 font-sans text-[22px] font-bold leading-tight tracking-[0.01em] text-white">{t('payMe.request')}</h3>
+          <p className="m-0 mt-1.5 font-sans text-[14px] text-[#b7b1a8]">{t('payMe.requestText')}</p>
         </div>
 
         <AskBuilder url={url} />
@@ -175,7 +177,7 @@ export function PayIdentity({
           className="group relative flex min-h-[54px] items-center gap-3 rounded-[14px] border border-[#2a2a2e] bg-[#0d0d0e] px-4 font-sans text-[14.5px] font-medium text-[#f5f5f5] no-underline transition-colors hover:border-[#4a4a50] print:hidden"
         >
           <BarsGlyph />
-          <span className="min-w-0 flex-1">Payments received, totals and CSV</span>
+          <span className="min-w-0 flex-1">{t('payMe.received')}</span>
           <ChevronGlyph />
         </a>
 
@@ -187,7 +189,7 @@ export function PayIdentity({
             className="flex h-[52px] items-center justify-center gap-2.5 rounded-[12px] border border-[#6b5822] bg-[#0d0d0e] font-sans text-[15px] font-semibold text-white transition-colors hover:border-[#9a7f2c] disabled:opacity-50"
           >
             <DownloadGlyph />
-            Download QR
+            {t('payMe.downloadQr')}
           </button>
           <button
             type="button"
@@ -195,7 +197,7 @@ export function PayIdentity({
             className="btn-sun flex h-[52px] items-center justify-center gap-2.5 rounded-[12px] font-sans text-[15px] font-semibold shadow-[0_0_28px_-6px_rgba(247,208,71,0.55)]"
           >
             <PrintGlyph />
-            Print QR
+            {t('payMe.printQr')}
           </button>
         </div>
       </div>
@@ -209,6 +211,7 @@ export function PayIdentity({
  * server checks every field again when they pay.
  */
 function AskBuilder({ url }: { url: string }) {
+  const { t } = useLocale();
   const [amount, setAmount] = useState('');
   const [asset, setAsset] = useState<PayAsset>('TUSD');
   const [note, setNote] = useState('');
@@ -222,10 +225,10 @@ function AskBuilder({ url }: { url: string }) {
     <div className="relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-hidden rounded-[16px] border border-[#3a3220] bg-[linear-gradient(160deg,#151410_0%,#0d0d0d_55%)] px-4 pb-5 pt-5 shadow-[0_0_0_1px_rgba(247,208,71,0.03)] print:hidden">
       <CornerSweep />
       <div className="relative">
-        <p className="m-0 font-sans text-[18px] font-bold text-white">Amount</p>
-        <p className="m-0 mt-1 max-w-[86%] font-sans text-[13px] leading-snug text-[#b7b1a8]">Choose a currency and enter the amount you want to receive.</p>
+        <p className="m-0 font-sans text-[18px] font-bold text-white">{t('pay.amount')}</p>
+        <p className="m-0 mt-1 max-w-[86%] font-sans text-[13px] leading-snug text-[#b7b1a8]">{t('payMe.amountText')}</p>
       </div>
-      <div className="relative flex gap-3" role="group" aria-label="Asset">
+      <div className="relative flex gap-3" role="group" aria-label={t('ext.asset')}>
         {PAY_ASSETS.map((opt) => (
           <button
             key={opt}
@@ -241,7 +244,7 @@ function AskBuilder({ url }: { url: string }) {
         ))}
       </div>
       <label htmlFor={amountId} className="relative grid gap-2">
-        <span className="font-sans text-[13px] text-[#9a958c]">Amount</span>
+        <span className="font-sans text-[13px] text-[#9a958c]">{t('pay.amount')}</span>
         <input
           id={amountId}
           inputMode="decimal"
@@ -252,13 +255,13 @@ function AskBuilder({ url }: { url: string }) {
         />
       </label>
       <label htmlFor={noteId} className="relative grid gap-2">
-        <span className="font-sans text-[13px] text-[#9a958c]">Note (optional)</span>
+        <span className="font-sans text-[13px] text-[#9a958c]">{t('payMe.note')}</span>
         <input
           id={noteId}
           value={note}
           maxLength={PAY_NOTE_MAX}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Design work"
+          placeholder={t('payMe.notePh')}
           className="input h-[52px] !rounded-[10px] !border-[#2e2e32] !bg-[#0b0b0b] !px-5 font-sans !text-[17px]"
         />
       </label>
@@ -269,10 +272,10 @@ function AskBuilder({ url }: { url: string }) {
       */}
       <div className="relative min-w-0">
         <Field
-          label="Link for this ask"
-          value={ask ? ask.replace(/^https?:\/\//, '') : 'Enter an amount to get your link'}
+          label={t('payMe.askLink')}
+          value={ask ? ask.replace(/^https?:\/\//, '') : t('payMe.askEmpty')}
           copyValue={ask ?? ''}
-          copyLabel="Copy link for this ask"
+          copyLabel={t('payMe.copyAsk')}
           muted
           disabled={!ask}
         />
@@ -315,6 +318,7 @@ function CornerSweep() {
  * number to that wallet's activity on the chain (/api/account/outside-pay).
  */
 function OutsidePayToggle() {
+  const { t } = useLocale();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -343,12 +347,12 @@ function OutsidePayToggle() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof body.error === 'string' ? body.error : 'Could not save that.');
+        setError(typeof body.error === 'string' ? body.error : t('payMe.errSave'));
         return;
       }
       setEnabled(body.enabled === true);
     } catch {
-      setError('Could not save that.');
+      setError(t('payMe.errSave'));
     } finally {
       setBusy(false);
     }
@@ -362,11 +366,10 @@ function OutsidePayToggle() {
         </span>
         <div className="min-w-0 flex-1">
           <p id={titleId} className="m-0 font-sans text-[14.5px] font-semibold leading-snug text-white">
-            Accept payments from other wallets
+            {t('payMe.outsideTitle')}
           </p>
           <p id={textId} className="m-0 mt-1 font-sans text-[12.5px] leading-relaxed text-[#b7b1a8]">
-            Let people without a Flizy account pay with their own wallet. Anyone with your link can also view your
-            wallet address and onchain activity.
+            {t('payMe.outsideText')}
           </p>
         </div>
         <button
@@ -455,6 +458,7 @@ function copyFallback(text: string): boolean {
 }
 
 function CopyTile({ value, label, disabled = false }: { value: string; label: string; disabled?: boolean }) {
+  const { t } = useLocale();
   const [done, setDone] = useState(false);
   async function copy() {
     if (disabled || !value) return;
@@ -473,8 +477,8 @@ function CopyTile({ value, label, disabled = false }: { value: string; label: st
       type="button"
       onClick={() => void copy()}
       disabled={disabled}
-      aria-label={done ? 'Copied' : label}
-      title={done ? 'Copied' : label}
+      aria-label={done ? t('pay.copied') : label}
+      title={done ? t('pay.copied') : label}
       className={`hit-44 flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border transition-colors disabled:cursor-not-allowed disabled:opacity-40 print:hidden ${
         done ? 'border-sun/70 text-sun' : 'border-[#3a3a3e] bg-[#151517] text-[#d9d4ca] hover:text-white'
       }`}

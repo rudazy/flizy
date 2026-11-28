@@ -3,6 +3,7 @@ import { getSupabase } from './supabase.ts';
 import { ClientError } from './apiError.ts';
 import { assetSymbol } from './historyRow.ts';
 import { displaySafeLabel } from './sanitize.ts';
+import { ANON_PARTY } from './receiptView.ts';
 
 /**
  * Shared payment receipts: /r/{token}.
@@ -131,7 +132,7 @@ export function maskUsername(username: string): string {
 
 function partyLabel(party: Party | null, address: string | null): string {
   if (party) {
-    if (!party.username) return 'A Flizy account';
+    if (!party.username) return ANON_PARTY;
     return party.scan_show_username === true ? `@${party.username}` : maskUsername(party.username);
   }
   if (address && /^0x[0-9a-fA-F]{40}$/.test(address)) return `${address.slice(0, 6)}…${address.slice(-4)}`;

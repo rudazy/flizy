@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { PAYMENT_RECEIVER, PAYMENT_RECEIVER_ABI, PAYMENT_RECEIVER_CHAIN } from '../lib/paymentReceiver';
 import { useExternalWallet } from './ExternalWalletProvider';
 import { giwaClients, walletErrorText } from '../lib/walletChain';
+import { useLocale } from './LocaleProvider';
 
 /**
  * Pay a Flizy Pay API checkout from any wallet, through the site's one wallet
@@ -34,6 +35,7 @@ export function CheckoutPay(p: Props) {
   const [msg, setMsg] = useState('');
   const [done, setDone] = useState<Status | null>(null);
   const wallet = useExternalWallet();
+  const { t } = useLocale();
   const [browserWallet, setBrowserWallet] = useState(false);
   useEffect(() => setBrowserWallet(Boolean((window as unknown as { ethereum?: unknown }).ethereum)), []);
   const canPay = wallet != null && (wallet.via === 'privy' || browserWallet);
@@ -50,10 +52,10 @@ export function CheckoutPay(p: Props) {
         await new Promise((r) => setTimeout(r, 1500));
         continue;
       }
-      if (!res.ok) throw new Error(body.error || 'Could not check the payment.');
+      if (!res.ok) throw new Error(body.error || t('ext.errCheck'));
       return { state: String(body.state || ''), received: String(body.received || ''), overpaid: body.overpaid === true };
     }
-    throw new Error('The payment was sent and is taking a while to confirm. It will settle once it lands; you can close this page.');
+    throw new Error(t('checkout.errSlow'));
   }
 
   async function pay() {
@@ -62,9 +64,9 @@ export function CheckoutPay(p: Props) {
     try {
       setStep('connecting');
       const account = wallet.address ?? (await wallet.connect());
-      if (!account) throw new Error('No wallet was connected.');
+      if (!account) throw new Error(t('ext.errNoWallet'));
       const provider = await wallet.provider();
-      if (!provider) throw new Error('Connect your wallet again.');
+      if (!provider) throw new Error(t('ext.errReconnect'));
       const { wallet: signer, reader, viem } = await giwaClients(provider, account);
       const units = viem.parseUnits(p.amount, p.decimals);
       const receiver = PAYMENT_RECEIVER as `0x${string}`;
@@ -74,7 +76,7 @@ export function CheckoutPay(p: Props) {
         setStep('paying');
         txHash = await signer.writeContract({ address: receiver, abi: PAYMENT_RECEIVER_ABI, functionName: 'payNative', args: [p.invoiceId, p.payee], value: units });
       } else {
-        if (!p.token) throw new Error(`${p.assetLabel} cannot be paid from this wallet.`);
+        if (!p.token) throw new Error(t('checkout.errToken', { unit: p.assetLabel }));
         const allowed = await reader.readContract({ address: p.token, abi: viem.erc20Abi, functionName: 'allowance', args: [account, receiver] });
         if (allowed < units) {
           // Approves this one amount only, never an open-ended allowance.
@@ -88,7 +90,7 @@ export function CheckoutPay(p: Props) {
       setStep('checking');
       setDone(await follow(txHash));
     } catch (err) {
-      setMsg(walletErrorText(err, 'Could not pay.'));
+      setMsg(walletErrorText(err, t('pay.errPay')));
       setStep('error');
     }
   }
@@ -98,20 +100,21 @@ export function CheckoutPay(p: Props) {
     return (
       <div className={settled ? 'alert alert-ok text-sm' : 'alert text-sm'}>
         {settled
-          ? `Paid ${p.amount} ${p.assetLabel} to ${p.platformName}.`
-          : `Received ${done.received} ${p.assetLabel} so far. The rest is still to pay.`}
+          ? t('checkout.paidTo', { amount: p.amount, unit: p.assetLabel, platform: p.platformName })
+          : t('checkout.partial', { amount: done.received, unit: p.assetLabel })}
       </div>
     );
   }
 
   const busy = step === 'connecting' || step === 'approving' || step === 'paying' || step === 'checking';
+  const payLabel = t('checkout.pay', { amount: p.amount, unit: p.assetLabel });
   const label = {
-    idle: `Pay ${p.amount} ${p.assetLabel}`,
-    connecting: 'Connecting your wallet',
-    approving: `Approve ${p.assetLabel} in your wallet`,
-    paying: 'Confirm in your wallet',
-    checking: 'Checking the payment',
-    error: `Pay ${p.amount} ${p.assetLabel}`,
+    idle: payLabel,
+    connecting: t('ext.connecting'),
+    approving: t('ext.approve', { unit: p.assetLabel }),
+    paying: t('ext.confirm'),
+    checking: t('ext.checking'),
+    error: payLabel,
   }[step];
 
   return (
@@ -122,12 +125,12 @@ export function CheckoutPay(p: Props) {
             {label}
           </button>
           <p className="m-0 text-xs text-muted">
-            Pays on {PAYMENT_RECEIVER_CHAIN.name} straight to {p.platformName}. Your wallet shows the exact amount before you sign.
-            {p.asset !== 'ETH' ? ` A token payment asks you to approve ${p.amount} ${p.assetLabel} first.` : ''}
+            {t('ext.paysOn', { chain: PAYMENT_RECEIVER_CHAIN.name, handle: p.platformName })}
+            {p.asset !== 'ETH' ? ` ${t('ext.approveFirst', { amount: p.amount, unit: p.assetLabel })}` : ''}
           </p>
         </>
       ) : (
-        <p className="m-0 text-sm text-muted">Open this page in your wallet app&apos;s browser, or on a computer with a wallet extension, to pay.</p>
+        <p className="m-0 text-sm text-muted">{t('checkout.openInWallet')}</p>
       )}
       {msg ? (
         <div className="alert alert-error text-sm" role="alert">

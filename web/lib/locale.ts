@@ -33,3 +33,11 @@ export function isLocaleCode(raw: unknown): raw is LocaleCode {
 
 /** Cookie for guests (signup / login / marketing) before account exists. */
 export const LOCALE_COOKIE = 'flizy_locale';
+
+/** The Intl tag dates are written with in each UI language (English keeps day-month-year). */
+export const DATE_LOCALE: Record<LocaleCode, string> = {
+  en: 'en-GB',
+  ko: 'ko-KR',
+  zh: 'zh-CN',
+  id: 'id-ID',
+};

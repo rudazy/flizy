@@ -1,12 +1,20 @@
 /**
  * UI strings by locale. Expand keys as screens are translated.
  * Chat bots stay English until a separate channel i18n pass.
+ *
+ * Indonesian has every key (typed, and pinned by test/i18nCoverage.test.js).
+ * Korean and Chinese have every key outside the screens they have not been
+ * translated for yet (KoZhKey); there t() shows the English.
  */
 
 import type { LocaleCode } from '../locale';
 import { payEn, payKo, payZh, payId } from './pay.ts';
+import { payerEn, payerId, type PayerKey } from './payer.ts';
 
 export type MessageKey = keyof typeof en;
+
+/** Keys Korean and Chinese carry. The rest fall back to English for them. */
+type KoZhKey = Exclude<MessageKey, PayerKey>;
 
 const en = {
   // Auth
@@ -93,9 +101,10 @@ const en = {
   'home.recent': 'Recent',
 
   ...payEn,
+  ...payerEn,
 } as const;
 
-const ko: Record<MessageKey, string> = {
+const ko: Record<KoZhKey, string> = {
   'auth.signup.kicker': '시작하기',
   'auth.signup.title': 'Flizy 계정 만들기',
   'auth.signup.blurb':
@@ -178,7 +187,7 @@ const ko: Record<MessageKey, string> = {
   ...payKo,
 };
 
-const zh: Record<MessageKey, string> = {
+const zh: Record<KoZhKey, string> = {
   'auth.signup.kicker': '开始',
   'auth.signup.title': '创建 Flizy 账户',
   'auth.signup.blurb':
@@ -272,7 +281,7 @@ const id: Record<MessageKey, string> = {
   'auth.signup.username': 'Nama pengguna (wajib)',
   'auth.signup.usernamePh': 'hanya huruf dan angka',
   'auth.signup.usernameHint':
-    'Nama Flizy Anda dalam pembayaran (claimed by @you). Hanya a-z dan 0-9. Bisa diganti sekali setiap 30 hari. Tidak dipakai untuk mengarahkan uang.',
+    'Nama Flizy Anda dalam pembayaran dan klaim (claimed by @you). Hanya a-z dan 0-9. Bisa diganti sekali setiap 30 hari. Tidak dipakai untuk mengarahkan uang.',
   'auth.signup.email': 'Email',
   'auth.signup.password': 'Kata sandi',
   'auth.signup.confirm': 'Ketik ulang kata sandi',
@@ -311,14 +320,14 @@ const id: Record<MessageKey, string> = {
   'account.usernameSaving': 'Menyimpan…',
   'account.language': 'Bahasa',
   'account.languageHelper':
-    'Bahasa tampilan untuk akun ini. Bot chat tetap berbahasa Inggris sampai terjemahan untuk chat tersedia.',
+    'Bahasa tampilan untuk akun ini. Bot chat tetap berbahasa Inggris sampai terjemahan obrolan tersedia.',
   'account.preferences': 'Preferensi',
   'account.languageCurrent': 'Saat ini',
   'account.languageSave': 'Simpan bahasa',
   'account.languageSaving': 'Menyimpan…',
   'account.languageSaved': 'Bahasa disimpan.',
-  'account.background': 'Latar belakang',
-  'account.backgroundHint': 'Hanya Anda yang bisa melihat latar belakang Anda.',
+  'account.background': 'Latar tampilan',
+  'account.backgroundHint': 'Latar tampilan aplikasi ini hanya terlihat oleh Anda.',
   'account.backgroundDefault': 'Bawaan',
   'account.backgroundWine': 'Merah anggur',
   'account.backgroundGreen': 'Hijau',
@@ -334,14 +343,15 @@ const id: Record<MessageKey, string> = {
 
   'home.overview': 'Ringkasan',
   'home.claims': 'Klaim',
-  'home.go': 'Buka',
+  'home.go': 'Aksi cepat',
   'home.recent': 'Terbaru',
 
   ...payId,
+  ...payerId,
 };
 
-const TABLE: Record<LocaleCode, Record<MessageKey, string>> = {
-  en: en as Record<MessageKey, string>,
+const TABLE: Record<LocaleCode, Partial<Record<MessageKey, string>>> = {
+  en,
   ko,
   zh,
   id,
@@ -355,4 +365,4 @@ export function t(locale: LocaleCode, key: MessageKey, vars?: Record<string, str
   return s.replace(/\{(\w+)\}/g, (slot, name: string) => (Object.hasOwn(vars, name) ? vars[name] : slot));
 }
 
-export { en };
+export { en, id };

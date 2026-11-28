@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLocale } from './LocaleProvider';
 
 /**
  * Pay a Flizy Pay API checkout from the signed-in account's Flizy wallet
@@ -9,6 +10,7 @@ import { useState } from 'react';
  * checkout still lacks, decided by the server too.
  */
 export function CheckoutAccountPay({ id, amount, assetLabel, platformName }: { id: string; amount: string; assetLabel: string; platformName: string }) {
+  const { t } = useLocale();
   const [pin, setPin] = useState('');
   const [needPin, setNeedPin] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,12 +29,12 @@ export function CheckoutAccountPay({ id, amount, assetLabel, platformName }: { i
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
         if (body.code === 'PIN_REQUIRED' || body.code === 'PIN_WRONG') setNeedPin(true);
-        setMsg(typeof body.error === 'string' ? body.error : 'Could not pay.');
+        setMsg(typeof body.error === 'string' ? body.error : t('pay.errPay'));
         return;
       }
       setDone({ state: String(body.state || ''), received: String(body.received || ''), explorerUrl: String(body.explorerUrl || '') });
     } catch {
-      setMsg('Could not pay. Nothing was sent if your wallet shows no change.');
+      setMsg(t('checkout.errNothingSent'));
     } finally {
       setBusy(false);
       setPin('');
@@ -43,11 +45,13 @@ export function CheckoutAccountPay({ id, amount, assetLabel, platformName }: { i
     return (
       <div className="space-y-2">
         <div className="alert alert-ok text-sm">
-          {done.state === 'confirmed' ? `Paid ${amount} ${assetLabel} to ${platformName}.` : `Received ${done.received} ${assetLabel} so far. The rest is still to pay.`}
+          {done.state === 'confirmed'
+            ? t('checkout.paidTo', { amount, unit: assetLabel, platform: platformName })
+            : t('checkout.partial', { amount: done.received, unit: assetLabel })}
         </div>
         {done.explorerUrl ? (
           <a href={done.explorerUrl} target="_blank" rel="noreferrer noopener" className="text-sm text-sun no-underline hover:opacity-80">
-            View on explorer
+            {t('pay.viewOnExplorer')}
           </a>
         ) : null}
       </div>
@@ -70,7 +74,7 @@ export function CheckoutAccountPay({ id, amount, assetLabel, platformName }: { i
         />
       ) : null}
       <button type="button" className="btn btn-primary w-full py-3" disabled={busy || (needPin && !pin)} onClick={() => void pay()}>
-        {busy ? 'Paying...' : `Pay ${amount} ${assetLabel} from my Flizy wallet`}
+        {busy ? t('pay.paying') : t('checkout.payFromFlizy', { amount, unit: assetLabel })}
       </button>
       {msg ? (
         <div className="alert alert-error text-sm" role="alert">
