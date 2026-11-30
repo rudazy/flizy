@@ -122,16 +122,22 @@ describe('New task page', () => {
   });
 
   it('marks the controls that are not built yet as coming soon instead of doing nothing', () => {
-    assert.match(NEW, /onHelp=\{\(\) => comingSoon\('Help'\)\}/);
-    assert.match(NEW, /onClick=\{\(\) => comingSoon\('More requirements'\)\}/);
-    assert.match(NEW, /onClick=\{\(\) => comingSoon\('Distribution'\)\}/);
+    // The words live in the catalog; the page shows them by key.
+    const words = read('lib/i18n/tasks.ts');
+    assert.match(NEW, /onHelp=\{\(\) => comingSoon\(t\('new\.help'\)\)\}/);
+    assert.match(NEW, /onClick=\{\(\) => comingSoon\(t\('new\.moreReq'\)\)\}/);
+    assert.match(NEW, /onClick=\{\(\) => comingSoon\(t\('new\.distribution'\)\)\}/);
+    assert.match(words, /'new\.help': 'Help',/);
+    assert.match(words, /'new\.moreReq': 'More requirements',/);
+    assert.match(words, /'new\.distribution': 'Distribution',/);
     // There is no participant cap, so this is a statement, not a control that
     // is waiting to be built.
-    assert.match(NEW, /No participant cap\./);
+    assert.match(NEW, /\{t\('new\.noCap'\)\}/);
+    assert.match(words, /'new\.noCap': 'No participant cap\.',/);
     assert.doesNotMatch(NEW, /comingSoon\('Entry limit'\)/);
     // Points has no server support, so its chip must not choose a reward kind.
-    assert.match(NEW, /\{ label: 'Points', kind: null \}/);
-    assert.match(NEW, /if \(!chip\.kind\) \{\s*comingSoon\(chip\.label\);\s*return;/);
+    assert.match(NEW, /\{ label: 'Points', word: 'new\.chip\.points', kind: null \}/);
+    assert.match(NEW, /if \(!chip\.kind\) \{\s*comingSoon\(chipWord\(chip\)\);\s*return;/);
   });
 
   it('only offers reward kinds the server accepts', () => {
@@ -143,7 +149,8 @@ describe('New task page', () => {
   });
 
   it('runs four steps, each checked before the next, with Back on every step after the first', () => {
-    assert.match(NEW, /const STEPS = \['Details', 'Reward', 'Rules', 'Review'\] as const;/);
+    assert.match(NEW, /const STEPS: MessageKey\[\] = \['new\.step\.details', 'new\.step\.reward', 'new\.step\.rules', 'new\.step\.review'\];/);
+    assert.match(read('lib/i18n/tasks.ts'), /'new\.step\.details': 'Details',\s*'new\.step\.reward': 'Reward',\s*'new\.step\.rules': 'Rules',\s*'new\.step\.review': 'Review',/);
     assert.match(NEW, /const problem = problemWith\(step\);\s*if \(problem\) \{\s*setError\(problem\);\s*return;/);
     assert.match(NEW, /\{step > 1 \? \(\s*<button\s+type="button"\s+onClick=\{\(\) => goTo\(step - 1\)\}/);
     // Publishing re-checks every step, since an earlier one can be reopened.

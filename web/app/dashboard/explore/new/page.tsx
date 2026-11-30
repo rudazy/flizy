@@ -7,6 +7,10 @@ import { AppPage } from '../../../../components/AppSection';
 import { useDashboard } from '../../../../components/DashboardProvider';
 import { useComingSoon } from '../../../../components/ComingSoon';
 import { TaskCard, type TaskCardData } from '../../../../components/TaskCard';
+import { useLocale } from '../../../../components/LocaleProvider';
+import { CATEGORY_KEYS, LEVEL_KEYS } from '../../../../lib/i18n/taskWords';
+import type { MessageKey } from '../../../../lib/i18n/messages';
+import { DATE_LOCALE, type LocaleCode } from '../../../../lib/locale';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -49,47 +53,39 @@ type TaskLink = { kind: string; label: string; url: string };
 const TITLE_MAX = 100;
 const DESCRIPTION_MAX = 1000;
 
-const STEPS = ['Details', 'Reward', 'Rules', 'Review'] as const;
+const STEPS: MessageKey[] = ['new.step.details', 'new.step.reward', 'new.step.rules', 'new.step.review'];
 
-const REQUIREMENT_KINDS = [
-  ['x_post', 'Post on X'],
-  ['link', 'Share a link'],
-  ['text', 'Write text'],
-] as const;
+const REQUIREMENT_KINDS: Array<[string, MessageKey]> = [
+  ['x_post', 'new.req.x_post'],
+  ['link', 'new.req.link'],
+  ['text', 'new.req.text'],
+];
 
 /**
  * The reward chips. USDC and FLZ are a crypto reward in that asset; Points has
  * no server support yet, so it opens Coming soon instead of choosing anything.
+ * A chip with a `word` is shown in the reader's language; a symbol never is.
  */
 const REWARD_CHIPS = [
   { label: 'USDC', kind: 'crypto', asset: 'USDC' },
   { label: 'FLZ', kind: 'crypto', asset: 'FLZ' },
-  { label: 'Whitelist', kind: 'wl' },
+  { label: 'Whitelist', word: 'new.chip.wl', kind: 'wl' },
   { label: 'NFT', kind: 'nft' },
-  { label: 'Points', kind: null },
-  { label: 'Custom', kind: 'custom' },
+  { label: 'Points', word: 'new.chip.points', kind: null },
+  { label: 'Custom', word: 'new.chip.custom', kind: 'custom' },
 ] as const;
 
 /** Assets offered beside the amount of a crypto reward. */
 const REWARD_ASSETS = ['USDC', 'FLZ', 'USDT', 'ETH'] as const;
 
 /** Mirror TASK_CATEGORIES and TASK_LEVELS in lib/tasks.ts, which the server checks against. */
-const TASK_CATEGORY_CHOICES: Array<[string, string]> = [
-  ['social', 'Social'],
-  ['onchain', 'Onchain'],
-  ['community', 'Community'],
-  ['content', 'Content'],
-];
-const TASK_LEVEL_CHOICES: Array<[string, string]> = [
-  ['beginner', 'Beginner'],
-  ['intermediate', 'Intermediate'],
-  ['advanced', 'Advanced'],
-];
+const TASK_CATEGORY_CHOICES = Object.entries(CATEGORY_KEYS);
+const TASK_LEVEL_CHOICES = Object.entries(LEVEL_KEYS);
 
-const REWARD_PLACEHOLDERS: Record<string, string> = {
-  wl: '50 whitelist spots',
-  nft: '1 Genesis pass NFT',
-  custom: 'Merch pack for each winner',
+const REWARD_PLACEHOLDERS: Record<string, MessageKey> = {
+  wl: 'new.ph.wl',
+  nft: 'new.ph.nft',
+  custom: 'new.ph.custom',
 };
 
 const WINNER_CHOICES = Array.from({ length: 100 }, (_, i) => i + 1);
@@ -100,6 +96,7 @@ export default function NewTaskPage() {
   const { data } = useDashboard();
   const username = data?.account?.username || '';
   const [comingSoon, comingSoonNote] = useComingSoon();
+  const { t, locale } = useLocale();
 
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -157,7 +154,14 @@ export default function NewTaskPage() {
 
   const crypto = rewardKind === 'crypto';
   const rewardDisplay = crypto ? (amount.trim() ? `${amount.trim()} ${rewardAsset}` : '') : rewardText.trim();
-  const requirementName = REQUIREMENT_KINDS.find(([id]) => id === requirementKind)?.[1] || '';
+  const requirementWord = REQUIREMENT_KINDS.find(([id]) => id === requirementKind)?.[1];
+  const requirementName = requirementWord ? t(requirementWord) : '';
+  /** The requirement line as published: what was typed, or the default in the creator's language. */
+  const requirementText = requirementLabel.trim() || t(defaultLabelKey(requirementKind));
+  const wordOf = (choices: Array<[string, MessageKey]>, id: string) => {
+    const key = choices.find(([value]) => value === id)?.[1];
+    return key ? t(key) : '';
+  };
 
   /** The card as it will appear on Explore, built from what is typed so far. */
   function previewOf(): TaskCardData {
@@ -165,8 +169,8 @@ export default function NewTaskPage() {
     const ends = endsAt ? new Date(endsAt).getTime() : NaN;
     return {
       ref: 0,
-      title: title.trim() || 'Your task title',
-      rewardDisplay: rewardDisplay || 'Reward',
+      title: title.trim() || t('new.yourTitle'),
+      rewardDisplay: rewardDisplay || t('task.reward'),
       winnersCount: Math.max(1, Number(winnersCount) || 1),
       participants: 0,
       endsAt: Number.isFinite(ends) ? new Date(ends).toISOString() : new Date(Date.now() + 86400000).toISOString(),
@@ -174,7 +178,7 @@ export default function NewTaskPage() {
       xpReward: project && Number(xp) > 0 ? Number(xp) : null,
       creator: project
         ? { kind: 'project', name: project.name, handle: project.handle, verified: project.verified }
-        : { kind: 'personal', name: username ? `@${username}` : 'You', handle: username || null },
+        : { kind: 'personal', name: username ? `@${username}` : t('new.you'), handle: username || null },
     };
   }
 
@@ -182,31 +186,31 @@ export default function NewTaskPage() {
   const summary: SummaryGroup[] = [
     {
       step: 1,
-      title: 'Details',
+      title: t('new.step.details'),
       rows: [
-        ['Title', title.trim()],
-        ['Description', description.trim()],
-        ['Category', TASK_CATEGORY_CHOICES.find(([id]) => id === category)?.[1] || ''],
-        ['Level', TASK_LEVEL_CHOICES.find(([id]) => id === level)?.[1] || ''],
-        ['Requirement', `${requirementName}: ${requirementLabel.trim() || defaultLabel(requirementKind)}`],
+        [t('new.titleField'), title.trim()],
+        [t('new.description'), description.trim()],
+        [t('new.category'), wordOf(TASK_CATEGORY_CHOICES, category)],
+        [t('new.level'), wordOf(TASK_LEVEL_CHOICES, level)],
+        [t('new.requirement'), `${requirementName}: ${requirementText}`],
       ],
     },
     {
       step: 2,
-      title: 'Reward',
+      title: t('new.step.reward'),
       rows: [
-        ['Reward', rewardDisplay],
-        ...(createAs !== 'personal' && xp ? [['XP per winner', xp] as [string, string]] : []),
-        ['Paid to', 'The winners you pick'],
+        [t('task.reward'), rewardDisplay],
+        ...(createAs !== 'personal' && xp ? [[t('new.xpPer'), xp] as [string, string]] : []),
+        [t('new.paidTo'), t('new.paidToValue')],
       ],
     },
     {
       step: 3,
-      title: 'Rules',
+      title: t('new.step.rules'),
       rows: [
-        ['Deadline', formatDeadline(endsAt)],
-        ['Winners', winnersCount],
-        ['References', links.map((l) => l.label).join(', ') || 'None'],
+        [t('new.deadline'), formatDeadline(endsAt, locale)],
+        [t('task.winners'), winnersCount],
+        [t('new.references'), links.map((l) => l.label).join(', ') || t('new.none')],
       ],
     },
   ];
@@ -214,26 +218,26 @@ export default function NewTaskPage() {
   /** Why this step cannot be left yet, or '' when it can. */
   function problemWith(n: number): string {
     if (n === 1) {
-      if (title.trim().length < 3) return 'Give the task a title of at least 3 characters.';
-      if (!category) return 'Pick a category.';
-      if (!level) return 'Pick a level.';
+      if (title.trim().length < 3) return t('new.errTitle');
+      if (!category) return t('new.errCategory');
+      if (!level) return t('new.errLevel');
     }
     if (n === 2) {
       if (crypto) {
         const value = Number(amount.trim());
-        if (!/^\d+(\.\d+)?$/.test(amount.trim()) || !(value > 0)) return 'Enter the reward amount.';
+        if (!/^\d+(\.\d+)?$/.test(amount.trim()) || !(value > 0)) return t('new.errAmount');
       } else if (!rewardText.trim()) {
-        return 'Say what the reward is.';
+        return t('new.errReward');
       }
       if (createAs !== 'personal' && xp) {
         const value = Number(xp);
-        if (!Number.isInteger(value) || value < 1 || value > MAX_XP) return `XP must be from 1 to ${MAX_XP}.`;
+        if (!Number.isInteger(value) || value < 1 || value > MAX_XP) return t('new.errXp', { max: String(MAX_XP) });
       }
     }
     if (n === 3) {
       const ends = endsAt ? new Date(endsAt).getTime() : NaN;
-      if (!Number.isFinite(ends)) return 'Pick a deadline.';
-      if (ends <= Date.now()) return 'The deadline must be in the future.';
+      if (!Number.isFinite(ends)) return t('new.errDeadline');
+      if (ends <= Date.now()) return t('new.errFuture');
     }
     return '';
   }
@@ -290,16 +294,16 @@ export default function NewTaskPage() {
           category,
           level,
           requirements: [
-            { kind: requirementKind, label: requirementLabel.trim() || defaultLabel(requirementKind) },
+            { kind: requirementKind, label: requirementText },
           ],
           links,
         }),
       });
       const body = await res.json();
       if (body?.ok) router.push(`/tasks/${body.ref}`);
-      else setError(body?.error || 'Could not publish that.');
+      else setError(body?.error || t('new.errPublish'));
     } catch {
-      setError('Could not publish that. Try again.');
+      setError(t('new.errPublishRetry'));
     } finally {
       setBusy(false);
     }
@@ -308,16 +312,16 @@ export default function NewTaskPage() {
   const personal = createAs === 'personal';
   const header = (
     <TaskHeader
-      subtitle={personal ? 'Create a personal task for your community' : 'Create a project task for your community'}
-      onHelp={() => comingSoon('Help')}
+      subtitle={t(personal ? 'new.subPersonal' : 'new.subProject')}
+      onHelp={() => comingSoon(t('new.help'))}
     />
   );
 
   if (allowed === null) {
     return (
-      <AppPage>
+      <AppPage lang={locale}>
         {header}
-        <p className="font-sans text-sm text-[#9d9d9d]">Loading...</p>
+        <p className="font-sans text-sm text-[#9d9d9d]">{t('common.loading')}</p>
         {comingSoonNote}
       </AppPage>
     );
@@ -325,12 +329,12 @@ export default function NewTaskPage() {
 
   if (!allowed) {
     return (
-      <AppPage>
+      <AppPage lang={locale}>
         {header}
         <FormCard
           icon={<PersonIcon size={12.5} />}
-          title="Sign in required"
-          subtitle="Sign in with the account you want to publish as, then come back."
+          title={t('new.signIn')}
+          subtitle={t('new.signInText')}
         >
           {null}
         </FormCard>
@@ -349,37 +353,42 @@ export default function NewTaskPage() {
 
   function chooseChip(chip: (typeof REWARD_CHIPS)[number]) {
     if (!chip.kind) {
-      comingSoon(chip.label);
+      comingSoon(chipWord(chip));
       return;
     }
     setRewardKind(chip.kind);
     if ('asset' in chip) setRewardAsset(chip.asset);
   }
 
+  /** A chip's word in the reader's language, or its symbol. */
+  function chipWord(chip: (typeof REWARD_CHIPS)[number]): string {
+    return 'word' in chip ? t(chip.word) : chip.label;
+  }
+
   return (
-    <AppPage>
+    <AppPage lang={locale}>
       {header}
 
       <form onSubmit={onSubmit} noValidate className="!mt-0 grid w-full gap-[7.5px] px-[2.5px] sm:px-0">
-        <div className="grid grid-cols-2 gap-[5px]" role="radiogroup" aria-label="Create as">
+        <div className="grid grid-cols-2 gap-[5px]" role="radiogroup" aria-label={t('new.createAs')}>
           <CreatorCard
             active={personal}
-            title="Personal"
-            line={username ? `@${username}` : 'Your account'}
+            title={t('new.personal')}
+            line={username ? `@${username}` : t('new.yourAccount')}
             icon={<PersonIcon size={11.5} />}
             onSelect={() => setCreateAs('personal')}
           />
           <CreatorCard
             active={!personal}
-            title="Project"
-            line={personal ? 'Shown under your project' : projects.find((p) => p.id === createAs)?.name || ''}
+            title={t('new.project')}
+            line={personal ? t('new.underProject') : projects.find((p) => p.id === createAs)?.name || ''}
             icon={<PeopleIcon size={11.5} />}
             onSelect={chooseProject}
           />
         </div>
 
         {!personal && projects.length > 1 ? (
-          <SelectBox value={createAs} onChange={setCreateAs} label="Project" icon={<PeopleIcon size={11} />}>
+          <SelectBox value={createAs} onChange={setCreateAs} label={t('new.project')} icon={<PeopleIcon size={11} />}>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -392,27 +401,27 @@ export default function NewTaskPage() {
 
         {step === 1 ? (
           <>
-            <FormCard icon={<ContentIcon size={12.5} />} title="Task details" subtitle="Give your task a clear title and description.">
+            <FormCard icon={<ContentIcon size={12.5} />} title={t('new.detailsTitle')} subtitle={t('new.detailsSub')}>
               <div className="-mt-[2.5px] flex items-end justify-between">
-                <FieldLabel htmlFor="t-title">Title</FieldLabel>
+                <FieldLabel htmlFor="t-title">{t('new.titleField')}</FieldLabel>
                 <Counter value={title.length} max={TITLE_MAX} />
               </div>
               <input
                 id="t-title"
                 className={INPUT}
-                placeholder="Create an X post about Flizy"
+                placeholder={t('new.titlePh')}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={TITLE_MAX}
               />
               <FieldLabel htmlFor="t-desc" className="mt-[5px]">
-                Description
+                {t('new.description')}
               </FieldLabel>
               <div className="relative">
                 <textarea
                   id="t-desc"
                   className={`${FIELD} h-[49.5px] resize-none px-[8px] pb-[12px] pt-[6.5px] text-[8px]`}
-                  placeholder="What you want participants to do, and what a good entry looks like."
+                  placeholder={t('new.descPh')}
                   value={description}
                   maxLength={DESCRIPTION_MAX}
                   onChange={(e) => setDescription(e.target.value)}
@@ -423,47 +432,47 @@ export default function NewTaskPage() {
               </div>
             </FormCard>
 
-            <FormCard icon={<TagIcon size={12.5} />} title="Category and level" subtitle="Shown on the task so people can find the right one.">
+            <FormCard icon={<TagIcon size={12.5} />} title={t('new.catTitle')} subtitle={t('new.catSub')}>
               <div className="grid grid-cols-2 gap-[6.5px]">
-                <SelectBox id="t-category" label="Category" value={category} onChange={setCategory}>
-                  <option value="">Pick a category</option>
-                  {TASK_CATEGORY_CHOICES.map(([id, label]) => (
+                <SelectBox id="t-category" label={t('new.category')} value={category} onChange={setCategory}>
+                  <option value="">{t('new.pickCategory')}</option>
+                  {TASK_CATEGORY_CHOICES.map(([id, key]) => (
                     <option key={id} value={id}>
-                      {label}
+                      {t(key)}
                     </option>
                   ))}
                 </SelectBox>
-                <SelectBox id="t-level" label="Level" value={level} onChange={setLevel}>
-                  <option value="">Pick a level</option>
-                  {TASK_LEVEL_CHOICES.map(([id, label]) => (
+                <SelectBox id="t-level" label={t('new.level')} value={level} onChange={setLevel}>
+                  <option value="">{t('new.pickLevel')}</option>
+                  {TASK_LEVEL_CHOICES.map(([id, key]) => (
                     <option key={id} value={id}>
-                      {label}
+                      {t(key)}
                     </option>
                   ))}
                 </SelectBox>
               </div>
             </FormCard>
 
-            <FormCard icon={<ListIcon size={12.5} />} title="Task requirements" subtitle="Choose the actions participants need to complete.">
+            <FormCard icon={<ListIcon size={12.5} />} title={t('new.reqTitle')} subtitle={t('new.reqSub')}>
               <div className="grid grid-cols-[1fr_1.05fr_20px] gap-[6.5px]">
                 <SelectBox
                   id="t-reqkind"
-                  label="Requirement"
+                  label={t('new.requirement')}
                   value={requirementKind}
                   onChange={setRequirementKind}
                   icon={requirementIcon(requirementKind)}
                 >
-                  {REQUIREMENT_KINDS.map(([id, label]) => (
+                  {REQUIREMENT_KINDS.map(([id, key]) => (
                     <option key={id} value={id}>
-                      {label}
+                      {t(key)}
                     </option>
                   ))}
                 </SelectBox>
                 <input
                   id="t-reqlabel"
-                  aria-label="What to tell participants"
+                  aria-label={t('new.reqTell')}
                   className={INPUT}
-                  placeholder={defaultLabel(requirementKind)}
+                  placeholder={t(defaultLabelKey(requirementKind))}
                   value={requirementLabel}
                   maxLength={200}
                   onChange={(e) => setRequirementLabel(e.target.value)}
@@ -474,7 +483,7 @@ export default function NewTaskPage() {
                     setRequirementKind('x_post');
                     setRequirementLabel('');
                   }}
-                  aria-label="Clear requirement"
+                  aria-label={t('new.clearReq')}
                   className="hit-y-44 flex h-[22px] items-center justify-center rounded-[3.5px] border border-[#2c2e33] bg-[#0c0d0f] text-[#c9c9c9] hover:text-white"
                 >
                   <TrashIcon size={10} />
@@ -482,11 +491,11 @@ export default function NewTaskPage() {
               </div>
               <button
                 type="button"
-                onClick={() => comingSoon('More requirements')}
+                onClick={() => comingSoon(t('new.moreReq'))}
                 className="mt-[6.2px] flex h-[22px] w-full items-center gap-[10px] rounded-[3.5px] border border-[#2f2b1f] bg-[#121314] pl-[9px] pr-[9px] text-left font-sans text-[7.3px] text-[#e6e6e6] hover:text-white"
               >
                 <PlusIcon size={10} strokeWidth={1.8} className="text-sun" />
-                <span className="flex-1">Add another requirement</span>
+                <span className="flex-1">{t('new.addReq')}</span>
                 <ChevronDownIcon size={9} className="text-[#d9d9d9]" />
               </button>
             </FormCard>
@@ -494,8 +503,8 @@ export default function NewTaskPage() {
         ) : null}
 
         {step === 2 ? (
-          <FormCard icon={<TokensIcon size={12.5} />} title="Reward" subtitle="Choose what participants will receive for completing the task.">
-            <div className="grid grid-cols-6 gap-[4.8px]" role="radiogroup" aria-label="Reward type">
+          <FormCard icon={<TokensIcon size={12.5} />} title={t('task.reward')} subtitle={t('new.rewardSub')}>
+            <div className="grid grid-cols-6 gap-[4.8px]" role="radiogroup" aria-label={t('new.rewardType')}>
               {REWARD_CHIPS.map((chip) => {
                 const active = chip.kind === rewardKind && (!('asset' in chip) || chip.asset === rewardAsset);
                 return (
@@ -511,14 +520,14 @@ export default function NewTaskPage() {
                         : 'border-[#2d2e33] bg-[#121415] text-[#d2d2d2] hover:text-white'
                     }`}
                   >
-                    {chip.label}
+                    {chipWord(chip)}
                   </button>
                 );
               })}
             </div>
             <div className="mt-[5px] grid grid-cols-2 gap-x-[13px]">
               <div>
-                <FieldLabel htmlFor="t-amount">{crypto ? 'Amount' : 'Reward'}</FieldLabel>
+                <FieldLabel htmlFor="t-amount">{crypto ? t('new.amount') : t('task.reward')}</FieldLabel>
                 {crypto ? (
                   <div className="relative">
                     <input
@@ -531,7 +540,7 @@ export default function NewTaskPage() {
                       onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
                     />
                     <select
-                      aria-label="Asset"
+                      aria-label={t('new.asset')}
                       value={rewardAsset}
                       onChange={(e) => setRewardAsset(e.target.value)}
                       className="absolute right-0 top-0 h-full w-[56px] appearance-none bg-transparent pl-[4px] pr-[18px] text-right font-sans text-[6.8px] text-[#e0e0e0] outline-none"
@@ -551,7 +560,7 @@ export default function NewTaskPage() {
                   <input
                     id="t-amount"
                     className={INPUT}
-                    placeholder={REWARD_PLACEHOLDERS[rewardKind] || ''}
+                    placeholder={REWARD_PLACEHOLDERS[rewardKind] ? t(REWARD_PLACEHOLDERS[rewardKind]) : ''}
                     value={rewardText}
                     maxLength={120}
                     onChange={(e) => setRewardText(e.target.value)}
@@ -559,20 +568,18 @@ export default function NewTaskPage() {
                 )}
               </div>
               <div>
-                <FieldLabel>Distribution</FieldLabel>
-                <FakeSelect onClick={() => comingSoon('Distribution')} label="Distribution, coming soon">
-                  Winners
+                <FieldLabel>{t('new.distribution')}</FieldLabel>
+                <FakeSelect onClick={() => comingSoon(t('new.distribution'))} label={t('new.distAria')}>
+                  {t('task.winners')}
                 </FakeSelect>
-                <p className="m-0 mt-[5px] font-sans text-[5.8px] text-[#8f8f8f]">
-                  The reward goes to the winners you pick.
-                </p>
+                <p className="m-0 mt-[5px] font-sans text-[5.8px] text-[#8f8f8f]">{t('new.distNote')}</p>
               </div>
             </div>
             {createAs !== 'personal' ? (
               <div className="mt-[7px] grid grid-cols-2 gap-x-[13px]">
                 <div>
                   <FieldLabel htmlFor="t-xp">
-                    XP per winner <span className="font-normal text-[#8f8f8f]">(optional)</span>
+                    {t('new.xpPer')} <span className="font-normal text-[#8f8f8f]">{t('new.optional')}</span>
                   </FieldLabel>
                   <input
                     id="t-xp"
@@ -585,7 +592,7 @@ export default function NewTaskPage() {
                   />
                 </div>
                 <p className="m-0 self-end pb-[3px] font-sans text-[5.8px] leading-[8px] text-[#8f8f8f]">
-                  Each winner earns it on the project leaderboard when you publish the winners.
+                  {t('new.xpNote')}
                 </p>
               </div>
             ) : null}
@@ -594,14 +601,14 @@ export default function NewTaskPage() {
 
         {step === 3 ? (
           <>
-            <FormCard icon={<ClockIcon size={12.5} />} title="Rules & limits" subtitle="Live on publish. No participant cap.">
+            <FormCard icon={<ClockIcon size={12.5} />} title={t('new.rulesTitle')} subtitle={t('new.rulesSub')}>
               <div className="-mt-[3px] grid grid-cols-[1.32fr_1fr_1.12fr] gap-x-[9.5px]">
                 <div>
-                  <FieldLabel htmlFor="t-ends" small>Deadline</FieldLabel>
+                  <FieldLabel htmlFor="t-ends" small>{t('new.deadline')}</FieldLabel>
                   <DateTimeBox id="t-ends" value={endsAt} onChange={setEndsAt} />
                 </div>
                 <div>
-                  <FieldLabel htmlFor="t-winners" small>Number of winners</FieldLabel>
+                  <FieldLabel htmlFor="t-winners" small>{t('new.numWinners')}</FieldLabel>
                   <SelectBox id="t-winners" value={winnersCount} onChange={setWinnersCount}>
                     {WINNER_CHOICES.map((n) => (
                       <option key={n} value={String(n)}>
@@ -611,13 +618,13 @@ export default function NewTaskPage() {
                   </SelectBox>
                 </div>
                 <div>
-                  <FieldLabel small>Participants</FieldLabel>
+                  <FieldLabel small>{t('task.participants')}</FieldLabel>
                   <div className="flex h-[22px] w-full items-center gap-[12px] rounded-[3.5px] border border-[#25272c] bg-[#0d0d0f] pl-[9px] pr-[9px] font-sans text-[7px] text-[#f0f0f0]">
                     <InfinityIcon size={11} />
-                    <span className="flex-1 truncate">No limit</span>
+                    <span className="flex-1 truncate">{t('new.noLimit')}</span>
                   </div>
                   <p className="m-0 mt-[5px] font-sans text-[5.8px] text-[#8f8f8f]">
-                    No participant cap.
+                    {t('new.noCap')}
                   </p>
                 </div>
               </div>
@@ -629,10 +636,10 @@ export default function NewTaskPage() {
               </IconTile>
               <div className="-mt-[2px] min-w-0 flex-1">
                 <h2 className="m-0 font-sans text-[6.4px] font-semibold leading-[10px] text-white">
-                  References <span className="font-normal text-[#d0d0d0]">(optional)</span>
+                  {t('new.references')} <span className="font-normal text-[#d0d0d0]">{t('new.optional')}</span>
                 </h2>
                 <p className="m-0 font-sans text-[5.9px] text-[#b5b5b5]">
-                  Add helpful links, examples or resources.
+                  {t('new.refsSub')}
                 </p>
                 <LinkEditor links={links} onChange={setLinks} />
               </div>
@@ -641,11 +648,11 @@ export default function NewTaskPage() {
         ) : null}
 
         {step === 4 ? (
-          <FormCard icon={<TasksIcon size={12.5} />} title="Review" subtitle="Check everything before you publish.">
+          <FormCard icon={<TasksIcon size={12.5} />} title={t('new.step.review')} subtitle={t('new.reviewSub')}>
             <Summary groups={summary} onEdit={goTo} />
             <p className="m-0 mt-[8px] flex gap-[6px] rounded-[4px] border border-[#1f1f21] bg-[#141414] px-[8px] py-[6px] font-sans text-[6.6px] leading-[9px] text-[#b5b5b5]">
               <InfoIcon size={9} className="mt-px shrink-0 text-[#c9c9c9]" />
-              Nothing is held yet, so this reward is a commitment rather than secured. Paying winners is manual for now.
+              {t('new.commitment')}
             </p>
           </FormCard>
         ) : null}
@@ -663,9 +670,9 @@ export default function NewTaskPage() {
                 <EyeIcon size={12.5} />
               </IconTile>
               <span className="min-w-0">
-                <span className="block truncate font-sans text-[8.8px] font-bold text-white">Live preview</span>
+                <span className="block truncate font-sans text-[8.8px] font-bold text-white">{t('new.livePreview')}</span>
                 <span className="block font-sans text-[7px] leading-[10px] text-[#b5b5b5]">
-                  Everything so far, and how it will look on Explore.
+                  {t('new.previewSub')}
                 </span>
               </span>
             </span>
@@ -696,7 +703,7 @@ export default function NewTaskPage() {
               className="hit-y-44 flex h-[20.8px] w-[30%] items-center justify-center gap-[7px] rounded-[4px] border border-[#2d2e33] bg-[#111113] font-sans text-[7.7px] font-semibold text-[#e6e6e6] hover:text-white"
             >
               <ArrowLeftIcon size={10} />
-              Back
+              {t('pay.back')}
             </button>
           ) : null}
           <button
@@ -704,7 +711,11 @@ export default function NewTaskPage() {
             type="submit"
             disabled={busy}
           >
-            {step < 4 ? `Continue to ${STEPS[step].toLowerCase()}` : busy ? 'Publishing...' : 'Publish task'}
+            {step < 4
+              ? t('new.continueTo', { step: t(STEPS[step]).toLocaleLowerCase(locale) })
+              : busy
+                ? t('new.publishing')
+                : t('new.publish')}
             {busy ? null : <ArrowRightIcon size={10} strokeWidth={2.2} />}
           </button>
         </div>
@@ -723,10 +734,11 @@ const INPUT = `${FIELD} h-[22px] px-[8.7px] text-[8px]`;
 /** Mirrors MAX_TASK_XP in lib/tasks.ts. */
 const MAX_XP = 100000;
 
-function defaultLabel(kind: string): string {
-  if (kind === 'x_post') return 'Submit the link to your post';
-  if (kind === 'link') return 'Submit a link';
-  return 'Write your entry';
+/** What the requirement says when the creator leaves it blank. */
+function defaultLabelKey(kind: string): MessageKey {
+  if (kind === 'x_post') return 'new.def.x_post';
+  if (kind === 'link') return 'task.req.link';
+  return 'new.def.text';
 }
 
 function requirementIcon(kind: string): ReactNode {
@@ -747,10 +759,10 @@ function toLocalInput(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function formatDeadline(value: string): string {
+function formatDeadline(value: string, locale: LocaleCode): string {
   const d = value ? new Date(value) : null;
   if (!d || !Number.isFinite(d.getTime())) return '';
-  return d.toLocaleString('en-US', {
+  return d.toLocaleString(locale === 'en' ? 'en-US' : DATE_LOCALE[locale], {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -762,24 +774,25 @@ function formatDeadline(value: string): string {
 
 /** The page's own bar: back, title, help. The search and bell are not here. */
 function TaskHeader({ subtitle, onHelp }: { subtitle: string; onHelp: () => void }) {
+  const { t } = useLocale();
   return (
     <header className="sticky top-0 z-40 -mx-4 bg-ink/90 px-4 pb-[4px] pt-[max(0.55rem,env(safe-area-inset-top))] backdrop-blur-md sm:-mx-6 sm:px-6 xl:px-0">
       <div className="flex items-center gap-[15px] px-[2.5px] sm:px-0">
         <Link
           href="/dashboard/explore"
-          aria-label="Back to Explore"
+          aria-label={t('new.back')}
           className="hit-44 flex h-[21.6px] w-[21.6px] shrink-0 items-center justify-center rounded-[4.5px] border border-[#2a2b30] bg-[#0f0f10] text-[#e6e6e6] no-underline hover:text-white"
         >
           <ArrowLeftIcon size={11} />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-sans text-[11.5px] font-bold leading-[13px] text-white">Create task</h1>
+          <h1 className="truncate font-sans text-[11.5px] font-bold leading-[13px] text-white">{t('new.create')}</h1>
           <p className="truncate font-sans text-[7.6px] text-[#b5b5b5]">{subtitle}</p>
         </div>
         <button
           type="button"
           onClick={onHelp}
-          aria-label="Help, coming soon"
+          aria-label={t('new.helpSoon')}
           className="hit-44 flex h-[21.6px] w-[21.6px] shrink-0 items-center justify-center rounded-[4.5px] border border-[#2a2b30] bg-[#0f0f10] text-[#e6e6e6] hover:text-white"
         >
           <HelpIcon size={11.5} />
@@ -794,14 +807,16 @@ function TaskHeader({ subtitle, onHelp }: { subtitle: string; onHelp: () => void
  * back to it; a step ahead cannot, since its checks have not run.
  */
 function Stepper({ step, onBack }: { step: number; onBack: (n: number) => void }) {
+  const { t } = useLocale();
   return (
-    <ol className="m-0 flex list-none items-center justify-center p-0 py-[2px]" aria-label="Steps">
-      {STEPS.map((label, i) => {
+    <ol className="m-0 flex list-none items-center justify-center p-0 py-[2px]" aria-label={t('new.steps')}>
+      {STEPS.map((key, i) => {
+        const label = t(key);
         const n = i + 1;
         const current = n === step;
         const done = n < step;
         return (
-          <li key={label} className="flex items-center">
+          <li key={key} className="flex items-center">
             {i > 0 ? (
               <span
                 aria-hidden
@@ -821,7 +836,7 @@ function Stepper({ step, onBack }: { step: number; onBack: (n: number) => void }
               disabled={!done}
               onClick={() => onBack(n)}
               aria-current={current ? 'step' : undefined}
-              aria-label={done ? `Back to ${label}` : label}
+              aria-label={done ? t('new.backTo', { step: label }) : label}
               className="-my-[6px] flex items-center gap-[8px] py-[6px] disabled:cursor-default"
             >
               <span
@@ -1016,11 +1031,12 @@ function FakeSelect({
 
 /** The date and time picker, drawn as a select: the native picker opens on tap. */
 function DateTimeBox({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const { t, locale } = useLocale();
   return (
     <div className="relative">
       <div className="pointer-events-none flex h-[22px] items-center gap-[12px] rounded-[3.5px] border border-[#25272c] bg-[#0d0d0f] pl-[8px] pr-[22px] font-sans text-[6.7px] text-[#f0f0f0]">
         <CalendarIcon size={10.5} className="shrink-0 text-[#d9d9d9]" />
-        <span className="truncate">{formatDeadline(value) || 'Pick a date'}</span>
+        <span className="truncate">{formatDeadline(value, locale) || t('new.pickDate')}</span>
       </div>
       <ChevronDownIcon
         size={9}
@@ -1039,7 +1055,7 @@ function DateTimeBox({ id, value, onChange }: { id: string; value: string; onCha
             /* the browser opens its own picker on focus instead */
           }
         }}
-        aria-label="Deadline"
+        aria-label={t('new.deadline')}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       />
     </div>
@@ -1047,6 +1063,7 @@ function DateTimeBox({ id, value, onChange }: { id: string; value: string; onCha
 }
 
 function LinkEditor({ links, onChange }: { links: TaskLink[]; onChange: (next: TaskLink[]) => void }) {
+  const { t } = useLocale();
   const [url, setUrl] = useState('');
   const valid = /^https:\/\/[^\s/]+\.[^\s]+$/i.test(url.trim());
 
@@ -1064,8 +1081,8 @@ function LinkEditor({ links, onChange }: { links: TaskLink[]; onChange: (next: T
       <div className="flex gap-[5px]">
         <input
           className={`${FIELD} h-[19px] min-w-0 flex-1 px-[6.5px] text-[6.6px]`}
-          placeholder="Website, docs, or any reference link..."
-          aria-label="Link URL"
+          placeholder={t('new.linkPh')}
+          aria-label={t('new.linkUrl')}
           inputMode="url"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
@@ -1083,7 +1100,7 @@ function LinkEditor({ links, onChange }: { links: TaskLink[]; onChange: (next: T
           onClick={add}
         >
           <PlusIcon size={8} strokeWidth={1.8} />
-          Add link
+          {t('new.addLink')}
         </button>
       </div>
       {links.length ? (
@@ -1095,9 +1112,9 @@ function LinkEditor({ links, onChange }: { links: TaskLink[]; onChange: (next: T
                 type="button"
                 className="shrink-0 text-[#9d9d9d] hover:text-white"
                 onClick={() => onChange(links.filter((_, j) => j !== i))}
-                aria-label={`Remove ${l.label}`}
+                aria-label={t('new.removeLabel', { label: l.label })}
               >
-                Remove
+                {t('new.remove')}
               </button>
             </li>
           ))}
@@ -1114,6 +1131,7 @@ type SummaryGroup = { step: number; title: string; rows: Array<[string, string]>
  * the steps reached so far; the review passes all three with Edit links.
  */
 function Summary({ groups, onEdit }: { groups: SummaryGroup[]; onEdit?: (step: number) => void }) {
+  const { t } = useLocale();
   return (
     <div className="grid gap-[6px]">
       {groups.map((g) => (
@@ -1127,9 +1145,9 @@ function Summary({ groups, onEdit }: { groups: SummaryGroup[]; onEdit?: (step: n
                 type="button"
                 onClick={() => onEdit(g.step)}
                 className="font-sans text-[7px] text-[#d0d0d0] hover:text-white"
-                aria-label={`Edit ${g.title}`}
+                aria-label={t('new.edit', { title: g.title })}
               >
-                Edit
+                {t('new.editShort')}
               </button>
             ) : null}
           </div>

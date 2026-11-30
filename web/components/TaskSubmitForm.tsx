@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useLocale } from './LocaleProvider';
 
 /**
  * Entering a task.
@@ -20,6 +21,7 @@ export function TaskSubmitForm({
   requirements: Array<{ id: string; kind: string; label: string }>;
 }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -46,10 +48,10 @@ export function TaskSubmitForm({
         // The page shows entry state, so it has to be re-read rather than patched.
         router.refresh();
       } else {
-        setError(body?.error || 'Could not submit that.');
+        setError(body?.error || t('task.errSubmit'));
       }
     } catch {
-      setError('Could not submit that. Try again.');
+      setError(t('task.errSubmitRetry'));
     } finally {
       setBusy(false);
     }
@@ -58,26 +60,25 @@ export function TaskSubmitForm({
   if (done) {
     return (
       <p className="alert alert-ok">
-        Submission #{done.ref}.
-        {done.verified ? ' Post verified. Your X account matches the link.' : ''} You
-        will hear in your chat app if you win.
+        {t('task.doneRef', { ref: String(done.ref) })}
+        {done.verified ? ` ${t('task.doneVerified')}` : ''} {t('task.doneHear')}
       </p>
     );
   }
 
-  const heading = kind === 'x_post' ? 'Submit your X post' : 'Submit your entry';
+  const heading = t(kind === 'x_post' ? 'task.submitX' : 'task.submitEntry');
 
   if (confirming) {
     return (
       <form onSubmit={onSubmit} className="grid gap-3">
-        <h2 className="m-0 font-sans text-base font-semibold tracking-wide text-paper">Confirm submission</h2>
+        <h2 className="m-0 font-sans text-base font-semibold tracking-wide text-paper">{t('task.confirm')}</h2>
         <p className="m-0 whitespace-pre-wrap break-all font-mono text-sm text-paper">{value.trim()}</p>
         <p className="m-0 text-xs text-muted">
-          One submission per person. You cannot change it after this.
+          {t('task.oneOnly')}
         </p>
         {error ? <p className="alert alert-error m-0">{error}</p> : null}
         <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? 'Submitting...' : 'Confirm submission'}
+          {busy ? t('task.submitting') : t('task.confirm')}
         </button>
         <button
           className="btn btn-ghost"
@@ -88,7 +89,7 @@ export function TaskSubmitForm({
             setError('');
           }}
         >
-          Back
+          {t('pay.back')}
         </button>
       </form>
     );
@@ -107,7 +108,7 @@ export function TaskSubmitForm({
       <h2 className="m-0 font-sans text-base font-semibold tracking-wide text-paper">{heading}</h2>
       <div>
         <label className="mb-2 block font-sans text-sm text-[#cfcfcf]" htmlFor="task-entry">
-          {requirements[0]?.label || 'Your submission'}
+          {requirements[0]?.label || t('task.yourSubmission')}
         </label>
         {wantsUrl ? (
           <input
@@ -125,7 +126,7 @@ export function TaskSubmitForm({
             id="task-entry"
             className="input"
             rows={4}
-            placeholder="Write your submission"
+            placeholder={t('task.writePh')}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             required
@@ -136,7 +137,7 @@ export function TaskSubmitForm({
       {error ? <p className="alert alert-error m-0">{error}</p> : null}
 
       <button className="btn btn-primary" type="submit" disabled={!value.trim()}>
-        Continue
+        {t('task.continue')}
       </button>
     </form>
   );

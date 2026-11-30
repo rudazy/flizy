@@ -123,6 +123,8 @@ describe('Indonesian', () => {
       'copy.slippage',
       'copy.trading',
       'copy.minimum',
+      'task.status',
+      'new.chip.wl',
     ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);

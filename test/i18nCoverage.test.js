@@ -100,6 +100,12 @@ describe('translated screens text', () => {
     'components/TokenTradeSheet.tsx',
     'components/AmmoraTokens.tsx',
     'components/CopyTradePanel.tsx',
+    'components/TaskCard.tsx',
+    'components/TaskActions.tsx',
+    'components/TaskSubmitForm.tsx',
+    'app/tasks/[ref]/page.tsx',
+    'app/dashboard/explore/new/page.tsx',
+    'app/dashboard/explore/[ref]/review/page.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {
@@ -183,6 +189,56 @@ describe('Explore words match lib/tokenDiscovery.ts and lib/priceSeries.ts', () 
   it('counts trades the same way', () => {
     assert.equal(M.en['tokens.tradeOne'], P.tradesLabel(1));
     assert.equal(M.t('en', 'tokens.tradeMany', { n: '3' }), P.tradesLabel(3));
+  });
+});
+
+describe('Task words cover lib/tasks.ts and match lib/taskTime.ts', () => {
+  let M;
+  let W;
+  let T;
+  before(async () => {
+    M = await import(pathToFileURL(path.join(I18N, 'messages.ts')).href);
+    W = await import(pathToFileURL(path.join(I18N, 'taskWords.ts')).href);
+    T = await import(pathToFileURL(path.join(__dirname, '..', 'web', 'lib', 'taskTime.ts')).href);
+  });
+
+  it('names every category, level and requirement the server accepts, in the same English', () => {
+    const tasks = require('fs').readFileSync(path.join(__dirname, '..', 'web', 'lib', 'tasks.ts'), 'utf8');
+    const list = (re) => [...tasks.match(re)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+    assert.deepEqual(Object.keys(W.CATEGORY_KEYS).sort(), list(/export const TASK_CATEGORIES = \[([^\]]+)\]/));
+    assert.deepEqual(Object.keys(W.LEVEL_KEYS).sort(), list(/export const TASK_LEVELS = \[([^\]]+)\]/));
+    assert.deepEqual(Object.keys(W.REQUIREMENT_KEYS).sort(), list(/const REQUIREMENT_KINDS = new Set\(\[([^\]]+)\]\)/));
+    const english = (keys) => Object.fromEntries(Object.entries(keys).map(([value, key]) => [value, M.en[key]]));
+    assert.deepEqual(english(W.CATEGORY_KEYS), { social: 'Social', onchain: 'On-chain', community: 'Community', content: 'Content' });
+    assert.deepEqual(english(W.LEVEL_KEYS), { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' });
+    assert.deepEqual(english(W.REQUIREMENT_KEYS), {
+      x_post: 'Submit your X post link',
+      link: 'Submit a link',
+      text: 'Submit a written answer',
+    });
+  });
+
+  it('has a key for every clock shape, in the same English', () => {
+    const now = Date.UTC(2026, 0, 1);
+    const at = (ms) => new Date(now + ms).toISOString();
+    const shapes = [
+      T.formatRemaining(at(-1), now),
+      T.formatRemaining(at(3 * 86400000 + 5 * 3600000), now),
+      T.formatRemaining(at(2 * 3600000 + 7 * 60000), now),
+      T.formatRemaining(at(9 * 60000), now),
+      ...['completed', 'cancelled', 'review'].map((s) => T.formatCardEnds(at(1), s, now)),
+      T.formatCardEnds(at(-1), 'live', now),
+      T.formatCardEnds(at(30 * 60000), 'live', now),
+      T.formatCardEnds(at(5 * 3600000), 'live', now),
+      T.formatCardEnds(at(5 * 86400000), 'live', now),
+    ];
+    for (const text of shapes) {
+      const hit = W.taskClockText(text);
+      assert.ok(hit, `no key for "${text}"`);
+      assert.equal(M.t('en', hit.key, hit.vars), text);
+      assert.doesNotMatch(M.t('id', hit.key, hit.vars), /\{\w+\}/, text);
+    }
+    assert.equal(W.taskClockText('something new'), null);
   });
 });
 

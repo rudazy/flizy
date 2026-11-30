@@ -3,8 +3,11 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { formatCardEnds } from '../lib/taskTime';
-import { CATEGORY_LABELS, LEVEL_LABELS, LEVEL_TONES } from '../lib/taskLabels';
+import { LEVEL_TONES } from '../lib/taskLabels';
+import { CATEGORY_KEYS, LEVEL_KEYS, localTaskClock } from '../lib/i18n/taskWords';
+import type { MessageKey } from '../lib/i18n/messages';
 import { LocalWhen } from './LocalWhen';
+import { useLocale } from './LocaleProvider';
 import { VerifiedBadge } from './VerifiedBadge';
 import { SaveTaskButton, ShareTaskButton } from './TaskActions';
 import {
@@ -63,21 +66,22 @@ const CATEGORY_ICONS: Record<string, ReactNode> = {
   content: <ContentIcon size={10} />,
 };
 
-const RELATION_LABELS: Record<string, string> = { saved: 'Saved', joined: 'Joined', created: 'Created by you' };
+const RELATION_KEYS: Record<string, MessageKey> = { saved: 'task.rel.saved', joined: 'task.rel.joined', created: 'task.rel.created' };
 
 /**
  * `preview` is the Create task page's live preview: the same card with nothing
  * to press, since the task does not exist until it is published.
  */
 export function TaskCard({ task, preview = false }: { task: TaskCardData; preview?: boolean }) {
+  const { t, locale } = useLocale();
   const href = `/tasks/${task.ref}`;
   const live = task.state === 'live';
   const steps = task.steps || [];
   const shownSteps = steps.slice(0, CARD_STEPS);
   const moreSteps = steps.length - shownSteps.length;
-  const category = task.category ? CATEGORY_LABELS[task.category] : null;
-  const level = task.level ? LEVEL_LABELS[task.level] : null;
-  const ends = formatCardEnds(task.endsAt, task.state, Date.now());
+  const category = task.category && CATEGORY_KEYS[task.category] ? t(CATEGORY_KEYS[task.category]) : null;
+  const level = task.level && LEVEL_KEYS[task.level] ? t(LEVEL_KEYS[task.level]) : null;
+  const ends = localTaskClock(formatCardEnds(task.endsAt, task.state, Date.now()), t);
 
   return (
     <article
@@ -85,13 +89,14 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
         task.featured ? 'border-[#4a3d1c] bg-[#12100b]' : 'border-chrome-card-line bg-[#0f0f10]'
       }`}
       aria-label={task.title}
+      lang={locale}
     >
       {/* Badges and actions */}
       <div className="flex min-h-[26px] items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-[5px]">
           {task.featured ? (
             <span className="inline-flex h-[17px] items-center rounded-[4px] bg-sun px-[7px] font-sans text-[8.5px] font-semibold text-sun-ink">
-              Featured
+              {t('task.featured')}
             </span>
           ) : null}
           {!live ? <StatePill state={task.state} /> : null}
@@ -100,12 +105,12 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
               key={r}
               className="inline-flex h-[17px] items-center rounded-[4px] border border-chrome-line px-[6px] font-sans text-[8px] font-medium text-[#cfcfcf]"
             >
-              {RELATION_LABELS[r]}
+              {RELATION_KEYS[r] ? t(RELATION_KEYS[r]) : r}
             </span>
           ))}
           {preview ? (
             <span className="inline-flex h-[17px] items-center rounded-[4px] border border-chrome-line px-[6px] font-sans text-[8px] font-medium text-[#9d9d9d]">
-              Preview
+              {t('task.preview')}
             </span>
           ) : null}
         </div>
@@ -130,7 +135,7 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
               )}
             </h3>
             <p className="m-0 flex min-w-0 items-center gap-[4px] font-sans text-[9.5px] text-[#a3a3a3]">
-              <span className="min-w-0 truncate">By {task.creator.name}</span>
+              <span className="min-w-0 truncate">{t('task.by', { name: task.creator.name })}</span>
               {task.creator.verified ? <VerifiedBadge size={11} /> : null}
             </p>
             {category || level ? (
@@ -160,13 +165,13 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
 
         <div className="grid w-[108px] content-start gap-[7px] rounded-[8px] border border-chrome-line bg-[#141416] p-[8px]">
           <div className="grid gap-[2px]">
-            <span className="font-sans text-[7.5px] font-medium uppercase tracking-[0.08em] text-[#9d9d9d]">Reward</span>
+            <span className="font-sans text-[7.5px] font-medium uppercase tracking-[0.08em] text-[#9d9d9d]">{t('task.reward')}</span>
             <span className="break-words font-sans text-[13.5px] font-bold leading-[16px] text-sun">{task.rewardDisplay}</span>
             {task.xpReward ? <XpChip xp={task.xpReward} compact /> : null}
           </div>
           {preview ? (
             <span className="btn-sun pointer-events-none h-[26px] gap-[5px] rounded-[5px] font-sans text-[9px]" aria-hidden>
-              Start task
+              {t('task.start')}
               <ArrowRightIcon size={10} strokeWidth={2.4} />
             </span>
           ) : (
@@ -174,7 +179,7 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
               href={href}
               className="btn-sun hit-y-44 relative h-[26px] gap-[5px] rounded-[5px] font-sans text-[9px] no-underline"
             >
-              {live ? 'Start task' : task.state === 'completed' ? 'See winners' : 'View task'}
+              {t(live ? 'task.start' : task.state === 'completed' ? 'task.seeWinners' : 'task.view')}
               <ArrowRightIcon size={10} strokeWidth={2.4} />
             </Link>
           )}
@@ -183,28 +188,35 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
 
       {/* Stats */}
       <dl className="m-0 mt-[10px] grid grid-cols-3 border-y border-chrome-card-line py-[8px]">
-        <Stat icon={<PeopleIcon size={12} />} label="Participants">
-          {task.participants.toLocaleString('en-US')} joined
+        <Stat icon={<PeopleIcon size={12} />} label={t('task.participants')}>
+          {t('task.joined', { n: task.participants.toLocaleString('en-US') })}
         </Stat>
-        <Stat icon={<TrophyIcon size={12} />} label="Winners" divided>
-          {task.winnersCount} {task.winnersCount === 1 ? 'winner' : 'winners'}
+        <Stat icon={<TrophyIcon size={12} />} label={t('task.winners')} divided>
+          {task.winnersCount === 1 ? t('task.winnerOne') : t('task.winnerMany', { n: String(task.winnersCount) })}
         </Stat>
-        <Stat icon={<ClockIcon size={12} />} label="Time" divided>
+        <Stat icon={<ClockIcon size={12} />} label={t('task.time')} divided>
           {live ? (
             ends
           ) : (
             // The state is already on the pill above, so the stat says when it ended.
-            <>
-              Ended <LocalWhen iso={task.endsAt} kind="date" />
-            </>
+            (() => {
+              const [before, after] = t('task.endedOn').split('{date}');
+              return (
+                <>
+                  {before}
+                  <LocalWhen iso={task.endsAt} kind="date" />
+                  {after}
+                </>
+              );
+            })()
           )}
         </Stat>
       </dl>
 
       {/* Steps */}
       {shownSteps.length ? (
-        <section className="mt-[10px]" aria-label="Task steps">
-          <h4 className="m-0 font-sans text-[10px] font-semibold text-white">Task steps</h4>
+        <section className="mt-[10px]" aria-label={t('task.steps')}>
+          <h4 className="m-0 font-sans text-[10px] font-semibold text-white">{t('task.steps')}</h4>
           <ol className="relative m-0 mt-[7px] grid list-none gap-[6px] p-0">
             {shownSteps.map((step, i) => (
               <li key={`${step.kind}-${i}`} className="relative flex min-h-[26px] items-center gap-[8px]">
@@ -221,7 +233,7 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
                 <span className="min-w-0 flex-1 truncate font-sans text-[10px] text-[#e3e3e3]">{step.label}</span>
                 {step.kind === 'open' ? (
                   preview ? (
-                    <StepTag>Open</StepTag>
+                    <StepTag>{t('task.open')}</StepTag>
                   ) : (
                     <a
                       href={step.url}
@@ -229,20 +241,20 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
                       rel="noreferrer noopener nofollow"
                       className="hit-y-44 relative inline-flex h-[22px] shrink-0 items-center gap-[4px] rounded-[5px] border border-chrome-line bg-[#141416] px-[8px] font-sans text-[8.5px] font-medium text-white no-underline hover:border-[#3a3b42]"
                     >
-                      Open
+                      {t('task.open')}
                       <ExternalLinkIcon size={9} />
-                      <span className="sr-only">(opens in a new tab)</span>
+                      <span className="sr-only">{t('task.newTab')}</span>
                     </a>
                   )
                 ) : preview || !live ? (
-                  <StepTag tone="sun">Submit</StepTag>
+                  <StepTag tone="sun">{t('task.submit')}</StepTag>
                 ) : (
                   // The entry form lives on the task page.
                   <Link
                     href={href}
                     className="hit-y-44 relative inline-flex h-[22px] shrink-0 items-center rounded-[5px] border border-[#5a4a1c] bg-sun-wash px-[8px] font-sans text-[8.5px] font-medium text-sun no-underline hover:border-sun/70"
                   >
-                    Submit
+                    {t('task.submit')}
                   </Link>
                 )}
               </li>
@@ -250,7 +262,7 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
           </ol>
           {moreSteps > 0 ? (
             <p className="m-0 mt-[5px] pl-[25px] font-sans text-[9px] text-[#9d9d9d]">
-              +{moreSteps} more {moreSteps === 1 ? 'step' : 'steps'} on the task page
+              {moreSteps === 1 ? t('task.moreOne') : t('task.moreMany', { n: String(moreSteps) })}
             </p>
           ) : null}
         </section>
@@ -261,12 +273,12 @@ export function TaskCard({ task, preview = false }: { task: TaskCardData; previe
           href={href}
           className="hit-y-44 relative mt-[10px] flex h-[30px] items-center justify-center gap-[5px] rounded-[6px] border border-chrome-line bg-[#131315] font-sans text-[9.5px] font-medium text-[#d9d9d9] no-underline hover:border-[#3a3b42] hover:text-white"
         >
-          View details
+          {t('task.details')}
           <ChevronRightIcon size={11} />
         </Link>
       )}
 
-      <p className="m-0 mt-[8px] text-right font-mono text-[8px] text-[#6f6f6f]">{preview ? 'Preview' : `#${task.ref}`}</p>
+      <p className="m-0 mt-[8px] text-right font-mono text-[8px] text-[#6f6f6f]">{preview ? t('task.preview') : `#${task.ref}`}</p>
     </article>
   );
 }
@@ -331,7 +343,8 @@ function Stat({
 }
 
 function StatePill({ state }: { state: TaskCardData['state'] }) {
-  const label = state === 'review' ? 'Under review' : state === 'completed' ? 'Completed' : 'Cancelled';
+  const { t } = useLocale();
+  const label = t(state === 'review' ? 'task.state.review' : state === 'completed' ? 'task.state.completed' : 'task.state.cancelled');
   const tone =
     state === 'completed'
       ? 'border-[#1f5a38] text-[#4ade80]'

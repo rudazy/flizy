@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { AppTopBar } from '../../../../../components/AppTopBar';
 import { AppPage, AppSection } from '../../../../../components/AppSection';
 import { LocalWhen } from '../../../../../components/LocalWhen';
 import { ProfileLink } from '../../../../../components/ProfileLink';
+import { useLocale } from '../../../../../components/LocaleProvider';
 
 /**
  * Review entries and choose winners.
@@ -34,6 +35,10 @@ export default function ReviewPage() {
   const params = useParams<{ ref: string }>();
   const router = useRouter();
   const taskRef = Number(params?.ref);
+  const { t, locale } = useLocale();
+  // Read inside load, so a language change does not fetch the list again.
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const [state, setState] = useState<string>('');
   const [winnersCount, setWinnersCount] = useState(0);
@@ -58,13 +63,13 @@ export default function ReviewPage() {
       const res = await fetch(`/api/tasks/${taskRef}/cancel`, { method: 'POST' });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof body.error === 'string' ? body.error : 'Could not cancel this task.');
+        setError(typeof body.error === 'string' ? body.error : t('review.errCancel'));
         return;
       }
       setCancelAsk(false);
       setState('cancelled');
     } catch {
-      setError('Could not cancel this task.');
+      setError(t('review.errCancel'));
     } finally {
       setCancelling(false);
     }
@@ -90,11 +95,11 @@ export default function ReviewPage() {
         setSubs([]);
         setError('');
       } else {
-        setError(body?.error || 'Could not load submissions.');
+        setError(body?.error || tRef.current('review.errLoad'));
         setSubs([]);
       }
     } catch {
-      setError('Could not load submissions.');
+      setError(tRef.current('review.errLoad'));
       setSubs([]);
     }
   }, [taskRef]);
@@ -130,10 +135,10 @@ export default function ReviewPage() {
         setDone({ winners: Number(body.winners || 0), notified: Number(body.notified || 0) });
         router.refresh();
       } else {
-        setError(body?.error || 'Could not publish the winners.');
+        setError(body?.error || t('review.errPublish'));
       }
     } catch {
-      setError('Could not publish the winners. Try again.');
+      setError(t('review.errPublishRetry'));
     } finally {
       setBusy(false);
       setConfirming(false);
@@ -142,19 +147,17 @@ export default function ReviewPage() {
 
   if (done) {
     return (
-      <AppPage>
-        <AppTopBar title={`Task #${taskRef}`} />
-        <AppSection title="Winners published">
+      <AppPage lang={locale}>
+        <AppTopBar title={t('review.title', { ref: String(taskRef) })} />
+        <AppSection title={t('review.published')}>
           <div className="grid gap-2 text-sm text-muted">
             <p className="m-0">
-              {done.winners} {done.winners === 1 ? 'winner' : 'winners'} published.
+              {done.winners === 1 ? t('review.publishedOne') : t('review.publishedMany', { n: String(done.winners) })}
               {' '}
-              {done.notified > 0
-                ? `${done.notified} told in their chat app.`
-                : 'Nobody had a chat app linked, so nobody could be messaged.'}
+              {done.notified > 0 ? t('review.told', { n: String(done.notified) }) : t('review.nobody')}
             </p>
             <Link href={`/tasks/${taskRef}`} className="btn btn-primary w-fit no-underline">
-              See the task page
+              {t('review.seePage')}
             </Link>
           </div>
         </AppSection>
@@ -163,49 +166,43 @@ export default function ReviewPage() {
   }
 
   return (
-    <AppPage>
-      <AppTopBar title={`Task #${taskRef}`} />
+    <AppPage lang={locale}>
+      <AppTopBar title={t('review.title', { ref: String(taskRef) })} />
 
       {error ? <p className="alert alert-error">{error}</p> : null}
-      {subs === null ? <p className="text-sm text-muted">Loading...</p> : null}
+      {subs === null ? <p className="text-sm text-muted">{t('common.loading')}</p> : null}
 
       {state === 'live' ? (
-        <AppSection title="Still live">
+        <AppSection title={t('review.stillLive')}>
           <div className="grid gap-2 text-sm text-muted">
-            <p className="m-0">
-              Submissions stay private until this task ends. Come back here to
-              choose winners after it closes.
-            </p>
+            <p className="m-0">{t('review.stillLiveBody')}</p>
             <Link href={`/tasks/${taskRef}`} className="text-lime no-underline">
-              See the task page
+              {t('review.seePage')}
             </Link>
           </div>
         </AppSection>
       ) : null}
 
       {state === 'live' ? (
-        <AppSection title="Cancel this task">
+        <AppSection title={t('review.cancelTitle')}>
           {cancelAsk ? (
             <div className="grid gap-3 text-sm">
-              <p className="m-0 text-paper">
-                Cancel task #{taskRef}? It closes now, nobody can enter, and no winners are picked. Entries already sent
-                are kept. This cannot be undone.
-              </p>
+              <p className="m-0 text-paper">{t('review.cancelAsk', { ref: String(taskRef) })}</p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn btn-ghost" disabled={cancelling} onClick={() => setCancelAsk(false)}>
-                  Keep it live
+                  {t('review.keepLive')}
                 </button>
                 <button type="button" className="btn btn-primary" disabled={cancelling} onClick={() => void cancelTask()}>
-                  {cancelling ? 'Cancelling...' : 'Yes, cancel task'}
+                  {cancelling ? t('review.cancelling') : t('review.yesCancel')}
                 </button>
               </div>
             </div>
           ) : (
             <div className="grid gap-3 text-sm text-muted">
-              <p className="m-0">Posted by mistake, or no longer running? Cancel it so nobody else enters.</p>
+              <p className="m-0">{t('review.mistake')}</p>
               <div>
                 <button type="button" className="btn btn-ghost" onClick={() => setCancelAsk(true)}>
-                  Cancel task
+                  {t('review.cancelButton')}
                 </button>
               </div>
             </div>
@@ -214,11 +211,11 @@ export default function ReviewPage() {
       ) : null}
 
       {subs && state === 'completed' ? (
-        <AppSection title="Already finished">
+        <AppSection title={t('review.finished')}>
           <p className="m-0 text-sm text-muted">
-            The winners for this task are published.{' '}
+            {t('review.finishedBody')}{' '}
             <Link href={`/tasks/${taskRef}`} className="text-lime no-underline">
-              See the task page
+              {t('review.seePage')}
             </Link>
             .
           </p>
@@ -226,11 +223,11 @@ export default function ReviewPage() {
       ) : null}
 
       {state === 'cancelled' ? (
-        <AppSection title="Cancelled">
+        <AppSection title={t('task.state.cancelled')}>
           <p className="m-0 text-sm text-muted">
-            This task was cancelled, so no winners are chosen and its submissions stay private.{' '}
+            {t('review.cancelledBody')}{' '}
             <Link href={`/tasks/${taskRef}`} className="text-lime no-underline">
-              See the task page
+              {t('review.seePage')}
             </Link>
             .
           </p>
@@ -240,11 +237,11 @@ export default function ReviewPage() {
       {subs && state === 'review' ? (
         <>
           <AppSection
-            title={`${subs.length} ${subs.length === 1 ? 'submission' : 'submissions'}`}
-            helper={`Select up to ${winnersCount}. The order you select is the finishing order.`}
+            title={subs.length === 1 ? t('review.subsOne') : t('review.subsMany', { n: String(subs.length) })}
+            helper={t('review.selectUpTo', { n: String(winnersCount) })}
           >
             {subs.length === 0 ? (
-              <p className="m-0 text-sm text-muted">No submissions.</p>
+              <p className="m-0 text-sm text-muted">{t('review.none')}</p>
             ) : (
               <div className="grid gap-2">
                 {subs.map((s) => {
@@ -256,9 +253,9 @@ export default function ReviewPage() {
                     >
                       <div className="min-w-0">
                         <p className="m-0 font-sans text-sm tracking-wide text-paper">
-                          Submission #{s.ref}
+                          {t('task.submissionRef', { ref: String(s.ref) })}
                           {s.verification === 'x_verified' ? (
-                            <span className="badge badge-lime ml-2">Post verified</span>
+                            <span className="badge badge-lime ml-2">{t('review.postVerified')}</span>
                           ) : null}
                         </p>
                         <p className="m-0 text-sm text-muted">
@@ -273,7 +270,7 @@ export default function ReviewPage() {
                             target="_blank"
                             rel="noreferrer noopener nofollow"
                           >
-                            View submission
+                            {t('task.viewSubmission')}
                           </a>
                         ) : (
                           <p className="m-0 whitespace-pre-wrap text-xs text-muted">{s.text}</p>
@@ -287,7 +284,7 @@ export default function ReviewPage() {
                         className={place >= 0 ? 'btn btn-primary text-sm' : 'btn btn-ghost text-sm'}
                         onClick={() => toggle(s.id)}
                       >
-                        {place >= 0 ? `Winner ${place + 1}` : 'Select winner'}
+                        {place >= 0 ? t('review.winnerN', { n: String(place + 1) }) : t('review.select')}
                       </button>
                     </div>
                   );
@@ -297,17 +294,15 @@ export default function ReviewPage() {
           </AppSection>
 
           {picked.length > 0 ? (
-            <AppSection title={`${picked.length} selected`}>
+            <AppSection title={t('review.selected', { n: String(picked.length) })}>
               {confirming ? (
                 <div className="grid gap-3">
                   <p className="m-0 text-sm text-paper">
-                    This publishes {picked.length}{' '}
-                    {picked.length === 1 ? 'winner' : 'winners'}, closes the task and
-                    messages everyone who won. It cannot be undone.
+                    {picked.length === 1 ? t('review.publishOne') : t('review.publishMany', { n: String(picked.length) })}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button className="btn btn-primary" type="button" onClick={finalize} disabled={busy}>
-                      {busy ? 'Publishing...' : 'Yes, publish'}
+                      {busy ? t('review.publishing') : t('review.yesPublish')}
                     </button>
                     <button
                       className="btn btn-ghost"
@@ -315,7 +310,7 @@ export default function ReviewPage() {
                       onClick={() => setConfirming(false)}
                       disabled={busy}
                     >
-                      Go back
+                      {t('review.goBack')}
                     </button>
                   </div>
                 </div>
@@ -324,7 +319,7 @@ export default function ReviewPage() {
                   <ol className="m-0 grid list-decimal gap-1 pl-5 text-sm text-muted">
                     {picked.map((id) => {
                       const s = subs.find((x) => x.id === id);
-                      return <li key={id}>{s ? `Submission #${s.ref}, @${s.username}` : id}</li>;
+                      return <li key={id}>{s ? t('review.pickRow', { ref: String(s.ref), username: s.username }) : id}</li>;
                     })}
                   </ol>
                   <button
@@ -332,7 +327,7 @@ export default function ReviewPage() {
                     type="button"
                     onClick={() => setConfirming(true)}
                   >
-                    Finalize winners
+                    {t('review.finalize')}
                   </button>
                 </div>
               )}

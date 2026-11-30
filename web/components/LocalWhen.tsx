@@ -2,13 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import { formatRemaining, formatTaskDate, formatTaskInstant } from '../lib/taskTime';
+import { DATE_LOCALE } from '../lib/locale';
+import { localTaskClock } from '../lib/i18n/taskWords';
+import { useLocale } from './LocaleProvider';
 
 /**
  * A stored instant, first in UTC, then in the viewer's zone.
  *
  * The first paint is UTC on purpose. Formatting with the browser zone during
  * render disagrees with the server, and the page hydrates with the wrong time
- * or a warning. The effect replaces it once the zone is known.
+ * or a warning. The effect replaces it once the zone is known, in the reader's
+ * language; English uses the browser's own date format.
  */
 export function LocalWhen({
   iso,
@@ -17,14 +21,16 @@ export function LocalWhen({
   iso: string;
   kind: 'date' | 'instant' | 'remaining';
 }) {
+  const { t, locale } = useLocale();
   const [text, setText] = useState(() => fallback(iso, kind));
 
   useEffect(() => {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    if (kind === 'remaining') setText(formatRemaining(iso, Date.now()));
-    else if (kind === 'date') setText(formatTaskDate(iso, zone));
-    else setText(formatTaskInstant(iso, zone));
-  }, [iso, kind]);
+    const dateLocale = locale === 'en' ? undefined : DATE_LOCALE[locale];
+    if (kind === 'remaining') setText(localTaskClock(formatRemaining(iso, Date.now()), t));
+    else if (kind === 'date') setText(formatTaskDate(iso, zone, dateLocale));
+    else setText(formatTaskInstant(iso, zone, dateLocale));
+  }, [iso, kind, locale, t]);
 
   return <time dateTime={iso}>{text}</time>;
 }

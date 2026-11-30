@@ -101,11 +101,12 @@ describe('task cancel', () => {
     assert.match(review, /fetch\(`\/api\/tasks\/\$\{taskRef\}\/cancel`, \{ method: 'POST' \}\)/);
     assert.match(review, /onClick=\{\(\) => setCancelAsk\(true\)\}/);
     assert.match(review, /cancelAsk \? \(/);
-    assert.match(review, /Yes, cancel task/);
+    assert.match(review, /t\('review\.yesCancel'\)/);
+    assert.match(read('web/lib/i18n/tasks.ts'), /'review\.yesCancel': 'Yes, cancel task',/);
   });
 
   it('is offered only while the task is live', () => {
-    const at = review.indexOf('<AppSection title="Cancel this task">');
+    const at = review.indexOf("<AppSection title={t('review.cancelTitle')}>");
     assert.ok(at > 0);
     assert.match(review.slice(at - 60, at), /state === 'live' \? \(/);
   });

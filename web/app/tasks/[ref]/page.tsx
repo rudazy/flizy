@@ -22,7 +22,14 @@ import {
   PeopleIcon,
   TrophyIcon,
 } from '../../../components/ExploreIcons';
-import { CATEGORY_LABELS, LEVEL_LABELS, LEVEL_TONES, REQUIREMENT_ACTIONS } from '../../../lib/taskLabels';
+import { LEVEL_TONES } from '../../../lib/taskLabels';
+import { CATEGORY_KEYS, LEVEL_KEYS, REQUIREMENT_KEYS } from '../../../lib/i18n/taskWords';
+import { serverT } from '../../../lib/i18n/server';
+import type { MessageKey } from '../../../lib/i18n/messages';
+import type { LocaleCode } from '../../../lib/locale';
+
+/** t() bound to the visitor's language. */
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
 
 /**
  * The public task page.
@@ -34,6 +41,9 @@ import { CATEGORY_LABELS, LEVEL_LABELS, LEVEL_TONES, REQUIREMENT_ACTIONS } from 
  * Entries are never rendered while a task is live or under review. Once it is
  * completed the winning entries are shown in full, which is the useful part of
  * the record: what actually won, not just who.
+ *
+ * The page reads in the visitor's language (the language cookie). The tab
+ * title and link preview stay English: a preview fetch carries no cookie.
  */
 
 export const dynamic = 'force-dynamic';
@@ -96,22 +106,25 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
   const task = await loadTask(ref, viewerAccountId);
   if (!task) notFound();
 
+  const { t, locale } = await serverT();
   const signedIn = Boolean(viewerAccountId);
-  const category = task.category ? CATEGORY_LABELS[task.category] : null;
-  const level = task.level ? LEVEL_LABELS[task.level] : null;
+  const category = task.category && CATEGORY_KEYS[task.category] ? t(CATEGORY_KEYS[task.category]) : null;
+  const level = task.level && LEVEL_KEYS[task.level] ? t(LEVEL_KEYS[task.level]) : null;
+  const winners = task.winnersCount === 1 ? t('task.winnerOne') : t('task.winnerMany', { n: String(task.winnersCount) });
+  const [endsBefore, endsAfter] = t('task.ends').split('{date}');
   const requirement = task.requirements[0] || null;
   const openLinks = task.links.filter((l) => /^https:\/\//i.test(l.url));
 
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-4">
+    <div className="mx-auto grid w-full max-w-2xl gap-4" lang={locale}>
       {/* Back, share, save, ref */}
-      <nav className="flex items-center justify-between gap-3" aria-label="Task">
+      <nav className="flex items-center justify-between gap-3" aria-label={t('task.navAria')}>
         <Link
           href={signedIn ? '/dashboard/explore?s=tasks' : '/'}
           className="inline-flex min-h-[44px] items-center gap-2 font-sans text-sm text-[#cfcfcf] no-underline hover:text-white"
         >
           <ArrowLeftIcon size={18} />
-          {signedIn ? 'Explore' : 'Home'}
+          {t(signedIn ? 'nav.explore' : 'pay.home')}
         </Link>
         <div className="flex items-center gap-2">
           <ShareTaskButton taskRef={task.ref} title={task.title} size="md" />
@@ -135,10 +148,10 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
           <div className="flex flex-wrap items-center gap-2">
             {task.featured ? (
               <span className="inline-flex h-6 items-center rounded-[5px] bg-sun px-2.5 font-sans text-xs font-semibold text-sun-ink">
-                Featured
+                {t('task.featured')}
               </span>
             ) : null}
-            <StatusChip state={task.state} />
+            <StatusChip state={task.state} t={t} />
           </div>
           <p className="m-0 flex min-w-0 items-center gap-1.5 font-sans text-sm text-[#bdbdbd]">
             {task.creator.kind === 'project' && task.creator.handle ? (
@@ -180,19 +193,17 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
       {/* At a glance */}
       <section
         className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-[#2e2a20] bg-[#2e2a20] sm:grid-cols-4"
-        aria-label="At a glance"
+        aria-label={t('task.glance')}
       >
-        <Glance icon={<TrophyIcon size={18} />} label="Reward">
+        <Glance icon={<TrophyIcon size={18} />} label={t('task.reward')}>
           <span className="break-words text-sun">{task.rewardDisplay}</span>
-          <Sub>
-            {task.winnersCount} {task.winnersCount === 1 ? 'winner' : 'winners'}
-          </Sub>
+          <Sub>{winners}</Sub>
         </Glance>
-        <Glance icon={<PeopleIcon size={18} />} label="Participants">
+        <Glance icon={<PeopleIcon size={18} />} label={t('task.participants')}>
           {task.participants.toLocaleString('en-US')}
-          <Sub>joined</Sub>
+          <Sub>{t('task.joinedWord')}</Sub>
         </Glance>
-        <Glance icon={<ClockIcon size={18} />} label={task.state === 'live' ? 'Time left' : 'Ended'}>
+        <Glance icon={<ClockIcon size={18} />} label={t(task.state === 'live' ? 'task.timeLeft' : 'task.ended')}>
           {task.state === 'live' ? (
             <LocalWhen iso={task.endsAt} kind="remaining" />
           ) : (
@@ -200,23 +211,25 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
           )}
           {task.state === 'live' ? (
             <Sub>
-              Ends <LocalWhen iso={task.endsAt} kind="date" />
+              {endsBefore}
+              <LocalWhen iso={task.endsAt} kind="date" />
+              {endsAfter}
             </Sub>
           ) : null}
         </Glance>
-        <Glance icon={<ContentIcon size={18} />} label="Status">
-          <StatusText state={task.state} />
+        <Glance icon={<ContentIcon size={18} />} label={t('task.status')}>
+          <StatusText state={task.state} t={t} />
         </Glance>
       </section>
 
       {task.description ? (
-        <Panel icon={<ContentIcon size={18} />} title="About the task">
+        <Panel icon={<ContentIcon size={18} />} title={t('task.about')}>
           <p className="m-0 whitespace-pre-wrap font-sans text-sm leading-relaxed text-[#cfcfcf]">{task.description}</p>
         </Panel>
       ) : null}
 
       {requirement || openLinks.length ? (
-        <Panel icon={<ListIcon size={18} />} title="How to take part">
+        <Panel icon={<ListIcon size={18} />} title={t('task.howTo')}>
           <ol className="m-0 grid list-none gap-2.5 p-0">
             {openLinks.map((l, i) => (
               <li
@@ -231,9 +244,9 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
                   target="_blank"
                   rel="noreferrer noopener nofollow"
                 >
-                  Open
+                  {t('task.open')}
                   <ExternalLinkIcon size={14} />
-                  <span className="sr-only">(opens in a new tab)</span>
+                  <span className="sr-only">{t('task.newTab')}</span>
                 </a>
               </li>
             ))}
@@ -243,7 +256,9 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <span className="break-words font-sans text-sm text-white">{requirement.label}</span>
                   <span className="font-sans text-xs text-[#a3a3a3]">
-                    {REQUIREMENT_ACTIONS[requirement.kind] || 'Submit your entry'} below.
+                    {t('task.reqBelow', {
+                      action: t(REQUIREMENT_KEYS[requirement.kind] || 'task.submitEntry'),
+                    })}
                   </span>
                 </span>
                 <CheckIcon size={16} className="shrink-0 text-sun" />
@@ -252,37 +267,35 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
           </ol>
           {task.requiresXIdentity ? (
             <p className="m-0 mt-3 font-sans text-xs text-[#a3a3a3]">
-              Your X account has to be linked to Flizy before you can submit.
+              {t('task.needsX')}
             </p>
           ) : null}
         </Panel>
       ) : null}
 
-      <Panel icon={<TrophyIcon size={18} />} title="Reward">
+      <Panel icon={<TrophyIcon size={18} />} title={t('task.reward')}>
         <div className="flex flex-wrap items-center gap-3">
           <p className="m-0 font-sans text-2xl font-semibold tracking-wide text-sun">{task.rewardDisplay}</p>
           {task.xpReward ? <XpChip xp={task.xpReward} /> : null}
         </div>
         <p className="m-0 mt-1 font-sans text-sm text-[#cfcfcf]">
-          Shared by {task.winnersCount} {task.winnersCount === 1 ? 'winner' : 'winners'}.
+          {task.winnersCount === 1 ? t('task.sharedOne') : t('task.sharedMany', { n: String(task.winnersCount) })}
         </p>
-        <Distribution distribution={task.distribution} />
+        <Distribution distribution={task.distribution} t={t} locale={locale} />
         {/*
           Honest about custody. Nothing is escrowed yet, so the page does not
           imply it is. A "reward secured" badge that meant nothing would be worse
           than no badge, because people would rely on it.
         */}
         <p className="m-0 mt-3 font-sans text-xs text-[#a3a3a3]">
-          {task.rewardSecured
-            ? 'Reward secured. The amount is held until winners are paid.'
-            : 'This reward is a commitment from the creator, not yet held by Flizy.'}
+          {t(task.rewardSecured ? 'task.secured' : 'task.notSecured')}
         </p>
       </Panel>
 
       {task.state === 'completed' ? (
-        <Panel icon={<TrophyIcon size={18} />} title="Winners">
+        <Panel icon={<TrophyIcon size={18} />} title={t('task.winners')}>
           {task.winners.length === 0 ? (
-            <p className="m-0 font-sans text-sm text-[#a3a3a3]">No winners were selected.</p>
+            <p className="m-0 font-sans text-sm text-[#a3a3a3]">{t('task.noWinners')}</p>
           ) : (
             <ul className="m-0 grid list-none gap-2.5 p-0">
               {task.winners.map((w) => (
@@ -292,7 +305,7 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
                 >
                   <div className="min-w-0">
                     <p className="m-0 font-sans text-sm text-white">
-                      {ordinal(w.place)} place
+                      {t('task.place', { ordinal: placeText(w.place, locale) })}
                       {w.rewardNote ? <span className="text-sun">, {w.rewardNote}</span> : null}
                     </p>
                     <p className="m-0 font-sans text-sm text-[#a3a3a3]">
@@ -300,7 +313,7 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
                         @{w.username}
                       </ProfileLink>
                     </p>
-                    <p className="m-0 font-mono text-xs text-[#8a8a8a]">Submission #{w.submissionRef}</p>
+                    <p className="m-0 font-mono text-xs text-[#8a8a8a]">{t('task.submissionRef', { ref: String(w.submissionRef) })}</p>
                   </div>
                   {w.url ? (
                     <a
@@ -309,7 +322,7 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
                       target="_blank"
                       rel="noreferrer noopener nofollow"
                     >
-                      View submission
+                      {t('task.viewSubmission')}
                       <ExternalLinkIcon size={14} />
                     </a>
                   ) : null}
@@ -320,16 +333,13 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
         </Panel>
       ) : null}
 
-      <TaskFooter task={task} viewerAccountId={viewerAccountId} />
+      <TaskFooter task={task} viewerAccountId={viewerAccountId} t={t} />
 
-      <Panel icon={<InfoIcon size={18} />} title="Good to know">
+      <Panel icon={<InfoIcon size={18} />} title={t('task.goodToKnow')}>
         <ul className="m-0 grid list-disc gap-1.5 pl-5 font-sans text-sm text-[#cfcfcf] marker:text-[#6f6f6f]">
-          <li>One submission per person. It cannot be changed once sent.</li>
-          <li>
-            Submissions stay private while a task is open. Winning submissions are shown once winners are
-            published.
-          </li>
-          <li>Winners hear in their chat app.</li>
+          <li>{t('task.gtk1')}</li>
+          <li>{t('task.gtk2')}</li>
+          <li>{t('task.gtk3')}</li>
         </ul>
       </Panel>
 
@@ -341,18 +351,20 @@ export default async function TaskPage({ params: paramsIn }: { params: Promise<{
 function TaskFooter({
   task,
   viewerAccountId,
+  t,
 }: {
   task: TaskDetail;
   viewerAccountId: string | null;
+  t: T;
 }) {
   if (task.state === 'cancelled') {
-    return <Notice tone="muted" title="Withdrawn" body="This task was withdrawn by its creator." />;
+    return <Notice tone="muted" title={t('task.withdrawn')} body={t('task.withdrawnBody')} />;
   }
 
   if (task.isCreator) {
     return (
       <Link href={`/dashboard/explore/${task.ref}/review`} className="btn btn-primary min-h-[48px] no-underline">
-        {task.state === 'live' ? 'Manage this task' : 'Review submissions'}
+        {t(task.state === 'live' ? 'task.manage' : 'task.review')}
       </Link>
     );
   }
@@ -360,7 +372,7 @@ function TaskFooter({
   if (task.state === 'completed') {
     return (
       <Link href="/dashboard/explore?s=tasks" className="btn btn-ghost min-h-[48px] no-underline">
-        See other tasks
+        {t('task.others')}
       </Link>
     );
   }
@@ -369,8 +381,8 @@ function TaskFooter({
     return (
       <Notice
         tone="sun"
-        title="Under review"
-        body="This task has ended. The creator is reviewing submissions and will publish the winners here."
+        title={t('task.state.review')}
+        body={t('task.reviewBody')}
       />
     );
   }
@@ -381,7 +393,7 @@ function TaskFooter({
         href={`/login?next=${encodeURIComponent(`/tasks/${task.ref}`)}`}
         className="btn btn-primary min-h-[48px] no-underline"
       >
-        Log in to submit
+        {t('task.loginSubmit')}
       </Link>
     );
   }
@@ -390,8 +402,8 @@ function TaskFooter({
     return (
       <Notice
         tone="ok"
-        title="Already submitted"
-        body="You have one submission on this task. You will hear in your chat app if you win."
+        title={t('task.already')}
+        body={t('task.alreadyBody')}
       />
     );
   }
@@ -473,11 +485,11 @@ function StepNumber({ n, accent = false }: { n: number; accent?: boolean }) {
   );
 }
 
-const STATE_TEXT: Record<TaskDetail['state'], string> = {
-  live: 'Active',
-  review: 'Under review',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
+const STATE_KEY: Record<TaskDetail['state'], MessageKey> = {
+  live: 'task.state.live',
+  review: 'task.state.review',
+  completed: 'task.state.completed',
+  cancelled: 'task.state.cancelled',
 };
 
 const STATE_DOT: Record<TaskDetail['state'], string> = {
@@ -487,20 +499,20 @@ const STATE_DOT: Record<TaskDetail['state'], string> = {
   cancelled: 'bg-[#6f6f6f]',
 };
 
-function StatusText({ state }: { state: TaskDetail['state'] }) {
+function StatusText({ state, t }: { state: TaskDetail['state']; t: T }) {
   return (
     <span className="inline-flex items-center gap-2">
       <span className={`h-2 w-2 shrink-0 rounded-full ${STATE_DOT[state]}`} aria-hidden />
-      {STATE_TEXT[state]}
+      {t(STATE_KEY[state])}
     </span>
   );
 }
 
-function StatusChip({ state }: { state: TaskDetail['state'] }) {
+function StatusChip({ state, t }: { state: TaskDetail['state']; t: T }) {
   return (
     <span className="inline-flex h-6 items-center gap-1.5 rounded-[5px] border border-chrome-line bg-[#111113] px-2.5 font-sans text-xs font-medium text-[#e3e3e3]">
       <span className={`h-1.5 w-1.5 rounded-full ${STATE_DOT[state]}`} aria-hidden />
-      {STATE_TEXT[state]}
+      {t(STATE_KEY[state])}
     </span>
   );
 }
@@ -531,7 +543,7 @@ function Notice({ tone, title, body }: { tone: 'ok' | 'sun' | 'muted'; title: st
   );
 }
 
-function Distribution({ distribution }: { distribution: unknown }) {
+function Distribution({ distribution, t, locale }: { distribution: unknown; t: T; locale: LocaleCode }) {
   const rows = Array.isArray(distribution)
     ? (distribution as Array<{ place?: unknown; amount?: unknown }>)
     : [];
@@ -543,12 +555,17 @@ function Distribution({ distribution }: { distribution: unknown }) {
         const place = Number(r.place ?? i + 1);
         return (
           <li key={i}>
-            {ordinal(place)}: {String(r.amount)}
+            {t('task.placeRow', { ordinal: placeText(place, locale), amount: String(r.amount) })}
           </li>
         );
       })}
     </ul>
   );
+}
+
+/** "1st" in English; the bare number elsewhere, since task.place carries the word. */
+function placeText(n: number, locale: LocaleCode): string {
+  return locale === 'en' ? ordinal(n) : String(Number.isInteger(n) && n > 0 ? n : 0);
 }
 
 function ordinal(n: number): string {

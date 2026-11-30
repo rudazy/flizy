@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BookmarkIcon, CheckIcon, ShareIcon, StarIcon } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
 
 /**
  * The small actions a task carries on its card and its page: share, save, and
@@ -30,6 +31,7 @@ const ON = 'border-sun/60 bg-sun-wash text-sun';
  * preview deploy shares its own address and never production's.
  */
 export function ShareTaskButton({ taskRef, title, size = 'sm' }: { taskRef: number; title: string; size?: Size }) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -64,13 +66,13 @@ export function ShareTaskButton({ taskRef, title, size = 'sm' }: { taskRef: numb
     <button
       type="button"
       onClick={share}
-      aria-label={copied ? 'Link copied' : 'Share task'}
-      title={copied ? 'Link copied' : 'Share'}
+      aria-label={copied ? t('task.linkCopied') : t('task.share')}
+      title={copied ? t('task.linkCopied') : t('task.shareShort')}
       className={`${BUTTON} ${s.box} ${copied ? ON : IDLE}`}
     >
       {copied ? <CheckIcon size={s.icon} /> : <ShareIcon size={s.icon} />}
       <span className="sr-only" aria-live="polite">
-        {copied ? 'Link copied' : ''}
+        {copied ? t('task.linkCopied') : ''}
       </span>
     </button>
   );
@@ -92,6 +94,7 @@ export function SaveTaskButton({
   size?: Size;
 }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [saved, setSaved] = useState(initialSaved);
   const [busy, setBusy] = useState(false);
 
@@ -125,8 +128,8 @@ export function SaveTaskButton({
       onClick={toggle}
       disabled={busy}
       aria-pressed={saved}
-      aria-label={saved ? 'Remove from saved tasks' : 'Save task'}
-      title={saved ? 'Saved' : 'Save'}
+      aria-label={saved ? t('task.unsave') : t('task.save')}
+      title={saved ? t('task.rel.saved') : t('task.saveShort')}
       className={`${BUTTON} ${s.box} ${saved ? ON : IDLE} disabled:cursor-wait`}
     >
       <BookmarkIcon size={s.icon} filled={saved} />
@@ -140,6 +143,7 @@ export function SaveTaskButton({
  */
 export function FeatureTaskButton({ taskRef, initialFeatured }: { taskRef: number; initialFeatured: boolean }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [featured, setFeatured] = useState(initialFeatured);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -152,13 +156,13 @@ export function FeatureTaskButton({ taskRef, initialFeatured }: { taskRef: numbe
       const res = await fetch(`/api/tasks/${taskRef}/feature`, { method: featured ? 'DELETE' : 'POST' });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || typeof body?.featured !== 'boolean') {
-        setError(body?.error || 'Could not change that.');
+        setError(body?.error || t('task.errChange'));
         return;
       }
       setFeatured(body.featured);
       router.refresh();
     } catch {
-      setError('Could not change that.');
+      setError(t('task.errChange'));
     } finally {
       setBusy(false);
     }
@@ -176,7 +180,7 @@ export function FeatureTaskButton({ taskRef, initialFeatured }: { taskRef: numbe
         }`}
       >
         <StarIcon size={15} />
-        {featured ? 'Featured. Remove from Featured' : 'Feature on Explore'}
+        {featured ? t('task.unfeature') : t('task.feature')}
       </button>
       {error ? <p className="m-0 text-xs text-[#f08a7a]">{error}</p> : null}
     </div>
