@@ -38,7 +38,7 @@ describe('people button', () => {
 
   it('shows on Explore, which no longer carries the text link', () => {
     // The people button is part of following, a paused feature (web/lib/features.ts).
-    assert.match(EXPLORE, /<AppTopBar title="Explore" people=\{features\.follows\} \/>/);
+    assert.match(EXPLORE, /<AppTopBar title=\{t\('nav\.explore'\)\} people=\{features\.follows\} \/>/);
     assert.doesNotMatch(EXPLORE, /Find people/);
   });
 });

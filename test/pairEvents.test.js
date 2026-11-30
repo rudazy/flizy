@@ -292,8 +292,10 @@ describe('the Explore row', () => {
   const ui = read('web/components/ExploreTokens.tsx');
   it('never draws the dashed empty line, and shows the 24-hour trade count', () => {
     assert.doesNotMatch(ui, /strokeDasharray/);
-    assert.match(ui, /'No trades in 24h'/);
-    assert.match(ui, /tradesLabel\(row\.trades as number\)/);
+    assert.match(ui, /t\('tokens\.noTrades24h'\)/);
+    assert.match(read('web/lib/i18n/explore.ts'), /'tokens\.noTrades24h': 'No trades in 24h',/);
+    // The count's words match tradesLabel (test/i18nCoverage.test.js holds them equal).
+    assert.match(ui, /row\.trades === 1 \? t\('tokens\.tradeOne'\) : t\('tokens\.tradeMany', \{ n: String\(row\.trades\) \}\)/);
   });
 
   it('keeps room for the price on a narrow screen', () => {

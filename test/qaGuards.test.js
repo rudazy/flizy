@@ -390,7 +390,8 @@ describe('any token opens like FLZ', () => {
     const detail = read('web/components/TokenDetail.tsx');
     assert.match(detail, /fetch\(`\/api\/tokens\/\$\{tokenRef\}\?range=\$\{which\}`\)/);
     // A token Flizy does not list gets one small tag, not a warning block.
-    assert.match(detail, />\s*Not listed\s*<\/span>/);
+    assert.match(detail, />\s*\{t\('token\.notListedTag'\)\}\s*<\/span>/);
+    assert.match(read('web/lib/i18n/explore.ts'), /'token\.notListedTag': 'Not listed',/);
     assert.doesNotMatch(detail, /Not verified by Flizy/);
     // A Flizy import waits for its own pool, and never falls back to FLZ. Only
     // FLZ and the listed tokens trade on it. An Ammora launch is the one case

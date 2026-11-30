@@ -93,7 +93,8 @@ describe('Indonesian', () => {
 
   it('has its own text for every key, not the English fallback', () => {
     // The same word in Indonesian: Email, Total, Testnet, NFT, Status, Volume, POOL, and the
-    // trading terms Limit, Slippage, Pool, Token and Cashback that Indonesian apps use as they are.
+    // trading and crypto terms Limit, Slippage, Pool, Token, Cashback, Airdrop, On-chain, Copy Trade,
+    // Trending and Chain that Indonesian apps use as they are.
     const same = new Set([
       'auth.signup.email',
       'auth.login.email',
@@ -112,6 +113,12 @@ describe('Indonesian', () => {
       'ammora.tokenWord',
       'ammora.tokenField',
       'rewards.filter.cashback',
+      'tasks.cat.airdrop',
+      'tasks.cat.onchain',
+      'tokens.filter.copy',
+      'tokens.filter.trending',
+      'token.pool',
+      'token.chain',
     ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);

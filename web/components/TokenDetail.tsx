@@ -22,6 +22,8 @@ import type { ChartRange } from '../lib/tokenMarket';
 import type { ActivityRow, TokenSnapshot } from '../lib/tokenMarketServer';
 import type { Thesis, ThesisComment, TokenProfile } from '../lib/tokenSocial';
 import { useFeatures } from './FeaturesProvider';
+import { useLocale } from './LocaleProvider';
+import type { MessageKey } from '../lib/i18n/messages';
 import {
   ArrowLeftIcon,
   BarChartIcon,
@@ -67,7 +69,11 @@ import {
  * Every figure is the pool's own, read from the chain in the last 24 hours
  * (lib/tokenMarketServer.ts). Dollar amounts are marked ≈ and come from one
  * ETH price. Buy and sell use the existing swap, with no PIN on testnet.
+ * Words are in the reader's UI language; what people write (a description,
+ * links, theses and comments) is shown as written.
  */
+
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
 
 const UP = 'text-[#2fd27a]';
 const DOWN = 'text-[#f05252]';
@@ -87,7 +93,7 @@ const RANGES: Array<[ChartRange, string]> = [
   ['1d', '1D'],
 ];
 
-const SENTIMENT_LABEL: Record<string, string> = { bullish: 'Bullish', neutral: 'Neutral', bearish: 'Bearish' };
+const SENTIMENT_LABEL: Record<string, MessageKey> = { bullish: 'token.bullish', neutral: 'token.neutral', bearish: 'token.bearish' };
 const SENTIMENT_TONE: Record<string, string> = {
   bullish: 'border-[#2fd27a]/40 bg-[#2fd27a]/10 text-[#2fd27a]',
   neutral: 'border-[#4a4a4a] bg-[#1a1a1a] text-[#cfcfcf]',
@@ -99,9 +105,9 @@ function shortAddress(address: string): string {
   return `${address.slice(0, 4)}...${address.slice(-4)}`;
 }
 
-function ethText(raw: string | number | null | undefined, digits = 6): string {
+function ethText(t: T, raw: string | number | null | undefined, digits = 6): string {
   const text = formatEthDisplay(raw ?? null, digits);
-  return text == null ? 'unavailable' : `${text} ETH`;
+  return text == null ? t('token.unavailable') : `${text} ETH`;
 }
 
 /** "≈ $8.42" from an ETH amount, or null without a dollar price. */
@@ -112,12 +118,12 @@ function usdText(eth: string | number | null | undefined, usdPerEth: number | nu
   return `≈ $${usd.toLocaleString('en-US', { maximumFractionDigits: usd < 100 ? 2 : 0 })}`;
 }
 
-function ago(seconds: number, now: number): string {
+function ago(t: T, seconds: number, now: number): string {
   const minutes = Math.max(0, Math.round((now - seconds) / 60));
-  if (minutes < 60) return `${Math.max(1, minutes)}m ago`;
+  if (minutes < 60) return t('common.minutesAgo', { n: String(Math.max(1, minutes)) });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
+  if (hours < 24) return t('common.hoursAgo', { n: String(hours) });
+  return t('common.daysAgo', { n: String(Math.round(hours / 24)) });
 }
 
 function linkIcon(kind: string) {
@@ -155,6 +161,10 @@ function httpsImage(raw: unknown): string | null {
 
 export function TokenDetail({ symbol }: { symbol: string }) {
   const router = useRouter();
+  const { t, locale } = useLocale();
+  // Read inside the loads without making a language change fetch them again.
+  const tRef = useRef(t);
+  tRef.current = t;
   const listed = symbol.toLowerCase() === 'flz';
   /** A token opened by its contract: the same page, its own pool, no listing. */
   const imported = /^0x[0-9a-fA-F]{40}$/.test(symbol);
@@ -255,7 +265,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
         return;
       }
       if (!res.ok) {
-        setMarketError(body.error || 'Could not load this token.');
+        setMarketError(body.error || tRef.current('token.errLoad'));
         setMarketSettled(true);
         return;
       }
@@ -266,7 +276,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
       setMarketSettled(true);
     } catch {
       if (marketToken.current !== mine) return;
-      setMarketError('Could not load this token.');
+      setMarketError(tRef.current('token.errLoad'));
       setMarketSettled(true);
     }
   }, [tokenRef, imported, router]);
@@ -382,7 +392,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
         const res = await fetch(`/api/tokens/${tokenRef}/holders`);
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.holders) {
-          setHolderError('Holders could not be read.');
+          setHolderError(tRef.current('token.errHolders'));
           return;
         }
         const rows = Array.isArray(body.holders.holders) ? body.holders.holders : [];
@@ -398,7 +408,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
         setTopShare(typeof body.holders.topShare === 'string' ? body.holders.topShare : null);
         setHolderCount(typeof body.holders.count === 'number' ? body.holders.count : null);
       } catch {
-        setHolderError('Holders could not be read.');
+        setHolderError(tRef.current('token.errHolders'));
       }
     })();
     if (listed) void loadTheses();
@@ -415,11 +425,11 @@ export function TokenDetail({ symbol }: { symbol: string }) {
 
   if (!listed && !imported) {
     return (
-      <AppPage>
+      <AppPage lang={locale}>
         <div className="grid w-full gap-3">
-          <p className="m-0 text-sm text-muted">This token is not listed.</p>
+          <p className="m-0 text-sm text-muted">{t('token.notListed')}</p>
           <Link href="/dashboard/explore?s=tokens" className="text-sm text-lime no-underline">
-            Tokens
+            {t('balances.tokens')}
           </Link>
         </div>
       </AppPage>
@@ -485,25 +495,25 @@ export function TokenDetail({ symbol }: { symbol: string }) {
     />
   ) : noPool && !ammora ? (
     <div className="flex h-[200px] items-center justify-center rounded-[10px] bg-[#141414] px-6 text-center text-sm text-muted sm:h-[280px]">
-      The swap has no ETH pool for this token on GIWA, so there is no price, chart or trade.
+      {t('token.noPool')}
     </div>
   ) : ammora && marketSettled ? (
     <div className="flex h-[200px] items-center justify-center rounded-[10px] bg-[#141414] px-6 text-center text-sm text-muted sm:h-[280px]">
-      No chart yet. Flizy does not store this Ammora pool's trades.
+      {t('token.noAmmoraChart')}
     </div>
   ) : (
-    <div className="h-[200px] animate-pulse sm:h-[280px] rounded-[10px] bg-[#141414]" aria-label="Loading the chart" />
+    <div className="h-[200px] animate-pulse sm:h-[280px] rounded-[10px] bg-[#141414]" aria-label={t('token.loadingChart')} />
   );
 
   return (
-    <AppPage>
+    <AppPage lang={locale}>
       <div className="grid w-full min-w-0 gap-4 [&>*]:min-w-0">
         {/* Header */}
         <div className="flex items-start gap-3">
           <Link
             href={ammora ? '/dashboard/explore?s=tokens&view=ammora' : '/dashboard/explore?s=tokens'}
             className="hit-y-44 mt-1 text-sun sm:mt-2"
-            aria-label={ammora ? 'Back to Ammora launches' : 'Back to tokens'}
+            aria-label={ammora ? t('ammora.back') : t('token.back')}
           >
             <ArrowLeftIcon size={20} />
           </Link>
@@ -522,14 +532,14 @@ export function TokenDetail({ symbol }: { symbol: string }) {
                     {name.slice(0, 1).toUpperCase()}.
                   </span>
                 )}
-                <span className="absolute -bottom-[2px] -right-[2px] flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#6e2c72] font-sans text-[10px] font-bold text-white sm:h-[22px] sm:w-[22px] sm:text-[12px]" aria-label="Ammora token">
+                <span className="absolute -bottom-[2px] -right-[2px] flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#6e2c72] font-sans text-[10px] font-bold text-white sm:h-[22px] sm:w-[22px] sm:text-[12px]" aria-label={t('token.ammoraToken')}>
                   A
                 </span>
               </span>
             ) : profile?.logo ? (
-              <img src={profile.logo} alt={`${name} logo`} className="h-14 w-14 shrink-0 rounded-[12px] border border-sun/40 object-cover sm:h-[76px] sm:w-[76px] sm:rounded-[16px]" />
+              <img src={profile.logo} alt={t('token.logoAlt', { name })} className="h-14 w-14 shrink-0 rounded-[12px] border border-sun/40 object-cover sm:h-[76px] sm:w-[76px] sm:rounded-[16px]" />
             ) : logoSrc ? (
-              <img src={logoSrc} alt={`${name} logo`} className="h-14 w-14 shrink-0 rounded-full object-cover sm:h-[76px] sm:w-[76px]" />
+              <img src={logoSrc} alt={t('token.logoAlt', { name })} className="h-14 w-14 shrink-0 rounded-full object-cover sm:h-[76px] sm:w-[76px]" />
             ) : (
               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[12px] border border-sun/40 bg-[#0b0b0b] font-sans text-2xl font-bold text-sun sm:h-[76px] sm:w-[76px] sm:rounded-[16px] sm:text-3xl" aria-hidden>
                 {name.slice(0, 1).toUpperCase()}.
@@ -544,7 +554,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
                   </span>
                 ) : notListed ? (
                   <span className="shrink-0 rounded-[6px] border border-[#3a3a3a] px-1.5 py-0.5 font-sans text-[11px] text-[#a9a9a9]">
-                    Not listed
+                    {t('token.notListedTag')}
                   </span>
                 ) : null}
               </p>
@@ -558,7 +568,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
               </p>
               <p className="m-0 mt-1 flex items-center gap-2 sm:mt-1.5">
                 <span className="rounded-[6px] bg-[#1c1c1c] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#e6e6e6] sm:px-2 sm:text-xs">GIWA</span>
-                <button type="button" onClick={() => void copyContract()} className="hit-y-44 text-[#8f8f8f] hover:text-white" aria-label="Copy the contract address">
+                <button type="button" onClick={() => void copyContract()} className="hit-y-44 text-[#8f8f8f] hover:text-white" aria-label={t('token.copyAddress')}>
                   {copied ? <CheckIcon size={15} className="text-sun" /> : <CopyIcon size={15} />}
                 </button>
               </p>
@@ -571,7 +581,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
               <button
                 type="button"
                 className={`${SQUARE_BUTTON} ${watched ? 'border-sun/60 text-sun' : 'text-sun'}`}
-                aria-label={watched ? 'Remove from watchlist' : 'Add to watchlist'}
+                aria-label={watched ? t('token.unwatch') : t('token.watch')}
                 aria-pressed={watched}
                 onClick={() => void toggleWatch()}
               >
@@ -579,7 +589,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
               </button>
             ) : null}
             <div className="relative" ref={menuRef}>
-              <button type="button" className={SQUARE_BUTTON} aria-label="More" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
+              <button type="button" className={SQUARE_BUTTON} aria-label={t('claim.more')} aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
                 <MoreVerticalIcon size={18} />
               </button>
               {menuOpen ? (
@@ -590,7 +600,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
                       void copyContract();
                     }}
                   >
-                    <CopyIcon size={14} /> Copy contract
+                    <CopyIcon size={14} /> {t('token.copyContract')}
                   </MenuButton>
                   {contract && explorerBase ? (
                     <a
@@ -599,7 +609,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
                       rel="noreferrer noopener"
                       className="flex h-10 items-center gap-2.5 rounded-[7px] px-3 font-sans text-sm text-[#e6e6e6] no-underline hover:bg-[#1c1c1c]"
                     >
-                      <ExternalLinkIcon size={14} /> View on explorer
+                      <ExternalLinkIcon size={14} /> {t('pay.viewOnExplorer')}
                     </a>
                   ) : null}
                   {canEdit ? (
@@ -609,7 +619,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
                         setEditing(true);
                       }}
                     >
-                      <PencilIcon size={14} /> Edit token profile
+                      <PencilIcon size={14} /> {t('token.editProfile')}
                     </MenuButton>
                   ) : null}
                 </div>
@@ -641,32 +651,34 @@ export function TokenDetail({ symbol }: { symbol: string }) {
         <div className="flex items-start justify-between gap-3 sm:items-end sm:gap-4">
           <div className="min-w-0">
             <p className="m-0 flex flex-wrap items-baseline gap-x-2 sm:gap-x-3">
-              <span className="font-sans text-[24px] font-bold leading-tight tracking-wide text-[#f5f5f5] sm:text-[36px]">{ethText(ammora ? ammoraPrice : market?.priceEth)}</span>
+              <span className="font-sans text-[24px] font-bold leading-tight tracking-wide text-[#f5f5f5] sm:text-[36px]">{ethText(t, ammora ? ammoraPrice : market?.priceEth)}</span>
               {change24 ? (
                 <span className={`font-mono text-[13px] sm:text-base ${changeUp ? UP : DOWN}`}>
-                  {change24}<span className="hidden sm:inline"> (24h)</span>
+                  {change24}<span className="hidden sm:inline"> {t('token.24h')}</span>
                 </span>
               ) : null}
             </p>
             <p className="m-0 mt-1 text-[11px] text-[#a9a9a9] sm:text-sm">
               {ammora ? (
                 <>
-                  {usdText(ammoraPrice, usdPerEth) ? `${usdText(ammoraPrice, usdPerEth)} · ` : ''}Priced from the Ammora pool
+                  {usdText(ammoraPrice, usdPerEth) ? `${usdText(ammoraPrice, usdPerEth)} · ` : ''}
+                  {t('token.pricedAmmora')}
                 </>
               ) : (
                 <>
-                  {usdText(market?.priceEth, usdPerEth) ? `${usdText(market?.priceEth, usdPerEth)} · ` : ''}Priced from the ETH pool
+                  {usdText(market?.priceEth, usdPerEth) ? `${usdText(market?.priceEth, usdPerEth)} · ` : ''}
+                  {t('token.pricedEth')}
                 </>
               )}
             </p>
           </div>
           <dl className="m-0 grid shrink-0 grid-cols-[auto_auto] gap-x-3 gap-y-1 font-mono text-[11px] sm:gap-x-6 sm:text-sm">
-            <dt className="text-[#8f8f8f]">24h High</dt>
+            <dt className="text-[#8f8f8f]">{t('token.high')}</dt>
             <dd className="m-0 text-right text-[#f0f0f0]">{day?.high == null ? '-' : formatEthDisplay(day.high, 6)}</dd>
-            <dt className="text-[#8f8f8f]">24h Low</dt>
+            <dt className="text-[#8f8f8f]">{t('token.low')}</dt>
             <dd className="m-0 text-right text-[#f0f0f0]">{day?.low == null ? '-' : formatEthDisplay(day.low, 6)}</dd>
-            <dt className="text-[#8f8f8f]">24h Vol</dt>
-            <dd className="m-0 text-right text-[#f0f0f0]">{day ? ethText(day.volumeEth, 4) : '-'}</dd>
+            <dt className="text-[#8f8f8f]">{t('token.vol')}</dt>
+            <dd className="m-0 text-right text-[#f0f0f0]">{day ? ethText(t, day.volumeEth, 4) : '-'}</dd>
           </dl>
         </div>
 
@@ -675,7 +687,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
         {/* Chart */}
         <section className={`${CARD} p-3 min-[640px]:p-4`}>
           <div className="mb-2 flex items-center justify-between gap-3">
-            <div className="flex gap-1" role="tablist" aria-label="Chart range">
+            <div className="flex gap-1" role="tablist" aria-label={t('token.chartRange')}>
               {RANGES.map(([id, label]) => (
                 <button
                   key={id}
@@ -696,7 +708,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
                 type="button"
                 onClick={() => setChartMode((m) => (m === 'line' ? 'candle' : 'line'))}
                 className={`hit-y-44 flex h-9 w-10 items-center justify-center rounded-[8px] sm:h-10 sm:w-11 sm:rounded-[9px] ${chartMode === 'candle' ? 'bg-sun-wash text-sun' : 'bg-[#161616] text-[#e0a85a]'}`}
-                aria-label={chartMode === 'line' ? 'Show candles' : 'Show line'}
+                aria-label={chartMode === 'line' ? t('token.showCandles') : t('token.showLine')}
                 aria-pressed={chartMode === 'candle'}
               >
                 {chartMode === 'line' ? <CandlesIcon size={18} /> : <ChartLineIcon size={18} />}
@@ -705,7 +717,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
                 type="button"
                 onClick={() => setFullscreen(true)}
                 className="hit-y-44 flex h-9 w-10 items-center justify-center rounded-[8px] border border-[#2e2e2e] text-[#e6e6e6] sm:h-10 sm:w-11 sm:rounded-[9px]"
-                aria-label="Full screen chart"
+                aria-label={t('token.fullScreen')}
               >
                 <ExpandIcon size={17} />
               </button>
@@ -714,8 +726,8 @@ export function TokenDetail({ symbol }: { symbol: string }) {
           {chart}
           <p className="m-0 mt-2 text-[11px] text-muted">
             {ammora
-              ? 'The price is a live Ammora quote. Longer ranges need trade history Flizy does not store yet.'
-              : 'Read from the last 24 hours of the GIWA pool. Longer ranges need trade history Flizy does not store yet.'}
+              ? t('token.ammoraNote')
+              : t('token.poolNote')}
           </p>
         </section>
 
@@ -727,7 +739,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
             disabled={!canTrade}
             className="hit-y-44 flex h-12 items-center justify-center gap-2 rounded-[12px] border border-[#2fd27a]/60 bg-[#2fd27a]/10 font-sans text-base font-semibold sm:h-14 sm:gap-2.5 sm:text-lg text-[#2fd27a] transition-colors hover:bg-[#2fd27a]/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <CartIcon size={20} /> Buy {ticker}
+            <CartIcon size={20} /> {t('token.buy', { symbol: ticker })}
           </button>
           <button
             type="button"
@@ -735,51 +747,52 @@ export function TokenDetail({ symbol }: { symbol: string }) {
             disabled={!canTrade}
             className="hit-y-44 flex h-12 items-center justify-center gap-2 rounded-[12px] border border-[#f05252]/60 bg-[#f05252]/10 font-sans text-base font-semibold sm:h-14 sm:gap-2.5 sm:text-lg text-[#f05252] transition-colors hover:bg-[#f05252]/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <SwapArrowsIcon size={20} /> Sell {ticker}
+            <SwapArrowsIcon size={20} /> {t('token.sell', { symbol: ticker })}
           </button>
         </div>
         {!ammora && imported && !flizyVerified && (!ammoraUi || ammoraChecked) ? (
-          <p className="m-0 -mt-2 text-[12px] text-muted">Flizy trades verified tokens only.</p>
+          <p className="m-0 -mt-2 text-[12px] text-muted">{t('token.verifiedOnly')}</p>
         ) : null}
 
         {/* Figures */}
         <section className="grid grid-cols-3 gap-2 sm:gap-2.5">
-          <Figure icon={<CoinsIcon size={18} />} label="Market Cap" value={ethText(market?.marketCapEth, 4)} sub={usdText(market?.marketCapEth, usdPerEth)} />
-          <Figure icon={<DropletIcon size={18} />} label="Liquidity" value={ethText(market?.liquidityEth, 4)} sub={usdText(market?.liquidityEth, usdPerEth)} />
-          <Figure icon={<PeopleIcon size={18} />} label="Holders" value={holderCount == null ? '-' : holderCount.toLocaleString('en-US')} />
+          <Figure icon={<CoinsIcon size={18} />} label={t('token.marketCap')} value={ethText(t, market?.marketCapEth, 4)} sub={usdText(market?.marketCapEth, usdPerEth)} />
+          <Figure icon={<DropletIcon size={18} />} label={t('tokens.liquidity')} value={ethText(t, market?.liquidityEth, 4)} sub={usdText(market?.liquidityEth, usdPerEth)} />
+          <Figure icon={<PeopleIcon size={18} />} label={t('token.holders')} value={holderCount == null ? '-' : holderCount.toLocaleString('en-US')} />
           <Figure
             icon={<BarChartIcon size={18} />}
-            label="Volume (24h)"
-            value={day ? ethText(day.volumeEth, 4) : '-'}
+            label={t('token.volume24')}
+            value={day ? ethText(t, day.volumeEth, 4) : '-'}
             sub={day ? usdText(day.volumeEth, usdPerEth) : null}
           />
           <Figure
             icon={<SwapArrowsIcon size={18} />}
-            label="Trades (24h)"
+            label={t('token.trades24')}
             value={day ? String(day.trades) : '-'}
             sub={
               day ? (
                 <>
-                  <span className={UP}>{day.buys} buy</span> <span className={DOWN}>{day.sells} sell</span>
+                  <span className={UP}>{t('token.buys', { n: String(day.buys) })}</span>{' '}
+                  <span className={DOWN}>{t('token.sells', { n: String(day.sells) })}</span>
                 </>
               ) : null
             }
           />
           <Figure
             icon={<TrendUpIcon size={18} />}
-            label="Price Change (24h)"
-            value={<span className={change24 ? (changeUp ? UP : DOWN) : ''}>{change24 ?? 'No trades'}</span>}
+            label={t('token.change24')}
+            value={<span className={change24 ? (changeUp ? UP : DOWN) : ''}>{change24 ?? t('token.noTrades')}</span>}
           />
         </section>
 
         {/* Tabs */}
-        <div role="tablist" aria-label="Token" className={`grid border-b border-[#232323] ${social ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        <div role="tablist" aria-label={t('ammora.tokenField')} className={`grid border-b border-[#232323] ${social ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {(
             [
-              ['activity', 'Activity'],
-              ['holders', 'Holders'],
-              ['thesis', 'Thesis'],
-              ['about', 'About'],
+              ['activity', 'history.activity'],
+              ['holders', 'token.holders'],
+              ['thesis', 'token.thesis'],
+              ['about', 'token.about'],
             ] as const
           )
             .filter(([id]) => social || id !== 'thesis')
@@ -794,7 +807,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
                 tab === id ? 'border-sun text-sun' : 'border-transparent text-[#cfcfcf] hover:text-white'
               }`}
             >
-              {label}
+              {t(label)}
               {id === 'thesis' ? (
                 <span className="rounded-full bg-[#2a2a2a] px-1.5 py-0.5 font-mono text-[10px] text-[#cfcfcf] sm:text-[11px]">{thesisTotal}</span>
               ) : null}
@@ -810,16 +823,20 @@ export function TokenDetail({ symbol }: { symbol: string }) {
               onAll={() => setAllActivity((v) => !v)}
               showingAll={allActivity}
               total={activity.length}
-              empty={ammora ? 'Flizy does not store Ammora trades on this page.' : undefined}
+              empty={ammora ? t('token.ammoraTrades') : undefined}
             />
           ) : tab === 'holders' ? (
             <section className={`${CARD} p-4`}>
               {holderError ? <p className="alert alert-error">{holderError}</p> : null}
-              {!holderRows && !holderError ? <p className="m-0 text-sm text-muted">Reading holders...</p> : null}
+              {!holderRows && !holderError ? <p className="m-0 text-sm text-muted">{t('token.readingHolders')}</p> : null}
               {holderRows ? (
                 <>
                   <p className="m-0 text-sm text-[#e6e6e6]">
-                    {holderRows.length === 0 ? 'No holders were read.' : topShare ? `Top ${holderRows.length} hold ${topShare}` : 'Top share could not be read.'}
+                    {holderRows.length === 0
+                      ? t('token.noHolders')
+                      : topShare
+                        ? t('token.topHold', { count: String(holderRows.length), share: topShare })
+                        : t('token.noTopShare')}
                   </p>
                   <ol className="m-0 mt-3 grid list-none gap-1 p-0">
                     {holderRows.map((row, index) => (
@@ -844,11 +861,11 @@ export function TokenDetail({ symbol }: { symbol: string }) {
             <ThesisCard theses={theses} total={thesisTotal} onWrite={() => setWriting(true)} onChanged={() => void loadTheses()} full />
           ) : (
             <section className={`${CARD} p-5`}>
-              <h2 className="m-0 font-sans text-lg font-semibold text-[#f5f5f5]">About {name}</h2>
+              <h2 className="m-0 font-sans text-lg font-semibold text-[#f5f5f5]">{t('token.aboutName', { name })}</h2>
               {profile?.description ? <p className="m-0 mt-2 text-sm leading-relaxed text-[#d0d0d0]">{profile.description}</p> : null}
               <dl className="m-0 mt-4 grid gap-2.5 text-sm">
                 {contract && explorerBase ? (
-                  <AboutRow label="Contract">
+                  <AboutRow label={t('ammora.contract')}>
                     <a href={`${explorerBase}/address/${contract}`} target="_blank" rel="noreferrer noopener" className="text-sun no-underline">
                       {shortAddress(contract)}
                     </a>
@@ -856,31 +873,31 @@ export function TokenDetail({ symbol }: { symbol: string }) {
                 ) : null}
                 {market ? (
                   <>
-                    <AboutRow label="Pool">
+                    <AboutRow label={t('token.pool')}>
                       <a href={`${market.explorerBaseUrl}/address/${market.pair}`} target="_blank" rel="noreferrer noopener" className="text-sun no-underline">
                         {shortAddress(market.pair)}
                       </a>
                     </AboutRow>
-                    <AboutRow label="Chain">{market.chainName}</AboutRow>
+                    <AboutRow label={t('token.chain')}>{market.chainName}</AboutRow>
                   </>
                 ) : null}
                 {profile?.creatorUsername ? (
-                  <AboutRow label="Creator">
+                  <AboutRow label={t('token.creator')}>
                     <ProfileLink username={profile.creatorUsername} className="text-sun no-underline">
                       @{profile.creatorUsername}
                     </ProfileLink>
                   </AboutRow>
                 ) : null}
-                <AboutRow label="Status">
+                <AboutRow label={t('history.statusLabel')}>
                   {ammora
-                    ? 'An Ammora launch. Flizy has not reviewed this token.'
+                    ? t('token.statusAmmora')
                     : listed || (contract != null && listedByAddress(contract)?.sendable === true)
-                      ? 'Verified. It can be sent on socials.'
+                      ? t('token.statusSendable')
                       : verifiedMark
-                        ? 'Verified. Only ETH, FLZ and tUSD can be sent on socials.'
+                        ? t('token.statusVerified')
                         : seeded
-                          ? 'Listed on Flizy. Only ETH, FLZ and tUSD can be sent on socials.'
-                          : 'Not listed. Flizy does not trade or send it.'}
+                          ? t('token.statusListed')
+                          : t('token.statusNot')}
                 </AboutRow>
               </dl>
             </section>
@@ -893,7 +910,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
       </div>
 
       {fullscreen ? (
-        <Sheet title="Price chart" onClose={() => setFullscreen(false)} wide>
+        <Sheet title={t('token.priceChart')} onClose={() => setFullscreen(false)} wide>
           <div className="mb-3 flex gap-1">
             {RANGES.map(([id, label]) => (
               <button
@@ -989,7 +1006,7 @@ function ActivityCard({
   onAll,
   showingAll,
   total,
-  empty = 'No trades in the last 24 hours.',
+  empty,
 }: {
   rows: ActivityRow[];
   now: number;
@@ -998,15 +1015,16 @@ function ActivityCard({
   total: number;
   empty?: string;
 }) {
+  const { t } = useLocale();
   return (
     <section className={`${CARD} p-3.5 sm:p-4`}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="m-0 flex min-w-0 items-center gap-2 font-sans text-[15px] font-semibold text-[#f5f5f5] sm:gap-2.5 sm:text-lg">
-          <SwapArrowsIcon size={18} className="text-sun" /> Recent activity
+          <SwapArrowsIcon size={18} className="text-sun" /> {t('rewards.recent')}
         </h2>
         {total > 4 ? (
           <button type="button" onClick={onAll} className={GHOST_BUTTON}>
-            {showingAll ? 'Show fewer' : 'View all'}
+            {showingAll ? t('token.showFewer') : t('token.viewAll')}
           </button>
         ) : null}
       </div>
@@ -1015,18 +1033,18 @@ function ActivityCard({
           <table className="w-full table-fixed border-collapse font-mono text-[11px] min-[480px]:text-sm">
             <thead>
               <tr className="text-left font-sans text-[11px] text-[#a9a9a9] min-[480px]:text-[13px]">
-                <th className="w-[24%] py-2 font-normal">Time</th>
-                <th className="w-[13%] py-2 font-normal">Type</th>
+                <th className="w-[24%] py-2 font-normal">{t('token.time')}</th>
+                <th className="w-[13%] py-2 font-normal">{t('scan.head.type')}</th>
                 <th className="py-2 font-normal">
                   <span className="min-[480px]:hidden">ETH</span>
-                  <span className="hidden min-[480px]:inline">Amount (ETH)</span>
+                  <span className="hidden min-[480px]:inline">{t('pay.amountLabel', { unit: 'ETH' })}</span>
                 </th>
                 <th className="py-2 font-normal">
                   <span className="min-[480px]:hidden">FLZ</span>
-                  <span className="hidden min-[480px]:inline">Amount (FLZ)</span>
+                  <span className="hidden min-[480px]:inline">{t('pay.amountLabel', { unit: 'FLZ' })}</span>
                 </th>
-                <th className="w-[24%] py-2 font-normal">User</th>
-                <th className="w-7 py-2" aria-label="Transaction" />
+                <th className="w-[24%] py-2 font-normal">{t('token.user')}</th>
+                <th className="w-7 py-2" aria-label={t('pay.transaction')} />
               </tr>
             </thead>
             <tbody>
@@ -1034,14 +1052,14 @@ function ActivityCard({
                 <tr key={r.txHash + r.time} className="border-t border-[#1c1c1c]">
                   <td className="py-2.5 text-[#cfcfcf]">
                     <span className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full min-[480px]:mr-2 min-[480px]:h-2 min-[480px]:w-2 ${r.side === 'buy' ? 'bg-[#2fd27a]' : 'bg-[#f05252]'}`} aria-hidden />
-                    {now ? ago(r.time, now) : ''}
+                    {now ? ago(t, r.time, now) : ''}
                   </td>
-                  <td className={`py-2.5 ${r.side === 'buy' ? UP : DOWN}`}>{r.side === 'buy' ? 'Buy' : 'Sell'}</td>
+                  <td className={`py-2.5 ${r.side === 'buy' ? UP : DOWN}`}>{r.side === 'buy' ? t('token.buyShort') : t('token.sellShort')}</td>
                   <td className="py-2.5 text-[#f0f0f0]">{formatEthDisplay(r.ethAmount, 4) ?? '-'}</td>
                   <td className="py-2.5 text-[#f0f0f0]">{r.flzAmount.toLocaleString('en-US', { maximumFractionDigits: 2 })}</td>
                   <td className="truncate py-2.5 text-sun">{r.trader ? shortAddress(r.trader) : '-'}</td>
                   <td className="py-2.5 text-right">
-                    <a href={r.txUrl} target="_blank" rel="noreferrer noopener" className="text-[#a9a9a9] hover:text-white" aria-label="View transaction">
+                    <a href={r.txUrl} target="_blank" rel="noreferrer noopener" className="text-[#a9a9a9] hover:text-white" aria-label={t('fund.viewTx')}>
                       <ExternalLinkIcon size={15} />
                     </a>
                   </td>
@@ -1051,7 +1069,7 @@ function ActivityCard({
           </table>
         </div>
       ) : (
-        <p className="m-0 mt-3 text-sm text-muted">{empty}</p>
+        <p className="m-0 mt-3 text-sm text-muted">{empty ?? t('token.noTradesDay')}</p>
       )}
     </section>
   );
@@ -1070,39 +1088,41 @@ function ThesisCard({
   onChanged: () => void;
   full?: boolean;
 }) {
+  const { t } = useLocale();
   const [now, setNow] = useState(0);
   useEffect(() => setNow(Math.floor(Date.now() / 1000)), [theses]);
   return (
     <section className={`${CARD} p-3.5 sm:p-4`}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="m-0 flex min-w-0 items-center gap-2 font-sans text-[15px] font-semibold text-[#f5f5f5] sm:gap-2.5 sm:text-lg">
-          <ChatBubblesIcon size={18} className="shrink-0 text-sun" /> <span className="truncate">Community thesis ({total})</span>
+          <ChatBubblesIcon size={18} className="shrink-0 text-sun" /> <span className="truncate">{t('token.thesisCount', { count: String(total) })}</span>
         </h2>
         <button
           type="button"
           onClick={onWrite}
           className="hit-y-44 inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-sun/50 px-3 font-sans text-[13px] text-sun hover:bg-sun-wash sm:h-10 sm:gap-2 sm:px-3.5 sm:text-sm"
         >
-          <PencilIcon size={14} /> Write a thesis
+          <PencilIcon size={14} /> {t('token.write')}
         </button>
       </div>
       {theses === null ? (
-        <p className="m-0 mt-3 text-sm text-muted">Loading theses...</p>
+        <p className="m-0 mt-3 text-sm text-muted">{t('token.loadingTheses')}</p>
       ) : theses.length ? (
         <ul className="m-0 mt-2 list-none p-0">
-          {theses.map((t) => (
-            <ThesisItem key={t.id} thesis={t} now={now} onChanged={onChanged} />
+          {theses.map((item) => (
+            <ThesisItem key={item.id} thesis={item} now={now} onChanged={onChanged} />
           ))}
         </ul>
       ) : (
-        <p className="m-0 mt-3 text-sm text-muted">No theses yet. Say what you think of this token.</p>
+        <p className="m-0 mt-3 text-sm text-muted">{t('token.noTheses')}</p>
       )}
-      {!full && total > (theses?.length || 0) ? <p className="m-0 mt-1 text-xs text-muted">Open the Thesis tab to read all {total}.</p> : null}
+      {!full && total > (theses?.length || 0) ? <p className="m-0 mt-1 text-xs text-muted">{t('token.openTab', { total: String(total) })}</p> : null}
     </section>
   );
 }
 
 function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; onChanged: () => void }) {
+  const { t } = useLocale();
   const [liked, setLiked] = useState(thesis.likedByViewer);
   const [likes, setLikes] = useState(thesis.likes);
   const [open, setOpen] = useState(false);
@@ -1136,7 +1156,7 @@ function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; o
       const body = await res.json().catch(() => ({}));
       if (res.ok && Array.isArray(body.comments)) setComments(body.comments as ThesisComment[]);
     } catch {
-      setError('Could not load comments.');
+      setError(t('token.errComments'));
     }
   }
 
@@ -1152,14 +1172,14 @@ function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; o
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.comment) {
-        setError(typeof body.error === 'string' ? body.error : 'Could not post that.');
+        setError(typeof body.error === 'string' ? body.error : t('token.errPost'));
         return;
       }
       setComments((prev) => [...(prev || []), body.comment as ThesisComment]);
       setDraft('');
       onChanged();
     } catch {
-      setError('Could not post that.');
+      setError(t('token.errPost'));
     } finally {
       setBusy(false);
     }
@@ -1170,13 +1190,13 @@ function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; o
     try {
       const res = await fetch(url, { method: 'DELETE' });
       if (!res.ok) {
-        setError('Could not delete that.');
+        setError(t('token.errDelete'));
         return false;
       }
       onChanged();
       return true;
     } catch {
-      setError('Could not delete that.');
+      setError(t('token.errDelete'));
       return false;
     }
   }
@@ -1188,10 +1208,10 @@ function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; o
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="m-0">
             <span className="font-sans text-sm text-[#f5f5f5] sm:text-base">{thesis.username}</span>
-            <span className="ml-2 text-xs text-[#8f8f8f]">{now ? ago(createdAt, now) : ''}</span>
+            <span className="ml-2 text-xs text-[#8f8f8f]">{now ? ago(t, createdAt, now) : ''}</span>
           </p>
           <span className={`inline-flex items-center rounded-[6px] border px-2 py-0.5 font-sans text-[12px] sm:text-[13px] ${SENTIMENT_TONE[thesis.sentiment]}`}>
-            {SENTIMENT_LABEL[thesis.sentiment]}
+            {SENTIMENT_LABEL[thesis.sentiment] ? t(SENTIMENT_LABEL[thesis.sentiment]) : thesis.sentiment}
           </span>
         </div>
         <p className="m-0 mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#e6e6e6] sm:text-[15px]">{thesis.body}</p>
@@ -1204,7 +1224,7 @@ function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; o
           </button>
           {thesis.canDelete ? (
             <div className="relative ml-auto">
-              <button type="button" onClick={() => setMenu((m) => !m)} className="hit-y-44 text-[#8f8f8f]" aria-label="Thesis options">
+              <button type="button" onClick={() => setMenu((m) => !m)} className="hit-y-44 text-[#8f8f8f]" aria-label={t('token.options')}>
                 <MoreVerticalIcon size={16} />
               </button>
               {menu ? (
@@ -1217,7 +1237,7 @@ function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; o
                     }}
                     className="flex h-9 items-center gap-2 rounded-[6px] px-3 font-sans text-sm text-[#f05252] hover:bg-[#1c1c1c]"
                   >
-                    <TrashIcon size={14} /> Delete
+                    <TrashIcon size={14} /> {t('token.delete')}
                   </button>
                 </div>
               ) : null}
@@ -1236,7 +1256,7 @@ function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; o
                       void remove(`${base}/comments/${encodeURIComponent(cm.id)}`).then((removed) => {
                         if (removed) setComments((p) => (p || []).filter((x) => x.id !== cm.id));
                       })
-                    } className="text-[#8f8f8f] hover:text-[#f05252]" aria-label="Delete comment">
+                    } className="text-[#8f8f8f] hover:text-[#f05252]" aria-label={t('token.deleteComment')}>
                     <TrashIcon size={13} />
                   </button>
                 ) : null}
@@ -1247,12 +1267,12 @@ function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; o
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 maxLength={300}
-                placeholder="Add a comment"
-                aria-label="Add a comment"
+                placeholder={t('token.addComment')}
+                aria-label={t('token.addComment')}
                 className={`${FIELD} h-10 flex-1`}
               />
               <button type="button" onClick={() => void send()} disabled={busy || !draft.trim()} className={PRIMARY_BUTTON}>
-                Post
+                {t('token.post')}
               </button>
             </div>
           </div>
@@ -1264,6 +1284,7 @@ function ThesisItem({ thesis, now, onChanged }: { thesis: Thesis; now: number; o
 }
 
 function Sheet({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const { t } = useLocale();
   const titleId = useId();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1288,7 +1309,7 @@ function Sheet({ title, onClose, children, wide = false }: { title: string; onCl
           <h2 id={titleId} className="m-0 font-sans text-lg font-bold text-white">
             {title}
           </h2>
-          <button type="button" onClick={onClose} className="hit-y-44 inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[#a9a9a9] hover:text-white" aria-label="Close">
+          <button type="button" onClick={onClose} className="hit-y-44 inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[#a9a9a9] hover:text-white" aria-label={t('common.close')}>
             <CloseIcon size={16} />
           </button>
         </div>
@@ -1300,6 +1321,7 @@ function Sheet({ title, onClose, children, wide = false }: { title: string; onCl
 }
 
 function WriteThesisSheet({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
+  const { t } = useLocale();
   const [sentiment, setSentiment] = useState<'bullish' | 'neutral' | 'bearish'>('bullish');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1317,21 +1339,21 @@ function WriteThesisSheet({ onClose, onPosted }: { onClose: () => void; onPosted
       });
       const out = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof out.error === 'string' ? out.error : 'Could not post that.');
+        setError(typeof out.error === 'string' ? out.error : t('token.errPost'));
         return;
       }
       onPosted();
     } catch {
-      setError('Could not post that.');
+      setError(t('token.errPost'));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Sheet title="Write a thesis" onClose={() => !busy && onClose()}>
-      <p className="m-0 font-sans text-xs text-[#a9a9a9]">Your view</p>
-      <div className="mt-1.5 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Your view">
+    <Sheet title={t('token.write')} onClose={() => !busy && onClose()}>
+      <p className="m-0 font-sans text-xs text-[#a9a9a9]">{t('token.yourView')}</p>
+      <div className="mt-1.5 grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('token.yourView')}>
         {(['bullish', 'neutral', 'bearish'] as const).map((s) => (
           <button
             key={s}
@@ -1341,12 +1363,12 @@ function WriteThesisSheet({ onClose, onPosted }: { onClose: () => void; onPosted
             onClick={() => setSentiment(s)}
             className={`hit-y-44 h-11 rounded-[8px] border font-sans text-sm ${sentiment === s ? SENTIMENT_TONE[s] : 'border-[#2e2e2e] text-[#bdbdbd]'}`}
           >
-            {SENTIMENT_LABEL[s]}
+            {t(SENTIMENT_LABEL[s])}
           </button>
         ))}
       </div>
       <label className="mt-4 block font-sans text-xs text-[#a9a9a9]" htmlFor="thesis-body">
-        Thesis
+        {t('token.thesis')}
       </label>
       <textarea
         id="thesis-body"
@@ -1354,11 +1376,11 @@ function WriteThesisSheet({ onClose, onPosted }: { onClose: () => void; onPosted
         onChange={(e) => setBody(e.target.value)}
         maxLength={500}
         rows={5}
-        placeholder="Why do you hold, watch or avoid this token?"
+        placeholder={t('token.thesisPh')}
         className={`${FIELD} mt-1.5 resize-none py-2.5 leading-relaxed`}
       />
       <p className="m-0 mt-1 text-right font-mono text-[11px] text-[#6f6f6f]">{body.length}/500</p>
-      <p className="m-0 mt-1 text-xs text-muted">Shown with your @username. Not financial advice, and others will read it that way too.</p>
+      <p className="m-0 mt-1 text-xs text-muted">{t('token.thesisNote')}</p>
       {error ? (
         <p className="m-0 mt-3 text-sm text-[#e0b070]" role="alert">
           {error}
@@ -1366,10 +1388,10 @@ function WriteThesisSheet({ onClose, onPosted }: { onClose: () => void; onPosted
       ) : null}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button type="button" className={GHOST_BUTTON} onClick={onClose} disabled={busy}>
-          Cancel
+          {t('common.cancel')}
         </button>
         <button type="button" className={PRIMARY_BUTTON} onClick={() => void post()} disabled={busy || !body.trim()}>
-          {busy ? 'Posting' : 'Post thesis'}
+          {busy ? t('token.posting') : t('token.postThesis')}
         </button>
       </div>
     </Sheet>
@@ -1387,6 +1409,7 @@ function EditProfileSheet({
   onClose: () => void;
   onSaved: (saved: TokenProfile) => void;
 }) {
+  const { t } = useLocale();
   const [logo, setLogo] = useState<string | null>(profile.logo);
   const [description, setDescription] = useState(profile.description);
   const [creator, setCreator] = useState(profile.creatorUsername || '');
@@ -1402,7 +1425,7 @@ function EditProfileSheet({
       setLogo(await shrinkProjectImage(file));
       setError('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read that image.');
+      setError(err instanceof Error ? err.message : t('token.errImage'));
     }
   }
 
@@ -1412,7 +1435,7 @@ function EditProfileSheet({
       .filter((r) => r.url.trim())
       .map((r) => ({ kind: r.kind, label: LINK_LABEL[r.kind] || 'Link', url: r.url.trim() }));
     if (links.some((l) => !/^https:\/\//i.test(l.url))) {
-      setError('Links must start with https.');
+      setError(t('token.httpsOnly'));
       return;
     }
     setBusy(true);
@@ -1425,32 +1448,32 @@ function EditProfileSheet({
       });
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.profile) {
-        setError(typeof out.error === 'string' ? out.error : 'Could not save the profile.');
+        setError(typeof out.error === 'string' ? out.error : t('token.errSaveProfile'));
         return;
       }
       onSaved(out.profile as TokenProfile);
     } catch {
-      setError('Could not save the profile.');
+      setError(t('token.errSaveProfile'));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Sheet title="Edit token profile" onClose={() => !busy && onClose()}>
+    <Sheet title={t('token.editProfile')} onClose={() => !busy && onClose()}>
       <div className="flex items-center gap-4">
         {logo ? (
-          <img src={logo} alt="Token logo" className="h-16 w-16 rounded-[14px] border border-sun/40 object-cover" />
+          <img src={logo} alt={t('token.logoField')} className="h-16 w-16 rounded-[14px] border border-sun/40 object-cover" />
         ) : (
           <span className="flex h-16 w-16 items-center justify-center rounded-[14px] border border-sun/40 font-sans text-2xl font-bold text-sun">F.</span>
         )}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={GHOST_BUTTON} onClick={() => fileRef.current?.click()} disabled={busy}>
-            {logo ? 'Change logo' : 'Add logo'}
+            {logo ? t('token.changeLogo') : t('token.addLogo')}
           </button>
           {logo ? (
             <button type="button" className={GHOST_BUTTON} onClick={() => setLogo(null)} disabled={busy}>
-              Remove
+              {t('balances.remove')}
             </button>
           ) : null}
         </div>
@@ -1467,7 +1490,7 @@ function EditProfileSheet({
       </div>
 
       <label className="mt-5 block font-sans text-xs text-[#a9a9a9]" htmlFor="token-description">
-        Description
+        {t('token.description')}
       </label>
       <textarea
         id="token-description"
@@ -1479,16 +1502,16 @@ function EditProfileSheet({
       />
 
       <label className="mt-4 block font-sans text-xs text-[#a9a9a9]" htmlFor="token-creator">
-        Creator @username
+        {t('token.creatorField')}
       </label>
       <input id="token-creator" value={creator} onChange={(e) => setCreator(e.target.value)} placeholder="@username" className={`${FIELD} mt-1.5 h-11`} />
 
-      <p className="m-0 mt-4 font-sans text-xs text-[#a9a9a9]">Links</p>
+      <p className="m-0 mt-4 font-sans text-xs text-[#a9a9a9]">{t('token.links')}</p>
       <div className="mt-1.5 grid gap-2">
         {rows.map((row) => (
           <div key={row.id} className="flex gap-2">
             <select
-              aria-label="Link type"
+              aria-label={t('token.linkType')}
               value={row.kind}
               onChange={(e) => setRows((p) => p.map((r) => (r.id === row.id ? { ...r, kind: e.target.value } : r)))}
               className="h-10 w-[112px] shrink-0 rounded-[8px] border border-[#383838] bg-[#0d0d0d] px-2 font-sans text-sm text-[#f5f5f5]"
@@ -1500,7 +1523,7 @@ function EditProfileSheet({
               ))}
             </select>
             <input
-              aria-label="Link address"
+              aria-label={t('token.linkAddress')}
               value={row.url}
               onChange={(e) => setRows((p) => p.map((r) => (r.id === row.id ? { ...r, url: e.target.value } : r)))}
               placeholder="https://"
@@ -1510,7 +1533,7 @@ function EditProfileSheet({
               type="button"
               onClick={() => setRows((p) => p.filter((r) => r.id !== row.id))}
               className="hit-y-44 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-[#2e2e2e] text-[#8f8f8f]"
-              aria-label="Remove link"
+              aria-label={t('token.removeLink')}
             >
               <TrashIcon size={14} />
             </button>
@@ -1525,7 +1548,7 @@ function EditProfileSheet({
             }}
             className="hit-y-44 inline-flex h-9 w-fit items-center gap-1.5 font-sans text-sm text-sun"
           >
-            <PlusIcon size={13} /> Add link
+            <PlusIcon size={13} /> {t('token.addLink')}
           </button>
         ) : null}
       </div>
@@ -1536,10 +1559,10 @@ function EditProfileSheet({
       ) : null}
       <div className="mt-5 grid grid-cols-2 gap-2">
         <button type="button" className={GHOST_BUTTON} onClick={onClose} disabled={busy}>
-          Cancel
+          {t('common.cancel')}
         </button>
         <button type="button" className={PRIMARY_BUTTON} onClick={() => void save()} disabled={busy}>
-          {busy ? 'Saving' : 'Save profile'}
+          {busy ? t('token.saving') : t('token.saveProfile')}
         </button>
       </div>
     </Sheet>

@@ -62,7 +62,7 @@ describe('translated screens text', () => {
     /^\s+[A-Z][a-z]+(?: [A-Za-z@{}'.]+)+[.!?]?$|>\s*[A-Z][a-z]+ [a-z][^<{]*<|(?:aria-label|title|placeholder|label)="[A-Za-z]|'[A-Z][a-z]+ [a-z]+[^']*\.'/;
   // Brand names and PIN (the same word in Indonesian), the bot command, the bot's own
   // English lines the screens match on, and tab metadata (a link preview reads English).
-  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|="(PIN|WhatsApp|Telegram|X \(Twitter\))"|pageMetadata\(/;
+  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|="(PIN|WhatsApp|Telegram|X \(Twitter\)|https:\/\/)"|pageMetadata\(/;
   const FILES = [
     'app/checkout/[id]/page.tsx',
     'components/CheckoutPay.tsx',
@@ -93,6 +93,10 @@ describe('translated screens text', () => {
     'components/PinField.tsx',
     'components/BusinessAccountPanel.tsx',
     'components/RewardsPanel.tsx',
+    'app/dashboard/explore/page.tsx',
+    'components/ExploreTokens.tsx',
+    'components/TokenDetail.tsx',
+    'components/TokenChart.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {
@@ -147,5 +151,29 @@ describe('Business and Rewards words match what the server says', () => {
     assert.equal(M.t('en', 'rewards.referralFrom', { who: '@ana' }), R.entryLabel({ kind: 'referral' }, null, 'ana'));
     assert.equal(M.en['rewards.business'], R.entryLabel({ kind: 'merchant' }));
     assert.equal(M.en['rewards.adjustment'], R.entryLabel({ kind: 'other' }));
+  });
+});
+
+describe('Explore words match lib/tokenDiscovery.ts and lib/priceSeries.ts', () => {
+  let M;
+  let D;
+  let P;
+  before(async () => {
+    M = await import(pathToFileURL(path.join(I18N, 'messages.ts')).href);
+    D = await import(pathToFileURL(path.join(__dirname, '..', 'web', 'lib', 'tokenDiscovery.ts')).href);
+    P = await import(pathToFileURL(path.join(__dirname, '..', 'web', 'lib', 'priceSeries.ts')).href);
+  });
+
+  it('names every filter and view, with its helper and empty line', () => {
+    for (const { id, label } of [...D.TOKEN_VIEWS, ...D.TOKEN_FILTERS]) assert.equal(M.en[`tokens.filter.${id}`], label, id);
+    for (const { id } of D.TOKEN_FILTERS) {
+      assert.equal(M.en[`tokens.helper.${id}`], D.filterHelper(id), id);
+      assert.equal(M.en[`tokens.empty.${id}`], D.tokensForFilter(id, []).empty, id);
+    }
+  });
+
+  it('counts trades the same way', () => {
+    assert.equal(M.en['tokens.tradeOne'], P.tradesLabel(1));
+    assert.equal(M.t('en', 'tokens.tradeMany', { n: '3' }), P.tradesLabel(3));
   });
 });

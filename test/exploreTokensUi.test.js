@@ -58,7 +58,9 @@ describe('hero and brand', () => {
 
   it('names Upbit in plain text only, never as a "powered by" claim', () => {
     assert.doesNotMatch(TOKENS, /Powered by/i);
-    assert.match(TOKENS, /Backed by <span className="font-semibold text-white">Upbit<\/span>/);
+    assert.match(TOKENS, /\{backedBefore\}\s*<span className="font-semibold text-white">Upbit<\/span>/);
+    assert.match(read('lib', 'i18n', 'explore.ts'), /'tokens\.backedBy': 'Backed by \{upbit\}',/);
+    assert.match(read('lib', 'i18n', 'explore.ts'), /'tokens\.backedBy': 'Didukung oleh \{upbit\}',/);
   });
 });
 

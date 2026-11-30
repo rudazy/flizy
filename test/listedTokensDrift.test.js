@@ -160,10 +160,12 @@ describe('listed tokens on the site', () => {
     const detail = read('web/components/TokenDetail.tsx');
     assert.match(detail, /const verifiedMark = listed \|\| \(seeded && held\?\.verified === true\);/);
     assert.match(detail, /const notListed = imported && held != null && held\.listed !== true;/);
-    assert.match(detail, /\{verifiedMark \? \([\s\S]*?<VerifiedMark \/>[\s\S]*?\) : notListed \? \([\s\S]*?Not listed[\s\S]*?\) : null\}/);
+    assert.match(detail, /\{verifiedMark \? \([\s\S]*?<VerifiedMark \/>[\s\S]*?\) : notListed \? \([\s\S]*?t\('token\.notListedTag'\)[\s\S]*?\) : null\}/);
+    assert.match(read('web/lib/i18n/explore.ts'), /'token\.notListedTag': 'Not listed',/);
     // A token Flizy does not list is never traded, so the sheet carries no warning for one.
     assert.match(detail, /const flizyVerified = listed \|\| \(imported && contract != null && listedByAddress\(contract\) != null\);/);
-    assert.match(detail, /Flizy trades verified tokens only\./);
+    assert.match(detail, /t\('token\.verifiedOnly'\)/);
+    assert.match(read('web/lib/i18n/explore.ts'), /'token\.verifiedOnly': 'Flizy trades verified tokens only\.',/);
     const sheet = read('web/components/TokenTradeSheet.tsx');
     assert.doesNotMatch(sheet, /is not listed on Flizy/);
   });

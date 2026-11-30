@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Candle } from '../lib/tokenMarket';
+import { useLocale } from './LocaleProvider';
 
 /**
  * The price chart on a token page, drawn as SVG.
@@ -67,13 +68,14 @@ export function TokenChart({
   height?: number;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
+  const { t } = useLocale();
   const start = startPriceEth ?? candles[0]?.open ?? currentPriceEth;
   const end = currentPriceEth ?? candles[candles.length - 1]?.close ?? start;
 
   if (start == null || end == null || windowEnd <= windowStart) {
     return (
       <div ref={ref} className="flex items-center justify-center text-sm text-muted" style={{ height }}>
-        The price could not be read.
+        {t('chart.unreadable')}
       </div>
     );
   }
@@ -123,7 +125,7 @@ export function TokenChart({
   return (
     <div ref={ref} className="relative w-full" style={{ height }}>
       {width > 0 ? (
-        <svg width={width} height={height} role="img" aria-label="Price chart">
+        <svg width={width} height={height} role="img" aria-label={t('token.priceChart')}>
           <defs>
             <linearGradient id="token-chart-fill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={lineColor} stopOpacity="0.32" />
@@ -216,7 +218,7 @@ export function TokenChart({
       ) : null}
       {!candles.length ? (
         <p className="pointer-events-none absolute left-3 top-2 m-0 text-xs text-muted">
-          No trades in this range. The pool price has not moved.
+          {t('chart.noTrades')}
         </p>
       ) : null}
     </div>

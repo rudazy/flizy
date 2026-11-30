@@ -41,10 +41,13 @@ describe('ammora launches view', () => {
     assert.doesNotMatch(ui, /\/dashboard\/swap\?venue=ammora/);
     const detail = read('web/components/TokenDetail.tsx');
     assert.match(detail, /\/api\/ammora\/tokens/);
-    assert.match(detail, /aria-label="Ammora token"/);
+    assert.match(detail, /aria-label=\{t\('token\.ammoraToken'\)\}/);
+    assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'lib', 'i18n', 'explore.ts'), 'utf8'), /'token\.ammoraToken': 'Ammora token',/);
     assert.match(detail, /venue=\{ammora \? 'ammora' : null\}/);
-    assert.match(detail, /Priced from the Ammora pool/);
-    assert.match(detail, /Back to Ammora launches/);
+    assert.match(detail, /t\('token\.pricedAmmora'\)/);
+    assert.match(read('web/lib/i18n/explore.ts'), /'token\.pricedAmmora': 'Priced from the Ammora pool',/);
+    assert.match(detail, /t\('ammora\.back'\)/);
+    assert.match(read('web/lib/i18n/swap.ts'), /'ammora\.back': 'Back to Ammora launches',/);
     assert.match(detail, /const canTrade = ammora \? ammora\.tradable === true : poolTrade;/);
     const sheet = read('web/components/TokenTradeSheet.tsx');
     assert.match(sheet, /params\.set\('venue', 'ammora'\)/);

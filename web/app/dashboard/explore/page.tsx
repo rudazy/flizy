@@ -10,6 +10,8 @@ import { ExploreTokens } from '../../../components/ExploreTokens';
 import { ExploreNfts } from '../../../components/ExploreNfts';
 import { useFeatures } from '../../../components/FeaturesProvider';
 import { ComingSoonPanel, useComingSoon } from '../../../components/ComingSoon';
+import { useLocale } from '../../../components/LocaleProvider';
+import type { MessageKey } from '../../../lib/i18n/messages';
 import {
   AirdropIcon,
   ArrowRightIcon,
@@ -45,10 +47,11 @@ export default function ExplorePage() {
     [features.tasks, nfts]
   );
   const [slide, setSlide] = useSlide(slides, 'tokens');
+  const { t, locale } = useLocale();
 
   return (
-    <AppPage>
-      <AppTopBar title="Explore" people={features.follows} />
+    <AppPage lang={locale}>
+      <AppTopBar title={t('nav.explore')} people={features.follows} />
       {/* The header's padding and margin suit the other pages; here the tabs
           sit closer under it. */}
       {slides.length > 1 ? (
@@ -56,9 +59,9 @@ export default function ExplorePage() {
           <AppSlideNav
             variant="tabs"
             items={[
-              { id: 'tokens', label: 'Tokens', icon: <TokensIcon size={17} /> },
-              { id: 'tasks', label: 'Tasks', icon: <TasksIcon size={17} /> },
-              { id: 'nfts', label: 'NFTs', icon: <NftsIcon size={17} /> },
+              { id: 'tokens', label: t('balances.tokens'), icon: <TokensIcon size={17} /> },
+              { id: 'tasks', label: t('explore.tasks'), icon: <TasksIcon size={17} /> },
+              { id: 'nfts', label: t('nfts.title'), icon: <NftsIcon size={17} /> },
             ].filter((item) => (slides as readonly string[]).includes(item.id))}
             activeId={slide}
             onSelect={setSlide}
@@ -79,17 +82,21 @@ type TaskList = 'live' | 'ended' | 'mine';
  * was published with. Airdrop and Partner are not categories a task can carry
  * yet, so they open a Coming soon panel.
  */
-const CATEGORIES: Array<{ id: string; label: string; icon?: ReactNode; stored?: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'airdrop', label: 'Airdrop', icon: <AirdropIcon size={13} /> },
-  { id: 'social', label: 'Social', icon: <SocialIcon size={13} />, stored: 'social' },
-  { id: 'onchain', label: 'On-chain', icon: <OnchainIcon size={13} />, stored: 'onchain' },
-  { id: 'community', label: 'Community', icon: <PeopleIcon size={13} />, stored: 'community' },
-  { id: 'content', label: 'Content', icon: <ContentIcon size={13} />, stored: 'content' },
-  { id: 'partner', label: 'Partner', icon: <PartnerIcon size={13} /> },
+const CATEGORIES: Array<{ id: string; label: MessageKey; icon?: ReactNode; stored?: string }> = [
+  { id: 'all', label: 'history.filter.all' },
+  { id: 'airdrop', label: 'tasks.cat.airdrop', icon: <AirdropIcon size={13} /> },
+  { id: 'social', label: 'tasks.cat.social', icon: <SocialIcon size={13} />, stored: 'social' },
+  { id: 'onchain', label: 'tasks.cat.onchain', icon: <OnchainIcon size={13} />, stored: 'onchain' },
+  { id: 'community', label: 'tasks.cat.community', icon: <PeopleIcon size={13} />, stored: 'community' },
+  { id: 'content', label: 'tasks.cat.content', icon: <ContentIcon size={13} />, stored: 'content' },
+  { id: 'partner', label: 'tasks.cat.partner', icon: <PartnerIcon size={13} /> },
 ];
 
 function TasksSlide() {
+  const { t } = useLocale();
+  // Read inside load without making a language change fetch the list again.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [list, setList] = useState<TaskList>('live');
   const [category, setCategory] = useState('all');
   const [tasks, setTasks] = useState<TaskCardData[] | null>(null);
@@ -105,9 +112,9 @@ function TasksSlide() {
       const res = await fetch(`/api/tasks?state=${which}`);
       const body = await res.json();
       if (body?.tasks) setTasks(body.tasks as TaskCardData[]);
-      else setError(body?.error || 'Could not load tasks.');
+      else setError(body?.error || tRef.current('tasks.errLoad'));
     } catch {
-      setError('Could not load tasks.');
+      setError(tRef.current('tasks.errLoad'));
     }
   }, []);
 
@@ -117,7 +124,8 @@ function TasksSlide() {
 
   const chosen = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
   const comingSoonCategory = chosen.id !== 'all' && !chosen.stored;
-  const shown = tasks && chosen.stored ? tasks.filter((t) => t.category === chosen.stored) : tasks;
+  const shown = tasks && chosen.stored ? tasks.filter((task) => task.category === chosen.stored) : tasks;
+  const chosenLabel = t(chosen.label);
 
   // The button appears only for an account that can actually use it. This reads
   // the capability the route reports, not its status code: the route answers
@@ -151,11 +159,11 @@ function TasksSlide() {
         <div
           className="mb-[3px] flex flex-1 items-end gap-[10px] border-b border-[#1e2024]"
           role="tablist"
-          aria-label="Task lists"
+          aria-label={t('tasks.listsAria')}
         >
-          <ListTab label="Live" active={list === 'live'} onClick={() => setList('live')} />
-          <ListTab label="Ended" active={list === 'ended'} onClick={() => setList('ended')} />
-          <ListTab label="My tasks" active={list === 'mine'} onClick={() => setList('mine')} />
+          <ListTab label={t('tasks.live')} active={list === 'live'} onClick={() => setList('live')} />
+          <ListTab label={t('tasks.ended')} active={list === 'ended'} onClick={() => setList('ended')} />
+          <ListTab label={t('tasks.mine')} active={list === 'mine'} onClick={() => setList('mine')} />
         </div>
         {canCreate ? (
           <Link
@@ -163,7 +171,7 @@ function TasksSlide() {
             className="btn-sun hit-y-44 h-[26px] shrink-0 gap-[8px] rounded-[5px] pl-[13px] pr-[14px] font-sans text-[9.5px] no-underline"
           >
             <PlusIcon size={11} strokeWidth={2.6} />
-            Create
+            {t('tasks.create')}
           </Link>
         ) : null}
       </div>
@@ -173,7 +181,7 @@ function TasksSlide() {
       <div
         ref={listTop}
         className="-mx-4 -mb-[8px] mt-[6px] flex scroll-mt-24 gap-[7px] overflow-x-auto py-[8px] pl-[11px] pr-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        aria-label="Task categories"
+        aria-label={t('tasks.categoriesAria')}
       >
         {CATEGORIES.map((c) => {
           const active = c.id === category;
@@ -190,33 +198,33 @@ function TasksSlide() {
               }`}
             >
               {c.icon ? <span className={active ? 'text-sun' : 'text-[#d4d4d4]'}>{c.icon}</span> : null}
-              {c.label}
+              {t(c.label)}
             </button>
           );
         })}
       </div>
 
       <div className="mt-[14px]">
-        {comingSoonCategory ? <ComingSoonPanel what={`${chosen.label} tasks`} /> : null}
+        {comingSoonCategory ? <ComingSoonPanel what={t('tasks.ofCategory', { category: chosenLabel })} /> : null}
         {!comingSoonCategory ? (
           <>
             {error ? <p className="alert alert-error">{error}</p> : null}
 
             {tasks === null && !error ? (
-              <p className="py-10 text-center font-sans text-sm text-[#9d9d9d]">Loading...</p>
+              <p className="py-10 text-center font-sans text-sm text-[#9d9d9d]">{t('common.loading')}</p>
             ) : null}
 
             {shown && shown.length === 0 && tasks && tasks.length > 0 ? (
               <EmptyState
-                title={`No ${chosen.label} tasks`}
-                lines={[`Nothing in ${chosen.label} on this list right now.`, 'Try another category or see them all.']}
+                title={t('tasks.noneOfCategory', { category: chosenLabel })}
+                lines={[t('tasks.noneOfCategoryLine', { category: chosenLabel }), t('tasks.tryAnother')]}
               >
                 <button
                   type="button"
                   onClick={() => setCategory('all')}
                   className="btn-chrome hit-y-44 h-[30px] gap-[8px] rounded-[6px] px-[15px] font-sans text-[9px]"
                 >
-                  Show all tasks
+                  {t('tasks.showAll')}
                 </button>
               </EmptyState>
             ) : null}
@@ -224,16 +232,16 @@ function TasksSlide() {
             {tasks && tasks.length === 0 ? (
               list === 'live' ? (
                 <EmptyState
-                  title="Nothing live right now"
-                  lines={['No tasks are open at the moment.', 'Check back soon or look at what has already run.']}
+                  title={t('tasks.noLive')}
+                  lines={[t('tasks.noLive1'), t('tasks.noLive2')]}
                 >
                   <button
                     type="button"
-                    onClick={() => comingSoon('Notify me')}
+                    onClick={() => comingSoon(t('tasks.notify'))}
                     className="btn-sun hit-y-44 h-[30px] gap-[8px] rounded-[6px] pl-[20px] pr-[18px] font-sans text-[9px]"
                   >
                     <BellIcon size={13} strokeWidth={2} />
-                    Notify me
+                    {t('tasks.notify')}
                   </button>
                   <button
                     type="button"
@@ -241,33 +249,33 @@ function TasksSlide() {
                     className="btn-chrome hit-y-44 h-[30px] gap-[8px] rounded-[6px] pl-[15px] pr-[13px] font-sans text-[9px]"
                   >
                     <HistoryIcon size={13} />
-                    View ended campaigns
+                    {t('tasks.viewEnded')}
                   </button>
                 </EmptyState>
               ) : list === 'ended' ? (
                 <EmptyState
-                  title="Nothing finished yet"
-                  lines={['Finished tasks stay here,', 'with their winners once they are chosen.']}
+                  title={t('tasks.noEnded')}
+                  lines={[t('tasks.noEnded1'), t('tasks.noEnded2')]}
                 >
                   <button
                     type="button"
                     onClick={() => setList('live')}
                     className="btn-chrome hit-y-44 h-[30px] gap-[8px] rounded-[6px] px-[15px] font-sans text-[9px]"
                   >
-                    View live campaigns
+                    {t('tasks.viewLive')}
                   </button>
                 </EmptyState>
               ) : (
                 <EmptyState
-                  title="No tasks of yours yet"
-                  lines={['Tasks you save, join or publish', 'are kept here in one place.']}
+                  title={t('tasks.noMine')}
+                  lines={[t('tasks.noMine1'), t('tasks.noMine2')]}
                 >
                   <button
                     type="button"
                     onClick={() => setList('live')}
                     className="btn-chrome hit-y-44 h-[30px] gap-[8px] rounded-[6px] px-[15px] font-sans text-[9px]"
                   >
-                    Browse live tasks
+                    {t('tasks.browseLive')}
                   </button>
                 </EmptyState>
               )
@@ -311,7 +319,9 @@ const HERO_SLIDES = 4;
  * so they open with "Coming soon" in the middle of the same card.
  */
 function Hero({ onExplore }: { onExplore: () => void }) {
+  const { t } = useLocale();
   const [slide, setSlide] = useState(0);
+  const [titleBefore, titleAfter] = t('tasks.heroTitle2').split('{earn}');
   return (
     <section
       className="relative mt-[13px] h-[179px] overflow-hidden rounded-[10px] border border-[#2e2a24]"
@@ -319,7 +329,7 @@ function Hero({ onExplore }: { onExplore: () => void }) {
         background:
           'radial-gradient(120% 130% at 0% 100%, rgba(40, 32, 14, 0.9) 0%, rgba(26, 22, 13, 0) 60%), linear-gradient(90deg, #1a160d 0%, #131110 48%, #0e0e0f 100%)',
       }}
-      aria-label="Tasks"
+      aria-label={t('explore.tasks')}
       aria-roledescription="carousel"
     >
       {slide === 0 ? (
@@ -337,29 +347,31 @@ function Hero({ onExplore }: { onExplore: () => void }) {
           <div className="relative pl-[16px] pt-[8px]">
             <span className="inline-flex h-[19px] items-center gap-[4px] rounded-[4px] border border-[#2b2618] bg-[#0f0d0b] px-[7px] font-sans text-[7px] font-medium text-sun">
               <BoltIcon size={8} />
-              Complete tasks, earn rewards
+              {t('tasks.heroBadge')}
             </span>
             <h2 className="mt-[7px] font-sans text-[17.5px] font-bold leading-[20.5px] text-white">
-              Discover campaigns
+              {t('tasks.heroTitle')}
               <br />
-              and <span className="text-sun">earn rewards</span>
+              {titleBefore}
+              <span className="text-sun">{t('tasks.heroEarn')}</span>
+              {titleAfter}
             </h2>
             <p className="mt-[8px] max-w-[200px] font-sans text-[9.3px] leading-[12.5px] text-[#c4c4c4]">
-              Join campaigns from top projects, complete tasks and earn tokens, NFTs and more.
+              {t('tasks.heroText')}
             </p>
             <button
               type="button"
               onClick={onExplore}
               className="btn-sun hit-y-44 mt-[10px] h-[28px] gap-[9px] rounded-[5px] pl-[14px] pr-[13px] font-sans text-[8.8px]"
             >
-              Explore Campaigns
+              {t('tasks.heroCta')}
               <ArrowRightIcon size={11} strokeWidth={2.4} />
             </button>
           </div>
         </>
       ) : (
         <div className="flex h-full flex-col items-center justify-center pb-[12px] text-center" aria-live="polite">
-          <h2 className="font-sans text-[17.5px] font-bold text-sun">Coming soon</h2>
+          <h2 className="font-sans text-[17.5px] font-bold text-sun">{t('common.comingSoon')}</h2>
         </div>
       )}
       <div className="absolute inset-x-0 bottom-[9px] flex justify-center gap-[6.8px]">
@@ -368,7 +380,7 @@ function Hero({ onExplore }: { onExplore: () => void }) {
             key={i}
             type="button"
             onClick={() => setSlide(i)}
-            aria-label={`Slide ${i + 1} of ${HERO_SLIDES}`}
+            aria-label={t('common.slideOf', { n: String(i + 1), total: String(HERO_SLIDES) })}
             aria-current={slide === i}
             className="hit-y-44 -m-[6px] p-[6px]"
           >

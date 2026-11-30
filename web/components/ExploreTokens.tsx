@@ -1,26 +1,26 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   TOKEN_FILTERS,
   TOKEN_VIEWS,
-  filterHelper,
   isTokenFilter,
   tokensForFilter,
   type DiscoveryToken,
   type TokenFilterId,
 } from '../lib/tokenDiscovery';
 import { formatEthDisplay } from '../lib/tokenFormat';
-import { tradesLabel } from '../lib/priceSeries';
 import { useComingSoon } from './ComingSoon';
 import { CopyTradePanel } from './CopyTradePanel';
 import { useFeatures } from './FeaturesProvider';
 import { AmmoraTokens, ammoraUiEnabled } from './AmmoraTokens';
 import { VerifiedMark } from './VerifiedMark';
 import { tokenLogo } from '../lib/tokenLogos';
+import { useLocale } from './LocaleProvider';
+import type { MessageKey } from '../lib/i18n/messages';
 import {
   ArrowRightIcon,
   ChevronDownIcon,
@@ -58,11 +58,14 @@ function sectionTabs(ammoraOn: boolean): TabId[] {
   return ids;
 }
 
-function tabLabel(id: TabId, pills: boolean): string {
-  if (id === 'ammora') return 'Ammora launches';
-  if (pills && id === 'gainers') return 'Top gainers';
-  if (pills && id === 'new') return 'New listings';
-  return TABS.find((item) => item.id === id)?.label || id;
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
+
+/** A section's name in the reader's language: tokens.filter.<id>, the English of TOKEN_FILTERS and TOKEN_VIEWS. */
+function tabLabel(id: TabId, pills: boolean, t: T): string {
+  if (id === 'ammora') return t('tokens.ammora');
+  if (pills && id === 'gainers') return t('tokens.topGainers');
+  if (pills && id === 'new') return t('tokens.newListings');
+  return t(`tokens.filter.${id}` as MessageKey);
 }
 
 const HERO_SLIDES = 2;
@@ -86,8 +89,8 @@ type Row = {
   /** Swaps in the last 24 hours, null when they could not be read. */
   trades: number | null;
   spark: number[];
-  /** Two figures for the middle of the row. */
-  stats: Array<Figure & { label: string }>;
+  /** Two figures for the middle of the row, each named by its message key. */
+  stats: Array<Figure & { label: MessageKey }>;
   href: string | null;
   /** The swap screen with this token as the one being bought. */
   trade: string;
@@ -114,8 +117,8 @@ function flzRow(t: DiscoveryToken): Row {
     trades: t.trades24h ?? null,
     spark: t.spark || [],
     stats: [
-      { ...eth(t.marketCapEth), label: 'Market cap' },
-      { ...eth(t.liquidityEth), label: 'Liquidity' },
+      { ...eth(t.marketCapEth), label: 'tokens.marketCap' },
+      { ...eth(t.liquidityEth), label: 'tokens.liquidity' },
     ],
     href: `/dashboard/explore/tokens/${t.symbol.toLowerCase()}`,
     trade: '/dashboard/swap?from=ETH&to=FLZ',
@@ -154,8 +157,8 @@ function ethRow(flz: DiscoveryToken): Row {
     spark: (flz.spark || []).filter((v) => v > 0).map((v) => 1 / v),
     stats: [
       // The pool prices ETH in FLZ. It does not give ETH a market cap.
-      { value: '-', unit: null, label: 'Market cap' },
-      { ...eth(flz.liquidityEth), label: 'In the pool' },
+      { value: '-', unit: null, label: 'tokens.marketCap' },
+      { ...eth(flz.liquidityEth), label: 'tokens.inPool' },
     ],
     href: null,
     trade: '/dashboard/swap?from=FLZ&to=ETH',
@@ -167,6 +170,10 @@ export function ExploreTokens() {
   const router = useRouter();
   const pathname = usePathname() || '';
   const [comingSoon, comingSoonNote] = useComingSoon();
+  const { t } = useLocale();
+  // Read inside the load without making a language change fetch the list again.
+  const tRef = useRef(t);
+  tRef.current = t;
   const view = search.get('view');
   const requested = search.get('f') || '';
   const ammoraOn = ammoraUiEnabled();
@@ -193,10 +200,10 @@ export function ExploreTokens() {
         const res = await fetch('/api/tokens');
         const body = await res.json().catch(() => ({}));
         if (cancelled) return;
-        if (!res.ok) setError(body.error || 'Could not load tokens.');
+        if (!res.ok) setError(body.error || tRef.current('tokens.errLoad'));
         else setTokens(Array.isArray(body.tokens) ? body.tokens : []);
       } catch {
-        if (!cancelled) setError('Could not load tokens.');
+        if (!cancelled) setError(tRef.current('tokens.errLoad'));
       }
     })();
     return () => {
@@ -228,7 +235,7 @@ export function ExploreTokens() {
     return q ? out.filter((r) => r.symbol.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)) : out;
   }, [tokens, tab, query]);
 
-  const filterEmpty = tab !== 'discover' && tab !== 'copy' && tab !== 'ammora' ? tokensForFilter(tab, []).empty : '';
+  const filterEmpty = tab !== 'discover' && tab !== 'copy' && tab !== 'ammora' ? t(`tokens.empty.${tab}` as MessageKey) : '';
 
   return (
     <div className="!mt-[9px] grid w-full grid-cols-[minmax(0,1fr)] gap-[12px]">
@@ -248,15 +255,15 @@ export function ExploreTokens() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search tokens (FLZ, ETH)..."
-                aria-label="Search tokens"
+                placeholder={t('tokens.searchPh')}
+                aria-label={t('tokens.search')}
                 className="min-w-0 flex-1 bg-transparent font-sans text-[10.5px] text-white outline-none placeholder:text-[#8a8a8f]"
               />
             </label>
             <button
               type="button"
-              onClick={() => comingSoon('Other chains')}
-              aria-label="Chain: GIWA. Other chains coming soon"
+              onClick={() => comingSoon(t('tokens.otherChains'))}
+              aria-label={t('tokens.chainAria')}
               className="flex h-[36px] w-[96px] shrink-0 items-center gap-[9px] rounded-[5px] border border-[#2a2b30] bg-[#0d0d0e] pl-[11px] pr-[10px] font-sans text-[10.5px] text-white"
             >
               <GiwaMarkIcon size={16} />
@@ -269,10 +276,10 @@ export function ExploreTokens() {
             <div className="min-w-0">
               <h2 className="m-0 flex items-center gap-[8px] font-sans text-[15px] font-bold text-white">
                 <FlameIcon size={18} />
-                {tab === 'discover' ? 'Tokens on GIWA' : TABS.find((t) => t.id === tab)?.label}
+                {tab === 'discover' ? t('tokens.onGiwa') : tabLabel(tab, false, t)}
               </h2>
               <p className="m-0 mt-[4px] font-sans text-[10.4px] text-[#a9a9a9]">
-                {tab === 'discover' ? 'Trade the available tokens on the GIWA chain.' : filterHelper(tab)}
+                {tab === 'discover' ? t('tokens.onGiwaSub') : t(`tokens.helper.${tab}` as MessageKey)}
               </p>
             </div>
             {tab === 'discover' ? (
@@ -281,17 +288,17 @@ export function ExploreTokens() {
                 onClick={() => setTab('trending')}
                 className="hit-y-44 flex h-[26px] shrink-0 items-center gap-[9px] rounded-[5px] border border-[#3a3b40] bg-[#0f0f10] px-[10px] font-sans text-[9.6px] text-[#ececec] hover:text-white"
               >
-                View All
+                {t('tokens.viewAll')}
                 <ArrowRightIcon size={11} strokeWidth={1.8} />
               </button>
             ) : null}
           </div>
 
           {error ? <p className="alert alert-error m-0">{error}</p> : null}
-          {tokens === null && !error ? <p className="m-0 font-sans text-[10px] text-[#a9a9a9]">Loading...</p> : null}
+          {tokens === null && !error ? <p className="m-0 font-sans text-[10px] text-[#a9a9a9]">{t('common.loading')}</p> : null}
           {tokens !== null && rows.length === 0 && !error ? (
             <p className="m-0 rounded-[6px] border border-[#1f1f22] bg-[#0c0c0d] px-[14px] py-[14px] font-sans text-[10px] text-[#a9a9a9]">
-              {query.trim() ? 'No listed token matches that search.' : filterEmpty || 'No listed token has a pool yet.'}
+              {query.trim() ? t('tokens.noMatch') : filterEmpty || t('tokens.empty.trending')}
             </p>
           ) : null}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-[5px]">
@@ -319,6 +326,7 @@ function TokenSectionNav({
   social: boolean;
   onSelect: (id: TabId) => void;
 }) {
+  const { t } = useLocale();
   const pills = tab === 'ammora';
   const items = (pills ? AMMORA_PILLS : sectionTabs(ammoraOn)).filter((id) => social || !SOCIAL_TABS.includes(id));
   return (
@@ -329,7 +337,7 @@ function TokenSectionNav({
           : '-mx-4 flex overflow-x-auto border-b border-[#2a2b30] px-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
       }
       role="tablist"
-      aria-label="Token section"
+      aria-label={t('tokens.sectionAria')}
     >
       {items.map((id) => {
         const active = tab === id;
@@ -354,7 +362,7 @@ function TokenSectionNav({
                   }`
             }
           >
-            {tabLabel(id, pills)}
+            {tabLabel(id, pills, t)}
             {!pills && active ? <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-sun" aria-hidden /> : null}
           </button>
         );
@@ -364,7 +372,10 @@ function TokenSectionNav({
 }
 
 function Hero({ slide, setSlide }: { slide: number; setSlide: (n: number) => void }) {
+  const { t } = useLocale();
   const first = slide === 0;
+  const [easyBefore, easyAfter] = t('tokens.hero1b').split('{easy}');
+  const [liveBefore, liveAfter] = t('tokens.hero2b').split('{live}');
   return (
     <section
       className="relative h-[214px] overflow-hidden rounded-[6px] border border-[#3a3017]"
@@ -381,31 +392,35 @@ function Hero({ slide, setSlide }: { slide: number; setSlide: (n: number) => voi
       <div className="relative flex h-full flex-col pl-[15px] pr-[12px] pt-[16px]">
         <span className="flex h-[21px] w-fit items-center gap-[7px] rounded-full border border-[#5a4a1c] bg-[#14110a] px-[9px] font-mono text-[8.2px] uppercase tracking-[0.12em] text-white">
           <GiwaMarkIcon size={12} />
-          Giwa chain
+          {t('tokens.giwaChain')}
         </span>
         <h2 className="m-0 mt-[12px] max-w-[210px] font-sans text-[21.5px] font-bold leading-[24.5px] text-white">
           {first ? (
             <>
-              Trade on GIWA <br />
-              with <span className="text-sun">zero hassle</span>
+              {t('tokens.hero1')} <br />
+              {easyBefore}
+              <span className="text-sun">{t('tokens.hero1easy')}</span>
+              {easyAfter}
             </>
           ) : (
             <>
-              Track FLZ <br />
-              <span className="text-sun">live</span> on GIWA
+              {t('tokens.hero2')} <br />
+              {liveBefore}
+              <span className="text-sun">{t('tokens.hero2live')}</span>
+              {liveAfter}
             </>
           )}
         </h2>
         <p className="m-0 mt-[8px] max-w-[190px] font-sans text-[11px] leading-[15px] text-[#cfcfcf]">
           {first
-            ? 'FLZ and ETH are now live on Flizy. Swap instantly and easily through your Flizy wallet.'
-            : 'See the pool price, the chart and every trade, read straight from the chain.'}
+            ? t('tokens.hero1text')
+            : t('tokens.hero2text')}
         </p>
         <Link
           href={first ? '/dashboard/swap' : '/dashboard/explore/tokens/flz'}
           className="btn-sun mt-auto mb-[25px] h-[32px] w-fit gap-[9px] rounded-[5px] px-[13px] font-sans text-[11px] font-bold no-underline"
         >
-          {first ? 'Swap Tokens' : 'Open FLZ'}
+          {first ? t('tokens.swapTokens') : t('tokens.openFlz')}
           <ArrowRightIcon size={13} strokeWidth={2.2} />
         </Link>
       </div>
@@ -415,7 +430,7 @@ function Hero({ slide, setSlide }: { slide: number; setSlide: (n: number) => voi
             key={i}
             type="button"
             onClick={() => setSlide(i)}
-            aria-label={`Slide ${i + 1}`}
+            aria-label={t('common.slide', { n: String(i + 1) })}
             aria-current={slide === i}
             className={`h-[6px] rounded-full ${slide === i ? 'w-[8px] bg-sun' : 'w-[6px] bg-[#5c5c60]'}`}
           />
@@ -458,6 +473,7 @@ const ROW_GRID =
  * opens the swap with this token selected.
  */
 function TokenRow({ rank, row }: { rank: number; row: Row }) {
+  const { t } = useLocale();
   const traded = row.trades != null && row.trades > 0;
   const up = traded && row.change != null && row.change >= 0;
   const down = traded && row.change != null && row.change < 0;
@@ -481,7 +497,7 @@ function TokenRow({ rank, row }: { rank: number; row: Row }) {
           <span className="block truncate font-sans text-[8.6px] font-semibold text-white">
             <FigureText figure={s} />
           </span>
-          <span className="block truncate font-sans text-[7px] text-[#a9a9a9]">{s.label}</span>
+          <span className="block truncate font-sans text-[7px] text-[#a9a9a9]">{t(s.label)}</span>
         </span>
       ))}
       <Sparkline points={row.spark} tone={up ? 'up' : down ? 'down' : 'flat'} />
@@ -493,7 +509,7 @@ function TokenRow({ rank, row }: { rank: number; row: Row }) {
           {row.trades == null ? (
             '-'
           ) : !traded ? (
-            'No trades in 24h'
+            t('tokens.noTrades24h')
           ) : (
             <>
               {row.change != null ? (
@@ -501,7 +517,7 @@ function TokenRow({ rank, row }: { rank: number; row: Row }) {
                   {`${up ? UP : DOWN} ${Math.abs(row.change).toFixed(1)}%`}{' '}
                 </span>
               ) : null}
-              {tradesLabel(row.trades as number)}
+              {row.trades === 1 ? t('tokens.tradeOne') : t('tokens.tradeMany', { n: String(row.trades) })}
             </>
           )}
         </span>
@@ -519,10 +535,10 @@ function TokenRow({ rank, row }: { rank: number; row: Row }) {
       )}
       <Link
         href={row.trade}
-        aria-label={`Trade ${row.symbol}`}
+        aria-label={t('tokens.tradeAria', { symbol: row.symbol })}
         className="btn-sun hit-y-44 h-[22px] w-[40px] shrink-0 rounded-[4px] font-sans text-[9px] font-semibold no-underline"
       >
-        Trade
+        {t('tokens.trade')}
       </Link>
     </article>
   );
@@ -559,6 +575,8 @@ function Sparkline({ points, tone }: { points: number[]; tone: 'up' | 'down' | '
 }
 
 function GiwaCard(): ReactNode {
+  const { t } = useLocale();
+  const [backedBefore, backedAfter] = t('tokens.backedBy').split('{upbit}');
   return (
     <section className="mt-[4px] rounded-[6px] border border-[#23242a] bg-[#0d0d0e] px-[22px] py-[14px]">
       <div className="flex items-center gap-[12px]">
@@ -568,11 +586,13 @@ function GiwaCard(): ReactNode {
         </span>
         <span className="h-[16px] w-px bg-[#3a3b40]" aria-hidden />
         <span className="font-sans text-[10px] text-[#cfcfcf]">
-          Backed by <span className="font-semibold text-white">Upbit</span>
+          {backedBefore}
+          <span className="font-semibold text-white">Upbit</span>
+          {backedAfter}
         </span>
       </div>
       <p className="m-0 mt-[8px] font-sans text-[10px] leading-[14px] text-[#cfcfcf]">
-        GIWA is a next-generation chain backed by Korea&apos;s largest exchange, Upbit.
+        {t('tokens.giwaAbout')}
       </p>
       <a
         href="https://giwa.io"
@@ -580,7 +600,7 @@ function GiwaCard(): ReactNode {
         rel="noreferrer noopener"
         className="mt-[6px] inline-flex items-center gap-[8px] font-sans text-[10px] text-sun no-underline"
       >
-        Learn more about GIWA
+        {t('tokens.learnGiwa')}
         <ArrowRightIcon size={11} strokeWidth={1.8} />
       </a>
     </section>

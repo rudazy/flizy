@@ -41,19 +41,35 @@ describe('Explore Tasks artwork', () => {
 
 describe('every control opens something', () => {
   it('has Live, Ended and My tasks, each selectable', () => {
-    assert.match(PAGE, /label="Live" active=\{list === 'live'\} onClick=\{\(\) => setList\('live'\)\}/);
-    assert.match(PAGE, /label="Ended" active=\{list === 'ended'\} onClick=\{\(\) => setList\('ended'\)\}/);
-    assert.match(PAGE, /label="My tasks" active=\{list === 'mine'\} onClick=\{\(\) => setList\('mine'\)\}/);
+    assert.match(PAGE, /label=\{t\('tasks\.live'\)\} active=\{list === 'live'\} onClick=\{\(\) => setList\('live'\)\}/);
+    assert.match(PAGE, /label=\{t\('tasks\.ended'\)\} active=\{list === 'ended'\} onClick=\{\(\) => setList\('ended'\)\}/);
+    assert.match(PAGE, /label=\{t\('tasks\.mine'\)\} active=\{list === 'mine'\} onClick=\{\(\) => setList\('mine'\)\}/);
+    const words = read('lib/i18n/explore.ts');
+    assert.match(words, /'tasks\.live': 'Live',/);
+    assert.match(words, /'tasks\.ended': 'Ended',/);
+    assert.match(words, /'tasks\.mine': 'My tasks',/);
     // My tasks is a real list now: every tab loads from the same route.
     assert.match(PAGE, /useEffect\(\(\) => \{\s*load\(list\);\s*\}, \[list, load\]\);/);
     assert.match(PAGE, /fetch\(`\/api\/tasks\?state=\$\{which\}`\)/);
-    assert.match(PAGE, /title="No tasks of yours yet"/);
+    assert.match(PAGE, /title=\{t\('tasks\.noMine'\)\}/);
+    assert.match(read('lib/i18n/explore.ts'), /'tasks\.noMine': 'No tasks of yours yet',/);
     assert.doesNotMatch(PAGE, /<ComingSoonPanel what="My tasks" \/>/);
   });
 
   it('filters by the stored categories, and the chips with none open Coming soon', () => {
-    for (const label of ['All', 'Airdrop', 'Social', 'On-chain', 'Community', 'Content', 'Partner']) {
-      assert.match(PAGE, new RegExp(`label: '${label}'`), `${label} chip is missing`);
+    // Each chip names its words by key; the catalog holds the English.
+    const words = read('lib/i18n/explore.ts') + read('lib/i18n/wallet.ts');
+    for (const [id, key, label] of [
+      ['all', 'history.filter.all', 'All'],
+      ['airdrop', 'tasks.cat.airdrop', 'Airdrop'],
+      ['social', 'tasks.cat.social', 'Social'],
+      ['onchain', 'tasks.cat.onchain', 'On-chain'],
+      ['community', 'tasks.cat.community', 'Community'],
+      ['content', 'tasks.cat.content', 'Content'],
+      ['partner', 'tasks.cat.partner', 'Partner'],
+    ]) {
+      assert.match(PAGE, new RegExp(`\\{ id: '${id}', label: '${key.replace(/\./g, '\\.')}'`), `${label} chip is missing`);
+      assert.ok(words.includes(`'${key}': '${label}',`), `${label} words are missing`);
     }
     assert.match(PAGE, /onClick=\{\(\) => setCategory\(c\.id\)\}/);
     // Each filtering chip names a category the server stores.
@@ -62,8 +78,8 @@ describe('every control opens something', () => {
     assert.ok(stored.length >= 4, 'category chips lost their filter');
     for (const c of stored) assert.ok(server.includes(`'${c}'`), `${c} is not a stored category`);
     // Airdrop and Partner have no stored value, so they say Coming soon.
-    assert.match(PAGE, /\{ id: 'airdrop', label: 'Airdrop', icon: <AirdropIcon size=\{13\} \/> \}/);
-    assert.match(PAGE, /\{ id: 'partner', label: 'Partner', icon: <PartnerIcon size=\{13\} \/> \}/);
+    assert.match(PAGE, /\{ id: 'airdrop', label: 'tasks\.cat\.airdrop', icon: <AirdropIcon size=\{13\} \/> \}/);
+    assert.match(PAGE, /\{ id: 'partner', label: 'tasks\.cat\.partner', icon: <PartnerIcon size=\{13\} \/> \}/);
     assert.match(PAGE, /const comingSoonCategory = chosen\.id !== 'all' && !chosen\.stored;/);
     assert.match(PAGE, /\{comingSoonCategory \? <ComingSoonPanel/);
   });
