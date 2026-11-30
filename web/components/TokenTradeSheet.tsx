@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDashboard } from './DashboardProvider';
 import { TradeWalletSwitch, useTradeWallet } from './WalletModeBits';
@@ -9,6 +9,7 @@ import { walletBalances, walletSwap, type WalletSwapQuote } from '../lib/walletT
 import { FLZ_TOKEN, WETH_TOKEN, walletErrorText } from '../lib/walletChain';
 import { formatEthDisplay, maxSpend } from '../lib/tokenFormat';
 import { announceTx } from '../lib/txSignal';
+import { useLocale } from './LocaleProvider';
 import { fetchSavings, spendable, type SavingsRow } from '../lib/spendable';
 import {
   ArrowRightIcon,
@@ -111,7 +112,12 @@ export function TokenTradeSheet({
   venue?: 'ammora' | null;
 }) {
   const titleId = useId();
+  const { t, locale } = useLocale();
+  // Read inside the quote effect without making a language change restart a quote.
+  const tRef = useRef(t);
+  tRef.current = t;
   const tradeId = tokenAddress || symbol;
+  const pool = venue === 'ammora' ? 'Ammora' : 'GIWA';
   const { holdings } = useDashboard();
   // From an outside wallet (wallet mode, or the account's connected wallet): balances and the trade come from it.
   const tradeWallet = useTradeWallet();
@@ -215,12 +221,12 @@ export function TokenTradeSheet({
         const body = await res.json().catch(() => ({}));
         if (cancelled) return;
         if (!res.ok) {
-          setError(body.error || 'Could not quote that amount.');
+          setError(body.error || tRef.current('sheet.errQuote'));
           return;
         }
         if (venue === 'ammora') {
           const fee = body.fee && typeof body.fee === 'object' ? body.fee : {};
-          const feeLabel = typeof fee.label === 'string' ? fee.label : 'Ammora fee';
+          const feeLabel = typeof fee.label === 'string' ? fee.label : tRef.current('sheet.ammoraFee');
           const feeRate = typeof fee.rate === 'string' && fee.rate ? ` (${fee.rate})` : '';
           const feeEth = typeof fee.amountEth === 'string' ? fee.amountEth : '';
           setQuote({
@@ -240,7 +246,7 @@ export function TokenTradeSheet({
         }
         setQuote(body as Quote);
       } catch {
-        if (!cancelled) setError('Could not quote that amount.');
+        if (!cancelled) setError(tRef.current('sheet.errQuote'));
       } finally {
         if (!cancelled) setQuoting(false);
       }
@@ -259,8 +265,8 @@ export function TokenTradeSheet({
   // refuses a fill below the minimum on screen.
   useEffect(() => {
     if (stage !== 'edit' || !amount || venue === 'ammora') return;
-    const t = window.setInterval(() => setTick((n) => n + 1), REQUOTE_MS);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(() => setTick((n) => n + 1), REQUOTE_MS);
+    return () => window.clearInterval(timer);
   }, [stage, amount, venue]);
 
   const setByPercent = useCallback(
@@ -286,7 +292,7 @@ export function TokenTradeSheet({
     impact = atSpot > 0 ? Math.max(0, (1 - outNum / atSpot) * 100) : null;
   }
   const impactTone = impact == null ? '' : impact < 1 ? UP : impact < 3 ? 'text-[#e0a85a]' : DOWN;
-  const impactWord = impact == null ? '' : impact < 1 ? 'Low' : impact < 3 ? 'Medium' : 'High';
+  const impactWord = impact == null ? '' : impact < 1 ? t('sheet.low') : impact < 3 ? t('sheet.medium') : t('sheet.high');
 
   const payEth = buying ? amountNum : priceEth ? amountNum * priceEth : null;
   const getEth = outNum == null ? null : buying ? (priceEth ? outNum * priceEth : null) : outNum;
@@ -297,20 +303,20 @@ export function TokenTradeSheet({
     setError('');
     if (tradeWallet) {
       try {
-        if (venue === 'ammora') throw new Error('Ammora trades need a Flizy account.');
+        if (venue === 'ammora') throw new Error(t('sheet.ammoraNeedsAccount'));
         const route = quote as unknown as Partial<WalletSwapQuote>;
         if (!route.feeRouter || !Array.isArray(route.path) || !route.amountInUnits || !route.amountOutMinUnits) {
-          throw new Error('Quote again, then confirm.');
+          throw new Error(t('sheet.quoteAgain'));
         }
         const provider = await tradeWallet.provider();
-        if (!provider) throw new Error('Connect your wallet again.');
+        if (!provider) throw new Error(t('ext.errReconnect'));
         const result = await walletSwap(provider, tradeWallet.address, route as WalletSwapQuote, WETH_TOKEN);
         setWalletReads((n) => n + 1);
         setExplorerUrl(result.explorerUrl);
         setStage('done');
         onTraded();
       } catch (err) {
-        setError(walletErrorText(err, 'The trade did not go through.'));
+        setError(walletErrorText(err, t('sheet.failed')));
       } finally {
         setBusy(false);
       }
@@ -341,7 +347,7 @@ export function TokenTradeSheet({
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body.error || 'The trade did not go through.');
+        setError(body.error || t('sheet.failed'));
         return;
       }
       setExplorerUrl(typeof body.explorerUrl === 'string' ? body.explorerUrl : null);
@@ -349,7 +355,7 @@ export function TokenTradeSheet({
       announceTx();
       onTraded();
     } catch {
-      setError('The trade did not go through.');
+      setError(t('sheet.failed'));
     } finally {
       setBusy(false);
     }
@@ -378,8 +384,10 @@ export function TokenTradeSheet({
     </span>
   );
 
+  const [titleBefore, titleAfter] = t(buying ? 'token.buy' : 'token.sell').split('{symbol}');
+
   return createPortal(
-    <div className="fixed inset-0 z-[75] flex items-end justify-center bg-black/75 backdrop-blur-[3px] sm:items-center sm:p-4" role="presentation" onClick={() => !busy && onClose()}>
+    <div lang={locale} className="fixed inset-0 z-[75] flex items-end justify-center bg-black/75 backdrop-blur-[3px] sm:items-center sm:p-4" role="presentation" onClick={() => !busy && onClose()}>
       <div
         role="dialog"
         aria-modal="true"
@@ -395,7 +403,7 @@ export function TokenTradeSheet({
             onClick={onClose}
             disabled={busy}
             className="absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-[#2e2e2e] bg-[#141414] text-[#e6e6e6]"
-            aria-label="Close"
+            aria-label={t('common.close')}
           >
             <CloseIcon size={16} />
           </button>
@@ -405,7 +413,9 @@ export function TokenTradeSheet({
             {logoBox('h-12 w-12', 'text-xl')}
             <div className="min-w-0">
               <h2 id={titleId} className="m-0 font-sans text-[22px] font-bold leading-tight text-[#f5f5f5]">
-                {buying ? 'Buy' : 'Sell'} <span className="text-sun">{symbol}</span>
+                {titleBefore}
+                <span className="text-sun">{symbol}</span>
+                {titleAfter}
               </h2>
               <p className="m-0 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[13px] text-[#a9a9a9]">
                 <span className="rounded-[6px] bg-[#1c1c1c] px-1.5 py-0.5 text-[11px] font-semibold text-[#e6e6e6]">GIWA</span>
@@ -420,27 +430,27 @@ export function TokenTradeSheet({
               <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#2fd27a]/50 bg-[#2fd27a]/10 text-[#2fd27a]">
                 <CheckIcon size={26} />
               </span>
-              <p className="m-0 font-sans text-xl font-semibold text-[#f5f5f5]">Trade sent</p>
+              <p className="m-0 font-sans text-xl font-semibold text-[#f5f5f5]">{t('sheet.sent')}</p>
               <p className="m-0 text-sm text-[#a9a9a9]">
-                {buying ? 'Bought' : 'Sold'} with {trim(amountNum, 6)} {payAsset}. Your balance updates in a moment.
+                {t(buying ? 'sheet.boughtWith' : 'sheet.soldWith', { amount: trim(amountNum, 6), unit: payAsset })}
               </p>
               {explorerUrl ? (
                 <a href={explorerUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-sm text-sun no-underline">
-                  View transaction <ExternalLinkIcon size={13} />
+                  {t('fund.viewTx')} <ExternalLinkIcon size={13} />
                 </a>
               ) : null}
               <button type="button" onClick={onClose} className="hit-y-44 mt-2 h-12 w-full rounded-[12px] border border-[#383838] font-sans text-base text-[#f5f5f5]">
-                Done
+                {t('common.done')}
               </button>
             </div>
           ) : (
             <>
               <p className="m-0 mt-3 text-[13px] text-[#a9a9a9]">
-                {buying ? `Swap ETH for ${symbol}` : `Swap ${symbol} for ETH`} from your Flizy wallet, {venue === 'ammora' ? 'priced from the Ammora pool.' : 'priced from the GIWA pool.'}
+                {t(buying ? 'sheet.introBuy' : 'sheet.introSell', { symbol, pool })}
               </p>
 
               {/* Buy / Sell */}
-              <div className="mt-4 grid grid-cols-2 gap-1 rounded-[14px] border border-[#262626] bg-[#111] p-1" role="tablist" aria-label="Buy or sell">
+              <div className="mt-4 grid grid-cols-2 gap-1 rounded-[14px] border border-[#262626] bg-[#111] p-1" role="tablist" aria-label={t('ammora.side')}>
                 {(['buy', 'sell'] as const).map((s) => (
                   <button
                     key={s}
@@ -454,7 +464,7 @@ export function TokenTradeSheet({
                     }`}
                   >
                     {s === 'buy' ? <CartIcon size={18} /> : <SwapArrowsIcon size={18} className={side === s ? '' : DOWN} />}
-                    {s === 'buy' ? `Buy ${symbol}` : `Sell ${symbol}`}
+                    {t(s === 'buy' ? 'token.buy' : 'token.sell', { symbol })}
                   </button>
                 ))}
               </div>
@@ -465,10 +475,10 @@ export function TokenTradeSheet({
                   {/* You pay */}
                   <section className="relative mt-3 rounded-[16px] border border-sun/25 bg-[#101010] p-3.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="m-0 font-sans text-sm font-semibold text-[#f5f5f5]">You pay</p>
+                      <p className="m-0 font-sans text-sm font-semibold text-[#f5f5f5]">{t('pay.youPay')}</p>
                       <p className="m-0 flex items-center gap-2 font-mono text-xs text-[#a9a9a9]">
                         <span className="truncate">
-                          Balance: {balance == null ? '-' : `${trim(Number(balance), buying ? 6 : 4)} ${payAsset}`}
+                          {t('pay.balance', { amount: balance == null ? '-' : `${trim(Number(balance), buying ? 6 : 4)} ${payAsset}` })}
                         </span>
                         <button
                           type="button"
@@ -476,7 +486,7 @@ export function TokenTradeSheet({
                           disabled={maxNum <= 0}
                           className="hit-y-44 h-7 rounded-full border border-sun/50 px-2.5 font-sans text-xs font-semibold text-sun disabled:opacity-40"
                         >
-                          Max
+                          {t('pay.max')}
                         </button>
                       </p>
                     </div>
@@ -488,7 +498,7 @@ export function TokenTradeSheet({
                       </div>
                       <div className="ml-auto min-w-0 text-right">
                         <label className="sr-only" htmlFor="trade-amount">
-                          Amount in {payAsset}
+                          {t('ext.amountIn', { unit: payAsset })}
                         </label>
                         <input
                           id="trade-amount"
@@ -521,7 +531,7 @@ export function TokenTradeSheet({
                           value={pct}
                           disabled={maxNum <= 0}
                           onChange={(e) => setByPercent(Number(e.target.value))}
-                          aria-label="Share of your balance"
+                          aria-label={t('lp.shareSlider')}
                           className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[#262626] accent-sun disabled:opacity-40"
                           style={{ background: `linear-gradient(90deg, #f7d047 ${pct}%, #262626 ${pct}%)` }}
                         />
@@ -548,7 +558,7 @@ export function TokenTradeSheet({
                       type="button"
                       onClick={() => onSide(buying ? 'sell' : 'buy')}
                       className="hit-y-44 flex h-11 w-11 items-center justify-center rounded-full border border-sun/50 bg-[#141008] text-sun"
-                      aria-label={buying ? `Switch to selling ${symbol}` : `Switch to buying ${symbol}`}
+                      aria-label={t(buying ? 'sheet.switchSell' : 'sheet.switchBuy', { symbol })}
                     >
                       <SwapVerticalIcon size={18} />
                     </button>
@@ -559,7 +569,7 @@ export function TokenTradeSheet({
                     className="rounded-[16px] border border-[#2fd27a]/30 p-3.5"
                     style={{ background: 'linear-gradient(160deg, rgba(47,210,122,0.10) 0%, rgba(16,16,16,1) 60%)' }}
                   >
-                    <p className="m-0 font-sans text-sm font-semibold text-[#f5f5f5]">You receive (est.)</p>
+                    <p className="m-0 font-sans text-sm font-semibold text-[#f5f5f5]">{t('sheet.receiveEst')}</p>
                     <div className="mt-3 flex items-center gap-3">
                       {buying ? logoBox('h-10 w-10', 'text-base') : ethMark}
                       <p className="m-0 font-sans text-base font-semibold text-[#f5f5f5]">{getAsset}</p>
@@ -574,27 +584,27 @@ export function TokenTradeSheet({
 
                   {/* Figures */}
                   <section className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border border-[#232323] bg-[#232323]">
-                    <Figure label={`Price (1 ${symbol})`} value={priceEth ? `${formatEthDisplay(priceEth, 6)} ETH` : '-'} sub={usd(priceEth, usdPerEth)} />
+                    <Figure label={t('sheet.price', { symbol })} value={priceEth ? `${formatEthDisplay(priceEth, 6)} ETH` : '-'} sub={usd(priceEth, usdPerEth)} />
                     <Figure
-                      label="Price impact"
+                      label={t('ammora.impact')}
                       value={
                         venue === 'ammora' ? (
-                          quote?.priceImpact && quote.priceImpact !== 'unavailable' ? quote.priceImpact : 'Unavailable'
+                          quote?.priceImpact && quote.priceImpact !== 'unavailable' ? quote.priceImpact : t('sheet.unavailable')
                         ) : (
                           <span className={impactTone}>{impact == null ? '-' : `${impact.toFixed(2)}%`}</span>
                         )
                       }
                       sub={venue === 'ammora' || impact == null ? null : <span className={impactTone}>{impactWord}</span>}
                     />
-                    <Figure label="Network fee (est.)" value={feeText(feeNum)} sub={usd(feeNum, usdPerEth)} />
+                    <Figure label={t('sheet.networkFee')} value={feeText(feeNum)} sub={usd(feeNum, usdPerEth)} />
                     {buying ? (
                       <Figure
-                        label="Total cost (est.)"
+                        label={t('sheet.totalCost')}
                         value={quoteReady ? `${trim(amountNum + (feeNum ?? 0), 6)} ETH` : '-'}
                         sub={quoteReady ? usd(amountNum + (feeNum ?? 0), usdPerEth) : null}
                       />
                     ) : (
-                      <Figure label="You get at least" value={minNum == null ? '-' : `${trim(minNum, 6)} ETH`} sub={usd(minNum, usdPerEth)} />
+                      <Figure label={t('sheet.atLeast')} value={minNum == null ? '-' : `${trim(minNum, 6)} ETH`} sub={usd(minNum, usdPerEth)} />
                     )}
                   </section>
 
@@ -608,13 +618,13 @@ export function TokenTradeSheet({
                         {priceEth ? (buying ? `1 ETH ≈ ${trim(1 / priceEth, 1)} ${symbol}` : `1 ${symbol} ≈ ${formatEthDisplay(priceEth, 6)} ETH`) : '-'}
                       </p>
                       <p className="m-0 text-xs text-[#8f8f8f]">
-                        {venue === 'ammora' ? 'Priced from the Ammora pool' : 'Priced from the GIWA pool'}
-                        {quoteReady ? ` · slippage limit ${quote.slippagePct}` : ''}
+                        {t('sheet.pricedFrom', { pool })}
+                        {quoteReady ? ` · ${t('sheet.slippageLimit', { pct: quote.slippagePct })}` : ''}
                       </p>
                     </div>
                     <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#2fd27a]/35 bg-[#2fd27a]/10 px-2.5 py-1 font-sans text-xs font-semibold text-[#2fd27a]">
                       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2fd27a]" aria-hidden />
-                      Live quote
+                      {t('sheet.live')}
                     </span>
                   </div>
 
@@ -627,12 +637,15 @@ export function TokenTradeSheet({
               ) : (
                 /* Confirm */
                 <section className="mt-3 grid gap-3 rounded-[16px] border border-[#232323] bg-[#101010] p-4">
-                  <Line label="You pay" value={`${trim(amountNum, 6)} ${payAsset}`} />
-                  <Line label="You receive (est.)" value={`${outNum == null ? '-' : trim(outNum, buying ? 2 : 6)} ${getAsset}`} />
-                  <Line label="You get at least" value={`${minNum == null ? '-' : trim(minNum, buying ? 2 : 6)} ${getAsset}`} />
-                  <Line label="Fees" value={quoteReady ? (venue === 'ammora' ? quote.allInPct : `${quote.allInPct} + network fee`) : '-'} />
+                  <Line label={t('pay.youPay')} value={`${trim(amountNum, 6)} ${payAsset}`} />
+                  <Line label={t('sheet.receiveEst')} value={`${outNum == null ? '-' : trim(outNum, buying ? 2 : 6)} ${getAsset}`} />
+                  <Line label={t('sheet.atLeast')} value={`${minNum == null ? '-' : trim(minNum, buying ? 2 : 6)} ${getAsset}`} />
+                  <Line
+                    label={t('sheet.fees')}
+                    value={quoteReady ? (venue === 'ammora' ? quote.allInPct : t('sheet.plusNetwork', { fees: quote.allInPct })) : '-'}
+                  />
                   <p className="m-0 text-xs leading-relaxed text-[#8f8f8f]">
-                    This sends from your Flizy wallet. If the price moves past your limit, the trade does not go through and nothing is spent but network gas.
+                    {t('sheet.sendsNote')}
                   </p>
                   {error ? (
                     <p className="m-0 text-sm text-[#e0b070]" role="alert">
@@ -654,7 +667,7 @@ export function TokenTradeSheet({
                 onClick={() => setStage('confirm')}
                 className="hit-y-44 flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-sun font-sans text-base font-bold text-sun-ink shadow-[0_10px_30px_rgba(247,208,71,0.25)] transition-opacity disabled:opacity-40"
               >
-                {buying ? 'Review buy' : 'Review sell'} <ArrowRightIcon size={18} />
+                {buying ? t('sheet.reviewBuy') : t('sheet.reviewSell')} <ArrowRightIcon size={18} />
               </button>
             ) : (
               <div className="grid grid-cols-[auto_1fr] gap-2">
@@ -664,7 +677,7 @@ export function TokenTradeSheet({
                   disabled={busy}
                   className="hit-y-44 h-12 rounded-[12px] border border-[#383838] px-5 font-sans text-base text-[#f5f5f5]"
                 >
-                  Back
+                  {t('pay.back')}
                 </button>
                 <button
                   type="button"
@@ -672,13 +685,13 @@ export function TokenTradeSheet({
                   disabled={busy}
                   className="hit-y-44 h-12 rounded-[12px] bg-sun font-sans text-base font-bold text-sun-ink transition-opacity disabled:opacity-40"
                 >
-                  {busy ? 'Sending...' : buying ? 'Confirm buy' : 'Confirm sell'}
+                  {busy ? t('claim.sending') : buying ? t('sheet.confirmBuy') : t('sheet.confirmSell')}
                 </button>
               </div>
             )}
             <p className="m-0 mt-3 flex items-center gap-2 text-xs text-[#8f8f8f]">
               <ShieldCheckIcon size={15} className="shrink-0 text-[#2fd27a]" />
-              Sent from your Flizy wallet. What you get lands back in it.
+              {t('sheet.footer')}
             </p>
           </div>
         ) : null}

@@ -10,6 +10,8 @@ import {
   type LaunchSort,
 } from '../lib/ammora/launchList';
 import { ArrowRightIcon, CopyIcon, ExternalLinkIcon, SearchIcon } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
+import type { MessageKey } from '../lib/i18n/messages';
 
 /**
  * Explore > Tokens > Ammora launches. Its own view, not a block under
@@ -41,17 +43,17 @@ export function ammoraUiEnabled(): boolean {
 
 const AMMORA_SITE = 'https://ammora.org';
 
-const PHASES: Array<{ id: LaunchFilter; label: string; dot: string | null }> = [
-  { id: 'all', label: 'All', dot: null },
-  { id: 'active', label: 'Active', dot: '#3ddc84' },
-  { id: 'upcoming', label: 'Upcoming', dot: '#c084fc' },
-  { id: 'not_tradable', label: 'Not tradable', dot: '#8a8a90' },
+const PHASES: Array<{ id: LaunchFilter; label: MessageKey; dot: string | null }> = [
+  { id: 'all', label: 'history.filter.all', dot: null },
+  { id: 'active', label: 'launch.active', dot: '#3ddc84' },
+  { id: 'upcoming', label: 'launch.upcoming', dot: '#c084fc' },
+  { id: 'not_tradable', label: 'launch.notTradable', dot: '#8a8a90' },
 ];
 
-const SORTS: Array<{ id: LaunchSort; label: string }> = [
-  { id: 'active', label: 'Active first' },
-  { id: 'name', label: 'Name' },
-  { id: 'name_desc', label: 'Name, Z to A' },
+const SORTS: Array<{ id: LaunchSort; label: MessageKey }> = [
+  { id: 'active', label: 'launch.sortActive' },
+  { id: 'name', label: 'launch.sortName' },
+  { id: 'name_desc', label: 'launch.sortNameDesc' },
 ];
 
 const AVATAR = ['#e0b84a', '#3ddc84', '#e85d4c', '#c084fc', '#f0a04b', '#e879a9', '#c4c4c8'];
@@ -66,6 +68,7 @@ function avatarColor(address: string): string {
 
 export function AmmoraTokens() {
   const enabled = ammoraUiEnabled();
+  const { t } = useLocale();
   const [tokens, setTokens] = useState<AmmoraTokenView[] | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [query, setQuery] = useState('');
@@ -105,8 +108,10 @@ export function AmmoraTokens() {
 
   if (!enabled) return null;
 
+  // minmax(0,1fr): a grid column grows to its widest child, and a longer language pushed
+  // this one past a 360px screen. Held to the column, the pill rows scroll instead.
   return (
-    <div className="grid gap-[12px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-[12px]">
       <Hero />
       <div className="flex gap-[8px]">
         <label className="flex h-[40px] min-w-0 flex-1 items-center gap-[10px] rounded-[10px] border border-[#2a2b30] bg-[#0d0d0e] px-[12px] focus-within:border-[#6e2c72]">
@@ -114,8 +119,8 @@ export function AmmoraTokens() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search tokens, contract or symbol..."
-            aria-label="Search Ammora launches"
+            placeholder={t('launch.searchPh')}
+            aria-label={t('launch.search')}
             className="min-w-0 flex-1 bg-transparent font-sans text-[12px] text-white outline-none placeholder:text-[#8a8a8f]"
           />
         </label>
@@ -128,13 +133,13 @@ export function AmmoraTokens() {
             className="hit-y-44 flex h-[40px] items-center gap-[7px] rounded-[10px] border border-[#2a2b30] bg-[#0d0d0e] px-[12px] font-sans text-[12px] text-white"
           >
             <SortIcon />
-            Sort
+            {t('launch.sort')}
             <Caret />
           </button>
           {sortOpen ? (
             <ul
               role="listbox"
-              aria-label="Sort"
+              aria-label={t('launch.sort')}
               className="absolute right-0 z-20 mt-[4px] w-[148px] list-none rounded-[8px] border border-[#2a2b30] bg-[#121214] p-[4px] shadow-lg"
             >
               {SORTS.map((item) => (
@@ -151,7 +156,7 @@ export function AmmoraTokens() {
                       sort === item.id ? 'bg-[#6e2c72] text-white' : 'text-[#e6e6e6] hover:bg-[#1c1c20]'
                     }`}
                   >
-                    {item.label}
+                    {t(item.label)}
                   </button>
                 </li>
               ))}
@@ -163,7 +168,7 @@ export function AmmoraTokens() {
       <div
         className="-mx-4 flex gap-[8px] overflow-x-auto px-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="tablist"
-        aria-label="Launch status"
+        aria-label={t('launch.statusAria')}
       >
         {PHASES.map((item) => {
           const active = phase === item.id;
@@ -183,20 +188,20 @@ export function AmmoraTokens() {
               }`}
             >
               {item.dot ? <span className="h-[7px] w-[7px] rounded-full" style={{ background: item.dot }} aria-hidden /> : null}
-              {item.label}
+              {t(item.label)}
             </button>
           );
         })}
       </div>
 
-      {tokens === null ? <p className="m-0 font-sans text-[12px] text-[#a9a9a9]">Loading...</p> : null}
+      {tokens === null ? <p className="m-0 font-sans text-[12px] text-[#a9a9a9]">{t('common.loading')}</p> : null}
       {tokens !== null && shown.length === 0 ? (
         <p className="m-0 rounded-[12px] border border-[#1f1f22] bg-[#0c0c0d] px-[14px] py-[14px] font-sans text-[12px] text-[#a9a9a9]">
           {unavailable
-            ? 'Ammora launches are unavailable right now.'
+            ? t('launch.unavailable')
             : tokens.length === 0
-              ? 'No Ammora launches yet.'
-              : 'No Ammora launch matches.'}
+              ? t('launch.none')
+              : t('launch.noMatch')}
         </p>
       ) : null}
       <ul className="m-0 grid list-none gap-[8px] p-0">
@@ -209,6 +214,7 @@ export function AmmoraTokens() {
 }
 
 function Hero() {
+  const { t } = useLocale();
   return (
     <section
       className="relative min-h-[176px] overflow-hidden rounded-[16px] border border-[#3a2458]"
@@ -224,26 +230,26 @@ function Hero() {
         />
       </div>
       <span className="absolute right-[10px] top-[10px] z-[1] rounded-full border border-[#c084fc]/70 bg-[#1a1028]/80 px-[8px] py-[3px] font-sans text-[10px] text-[#f0d9ff]">
-        External venue
+        {t('launch.external')}
       </span>
       <div className="relative flex min-h-[176px] max-w-[68%] flex-col px-[14px] py-[14px]">
         <div className="flex items-center gap-[8px]">
           <span className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[8px] bg-[#6e2c72] font-sans text-[16px] font-bold text-white">
             A
           </span>
-          <h2 className="m-0 font-sans text-[18px] font-bold text-white">Ammora launches</h2>
+          <h2 className="m-0 font-sans text-[18px] font-bold text-white">{t('tokens.ammora')}</h2>
           <a
             href={AMMORA_SITE}
             target="_blank"
             rel="noreferrer noopener"
-            aria-label="Ammora site"
+            aria-label={t('launch.site')}
             className="text-[#e7d4f5]"
           >
             <ExternalLinkIcon size={14} />
           </a>
         </div>
         <p className="m-0 mt-[8px] font-sans text-[12px] leading-[16px] text-[#e4d7ef]">
-          Tokens launched on Ammora, a separate venue on GIWA. Flizy has not reviewed these tokens. Check the contract before you trade.
+          {t('launch.hero')}
         </p>
         <a
           href={AMMORA_SITE}
@@ -251,7 +257,7 @@ function Hero() {
           rel="noreferrer noopener"
           className="mt-auto inline-flex h-[34px] w-fit items-center gap-[8px] rounded-[8px] border border-[#6a4a86] bg-[#140c1c]/70 px-[12px] font-sans text-[12px] font-medium text-white no-underline"
         >
-          Learn about Ammora
+          {t('launch.learn')}
           <ArrowRightIcon size={13} strokeWidth={2} />
         </a>
       </div>
@@ -290,8 +296,9 @@ function TokenFace({ token }: { token: AmmoraTokenView }) {
 }
 
 function LaunchRow({ token }: { token: AmmoraTokenView }) {
+  const { t } = useLocale();
   const phase = launchPhase(token);
-  const phaseLabel = phase === 'active' ? 'Active' : phase === 'upcoming' ? 'Upcoming' : 'Not tradable';
+  const phaseLabel = phase === 'active' ? t('launch.active') : phase === 'upcoming' ? t('launch.upcoming') : t('launch.notTradable');
   const phaseClass =
     phase === 'active'
       ? 'bg-[#10281a] text-[#3ddc84]'
@@ -306,7 +313,7 @@ function LaunchRow({ token }: { token: AmmoraTokenView }) {
           <span className="truncate font-sans text-[13px] font-semibold text-white">{token.symbol}</span>
           <span className={`shrink-0 rounded-full px-[6px] py-[1px] font-sans text-[9px] font-medium ${phaseClass}`}>{phaseLabel}</span>
         </span>
-        <span className="mt-[1px] block truncate font-sans text-[11px] text-[#b5b5ba]">{token.name || 'Ammora launch'}</span>
+        <span className="mt-[1px] block truncate font-sans text-[11px] text-[#b5b5ba]">{token.name || t('launch.fallbackName')}</span>
         <span className="mt-[1px] flex items-center gap-[4px] font-mono text-[10px] text-[#8d8d93]">
           {short(token.address)}
           <CopyAddress address={token.address} />
@@ -315,33 +322,33 @@ function LaunchRow({ token }: { token: AmmoraTokenView }) {
       <span className="flex min-w-0 max-w-[64%] flex-wrap items-center justify-end gap-x-[6px] gap-y-[4px]">
         <span className="w-[40px] text-right">
           <span className="block font-sans text-[11px] font-semibold text-white">
-            <span className="sr-only">Price unavailable</span>
+            <span className="sr-only">{t('launch.priceNone')}</span>
             <span aria-hidden>--</span>
           </span>
           <span className="block font-sans text-[10px] text-[#8d8d93]">
-            <span className="sr-only">Change unavailable</span>
+            <span className="sr-only">{t('launch.changeNone')}</span>
             <span aria-hidden>--</span>
           </span>
         </span>
         <FlatSpark />
         <span className="w-[46px] text-right">
           <span className="block font-sans text-[11px] font-semibold text-white">
-            <span className="sr-only">Market cap unavailable</span>
+            <span className="sr-only">{t('launch.mcapNone')}</span>
             <span aria-hidden>--</span>
           </span>
-          <span className="block font-sans text-[8px] leading-[10px] text-[#8d8d93]">Market cap</span>
+          <span className="block font-sans text-[8px] leading-[10px] text-[#8d8d93]">{t('tokens.marketCap')}</span>
         </span>
         {token.tradable ? (
           <Link
             href={`/dashboard/explore/tokens/${token.address}`}
-            aria-label={`Trade ${token.label}`}
+            aria-label={t('tokens.tradeAria', { symbol: token.label })}
             className="btn-sun hit-y-44 h-[30px] gap-[4px] rounded-[8px] px-[10px] font-sans text-[11px] font-semibold no-underline"
           >
-            Trade
+            {t('tokens.trade')}
           </Link>
         ) : (
           <span className="inline-flex h-[30px] items-center rounded-[8px] border border-[#2a2b30] bg-[#1a1a1d] px-[8px] font-sans text-[10px] text-[#9a9aa0]">
-            Not tradable yet
+            {t('launch.notYet')}
           </span>
         )}
       </span>
@@ -350,6 +357,7 @@ function LaunchRow({ token }: { token: AmmoraTokenView }) {
 }
 
 function CopyAddress({ address }: { address: string }) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -361,7 +369,7 @@ function CopyAddress({ address }: { address: string }) {
   return (
     <button
       type="button"
-      aria-label={copied ? 'Copied' : `Copy ${address}`}
+      aria-label={copied ? t('pay.copied') : t('launch.copy', { address })}
       onClick={() => {
         navigator.clipboard.writeText(address).then(
           () => setCopied(true),

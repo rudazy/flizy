@@ -62,7 +62,7 @@ describe('translated screens text', () => {
     /^\s+[A-Z][a-z]+(?: [A-Za-z@{}'.]+)+[.!?]?$|>\s*[A-Z][a-z]+ [a-z][^<{]*<|(?:aria-label|title|placeholder|label)="[A-Za-z]|'[A-Z][a-z]+ [a-z]+[^']*\.'/;
   // Brand names and PIN (the same word in Indonesian), the bot command, the bot's own
   // English lines the screens match on, and tab metadata (a link preview reads English).
-  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|="(PIN|WhatsApp|Telegram|X \(Twitter\)|https:\/\/)"|pageMetadata\(/;
+  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|': 'copy\.paste\.|="(PIN|WhatsApp|Telegram|X \(Twitter\)|https:\/\/)"|pageMetadata\(/;
   const FILES = [
     'app/checkout/[id]/page.tsx',
     'components/CheckoutPay.tsx',
@@ -97,6 +97,9 @@ describe('translated screens text', () => {
     'components/ExploreTokens.tsx',
     'components/TokenDetail.tsx',
     'components/TokenChart.tsx',
+    'components/TokenTradeSheet.tsx',
+    'components/AmmoraTokens.tsx',
+    'components/CopyTradePanel.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {
@@ -115,6 +118,11 @@ describe('payer screens layout', () => {
     const row = card.slice(card.indexOf('<div className="mt-6 grid grid-cols-3'), card.indexOf('<div className="mt-5 grid grid-cols-5'));
     assert.doesNotMatch(row, /whitespace-nowrap/);
     assert.equal((row.match(/text-center leading-tight/g) || []).length, 3);
+  });
+
+  it('holds the Ammora launches column to the screen, so its pill rows scroll', () => {
+    const list = require('fs').readFileSync(path.join(__dirname, '..', 'web', 'components', 'AmmoraTokens.tsx'), 'utf8');
+    assert.ok(list.includes('<div className="grid grid-cols-[minmax(0,1fr)] gap-[12px]">'));
   });
 
   it('holds the Balances cards to the screen, so a longer subtitle truncates', () => {
@@ -175,5 +183,23 @@ describe('Explore words match lib/tokenDiscovery.ts and lib/priceSeries.ts', () 
   it('counts trades the same way', () => {
     assert.equal(M.en['tokens.tradeOne'], P.tradesLabel(1));
     assert.equal(M.t('en', 'tokens.tradeMany', { n: '3' }), P.tradesLabel(3));
+  });
+});
+
+describe('Copy trade paste errors match lib/copyPaste.ts', () => {
+  it('words every error the paste can return', async () => {
+    const M = await import(pathToFileURL(path.join(I18N, 'messages.ts')).href);
+    const P = await import(pathToFileURL(path.join(__dirname, '..', 'web', 'lib', 'copyPaste.ts')).href);
+    const address = '0x' + '1'.repeat(40);
+    const errors = [
+      P.splitWalletPaste('', []).error,
+      P.splitWalletPaste('x'.repeat(200000), []).error,
+      P.splitWalletPaste(Array.from({ length: 101 }, (_, i) => '0x' + String(i).padStart(40, '0')).join('\n'), []).error,
+      P.splitWalletPaste('hello there', []).error,
+    ].filter(Boolean);
+    assert.ok(errors.length >= 3, 'the paste did not return the errors this test expects');
+    const words = Object.keys(M.en).filter((k) => k.startsWith('copy.paste.')).map((k) => M.en[k]);
+    for (const error of errors) assert.ok(words.includes(error), error);
+    assert.equal(P.splitWalletPaste(address, []).error, '');
   });
 });

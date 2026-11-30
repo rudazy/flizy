@@ -29,13 +29,26 @@ import {
   type RuleForm,
   type WalletOverride,
 } from '../lib/copyTradeRules';
+import { useLocale } from './LocaleProvider';
+import type { MessageKey } from '../lib/i18n/messages';
+
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
+
+/** lib/copyPaste.ts's errors, worded in the reader's language. Anything else shows as written. */
+const PASTE_ERROR: Record<string, MessageKey> = {
+  'Paste wallet addresses.': 'copy.paste.empty',
+  'That paste is too long.': 'copy.paste.long',
+  'Paste addresses only. A line looked like a key, so nothing was added.': 'copy.paste.key',
+  '100 wallets is the limit.': 'copy.paste.limit',
+  'None of those lines were wallet addresses.': 'copy.paste.none',
+};
 
 /**
  * Copy trade configuration, drawn as the Explore copy screen.
  *
  * Paste wallets, set the defaults once, turn a wallet on or off, and open a
  * wallet only when it should differ. Nothing here watches an address or sends
- * a trade.
+ * a trade. Words are in the reader's UI language.
  */
 
 type WalletRow = {
@@ -120,53 +133,54 @@ function dollarText(raw: string): string {
   return trimmed ? `$${trimmed}` : '$0';
 }
 
-function rangeText(min: number, max: number): string {
+function rangeText(t: T, min: number, max: number): string {
   if (min > 0 && max > 0) return `${formatCompactUsd(min)} ${RANGE_DASH} ${formatCompactUsd(max)}`;
-  if (min > 0) return `${formatCompactUsd(min)} and up`;
-  if (max > 0) return `Up to ${formatCompactUsd(max)}`;
-  return 'Any';
+  if (min > 0) return t('copy.rangeUp', { min: formatCompactUsd(min) });
+  if (max > 0) return t('copy.rangeTo', { max: formatCompactUsd(max) });
+  return t('copy.any');
 }
 
-function sidesText(buys: boolean, sells: boolean): string {
-  if (buys && sells) return 'Buy + Sell';
-  if (buys) return 'Buy only';
-  if (sells) return 'Sell only';
-  return 'Off';
+function sidesText(t: T, buys: boolean, sells: boolean): string {
+  if (buys && sells) return t('copy.both');
+  if (buys) return t('copy.buyOnly');
+  if (sells) return t('copy.sellOnly');
+  return t('copy.off');
 }
 
-function summaryFrom(rules: CopyTradeRules | null, form: RuleForm) {
+function summaryFrom(t: T, rules: CopyTradeRules | null, form: RuleForm) {
   if (rules?.ready) {
     return {
       perTrade: formatUsdFromCents(rules.buyUsdCents),
-      range: rangeText(rules.minMcapUsd, rules.maxMcapUsd),
-      sides: sidesText(rules.copyBuys, rules.copySells),
+      range: rangeText(t, rules.minMcapUsd, rules.maxMcapUsd),
+      sides: sidesText(t, rules.copyBuys, rules.copySells),
       daily: formatUsdFromCents(rules.maxDailyUsdCents),
     };
   }
   return {
     perTrade: dollarText(form.buy),
-    range: rangeText(Number(form.minMcap) || 0, Number(form.maxMcap) || 0),
-    sides: sidesText(form.copyBuys, form.copySells),
+    range: rangeText(t, Number(form.minMcap) || 0, Number(form.maxMcap) || 0),
+    sides: sidesText(t, form.copyBuys, form.copySells),
     daily: dollarText(form.maxDaily),
   };
 }
 
-function cardFigures(rules: CopyTradeRules | null, form: RuleForm, override: WalletOverride | null): Figures {
+function cardFigures(t: T, rules: CopyTradeRules | null, form: RuleForm, override: WalletOverride | null): Figures {
   if (rules?.ready) {
     const resolved = resolveWallet(rules, override);
     return {
       amount: formatUsdFromCents(resolved.buyUsdCents),
-      range: rangeText(resolved.minMcapUsd, resolved.maxMcapUsd),
-      sides: sidesText(resolved.copyBuys, resolved.copySells),
+      range: rangeText(t, resolved.minMcapUsd, resolved.maxMcapUsd),
+      sides: sidesText(t, resolved.copyBuys, resolved.copySells),
     };
   }
   return {
     amount: override?.buyUsdCents != null ? formatUsdFromCents(override.buyUsdCents) : dollarText(form.buy),
     range: rangeText(
+      t,
       override?.minMcapUsd != null ? override.minMcapUsd : Number(form.minMcap) || 0,
       override?.maxMcapUsd != null ? override.maxMcapUsd : Number(form.maxMcap) || 0
     ),
-    sides: sidesText(override?.copyBuys ?? form.copyBuys, override?.copySells ?? form.copySells),
+    sides: sidesText(t, override?.copyBuys ?? form.copyBuys, override?.copySells ?? form.copySells),
   };
 }
 
@@ -331,6 +345,7 @@ function HeroArt() {
 }
 
 function Hero() {
+  const { t } = useLocale();
   return (
     <section className="relative overflow-hidden rounded-[18px] border border-[#6a5a32] bg-[#100e0b] px-3.5 pb-3.5 pt-3.5">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_80%_at_88%_18%,rgba(247,208,71,0.2),transparent_58%)]" />
@@ -342,18 +357,16 @@ function Hero() {
             GIWA CHAIN
           </span>
           <h2 className="m-0 mt-2.5 font-sans text-[26px] font-bold leading-[0.98] tracking-tight text-white">
-            Copy trade
-            <span className="mt-0.5 block text-[#f7d047]">top wallets</span>
+            {t('copy.heroTitle')}
+            <span className="mt-0.5 block text-[#f7d047]">{t('copy.heroAccent')}</span>
           </h2>
-          <p className="mb-0 mt-2 font-sans text-[12px] leading-snug text-[#d5d0c8]">
-            Automatically mirror trades from wallets you trust with your own settings.
-          </p>
+          <p className="mb-0 mt-2 font-sans text-[12px] leading-snug text-[#d5d0c8]">{t('copy.heroText')}</p>
         </div>
       </div>
       <div className="relative z-10 mt-3 grid grid-cols-3 gap-1.5">
-        <Feature icon={<BoltIcon size={13} />} lines={['Set your', 'amount']} />
-        <Feature icon={<BarsIcon />} lines={['Min / Max', 'market cap']} />
-        <Feature icon={<ShieldCheckIcon size={13} />} lines={['Full control', 'anytime']} />
+        <Feature icon={<BoltIcon size={13} />} lines={[t('copy.f1a'), t('copy.f1b')]} />
+        <Feature icon={<BarsIcon />} lines={[t('copy.f2a'), t('copy.f2b')]} />
+        <Feature icon={<ShieldCheckIcon size={13} />} lines={[t('copy.f3a'), t('copy.f3b')]} />
       </div>
     </section>
   );
@@ -432,6 +445,7 @@ function SheetFrame({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { t } = useLocale();
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div
@@ -464,7 +478,7 @@ function SheetFrame({
             onClick={onClose}
             disabled={saving}
           >
-            Close
+            {t('common.close')}
           </button>
         </div>
         {children}
@@ -475,6 +489,10 @@ function SheetFrame({
 }
 
 export function CopyTradePanel() {
+  const { t, locale } = useLocale();
+  // Read inside load without making a language change fetch the setup again.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [form, setForm] = useState<RuleForm | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
   const [rules, setRules] = useState<CopyTradeRules | null>(null);
@@ -500,7 +518,7 @@ export function CopyTradePanel() {
       const res = await fetch('/api/copy?kind=trade');
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body.error || 'Could not load this setup.');
+        setError(body.error || tRef.current('copy.errLoad'));
         setForm(formFromRules(null));
         setWallets([]);
         setRules(null);
@@ -511,7 +529,7 @@ export function CopyTradePanel() {
       setRules(setup.rules ?? null);
       setForm(formFromRules(setup.rules ?? null));
     } catch {
-      setError('Could not load this setup.');
+      setError(tRef.current('copy.errLoad'));
       setForm(formFromRules(null));
     }
   }, []);
@@ -555,7 +573,7 @@ export function CopyTradePanel() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body.error || 'Could not save.');
+        setError(body.error || t('copy.errSave'));
         return false;
       }
       const setup = (body.setup || {}) as SetupResponse;
@@ -564,7 +582,7 @@ export function CopyTradePanel() {
       if (replaceForm) setForm(formFromRules(setup.rules ?? null));
       return true;
     } catch {
-      setError('Could not save.');
+      setError(t('copy.errSave'));
       return false;
     } finally {
       saveLock.current = false;
@@ -576,13 +594,13 @@ export function CopyTradePanel() {
     if (!form || saving) return;
     const split = splitWalletPaste(paste, wallets.map((wallet) => wallet.address));
     if (split.error) {
-      setError(split.error);
+      setError(PASTE_ERROR[split.error] ? t(PASTE_ERROR[split.error]) : split.error);
       setNote('');
       return;
     }
     if (!split.addresses.length) {
       setError('');
-      setNote('Those wallets are already on the list.');
+      setNote(t('copy.already'));
       return;
     }
     const next = [
@@ -600,9 +618,9 @@ export function CopyTradePanel() {
     const added = split.addresses.length;
     const skipped =
       split.skipped > 0
-        ? ` ${split.skipped} ${split.skipped === 1 ? 'line was' : 'lines were'} not a wallet address.`
+        ? ` ${split.skipped === 1 ? t('copy.skippedOne') : t('copy.skippedMany', { n: String(split.skipped) })}`
         : '';
-    setNote(`${added} ${added === 1 ? 'wallet added' : 'wallets added'}.${skipped}`);
+    setNote(`${added === 1 ? t('copy.addedOne') : t('copy.addedMany', { n: String(added) })}${skipped}`);
   }
 
   async function updateWallets(next: WalletRow[], message: string) {
@@ -655,13 +673,13 @@ export function CopyTradePanel() {
       setRename(null);
       if (!current) return;
       if (!name || [...name].length > 32 || /[\u0000-\u001f\u007f]/.test(rename.value)) {
-        setError('A wallet name needs 1 to 32 characters.');
+        setError(t('copy.nameLength'));
         return;
       }
       if (name === current.label) return;
       const next = wallets.map((wallet) => (wallet.address === rename.address ? { ...wallet, label: name } : wallet));
       const ok = await persist(next, false, false);
-      if (ok) setNote('Wallet renamed.');
+      if (ok) setNote(t('copy.renamed'));
     } finally {
       renameBusy.current = false;
     }
@@ -673,7 +691,7 @@ export function CopyTradePanel() {
       setCopied(address);
       window.setTimeout(() => setCopied((current) => (current === address ? '' : current)), 1200);
     } catch {
-      setError('Could not copy that address.');
+      setError(t('copy.errCopy'));
     }
   }
 
@@ -701,19 +719,19 @@ export function CopyTradePanel() {
     const next = moveItem(state.snapshot, state.from, state.over);
     const ok = await persist(next, false, false);
     if (!ok) setWallets(state.snapshot);
-    else setNote('Order saved.');
+    else setNote(t('copy.orderSaved'));
   }
 
   const ready = rules?.ready === true;
-  const summary = form ? summaryFrom(rules, form) : null;
+  const summary = form ? summaryFrom(t, rules, form) : null;
   const dialogOpen = Boolean(sheet || defaultsOpen);
 
   return (
-    <div className="grid w-full gap-3">
+    <div lang={locale} className="grid w-full gap-3">
       <Hero />
 
       {error && !dialogOpen ? <p className="alert alert-error">{error}</p> : null}
-      {!form || !summary ? <p className="m-0 font-sans text-sm text-[#8d867c]">Loading...</p> : null}
+      {!form || !summary ? <p className="m-0 font-sans text-sm text-[#8d867c]">{t('common.loading')}</p> : null}
 
       {form && summary ? (
         <section className="rounded-[16px] border border-[#2a2b30] bg-[#101012] px-3.5 py-3.5">
@@ -723,10 +741,8 @@ export function CopyTradePanel() {
                 <GearIcon size={15} />
               </span>
               <div className="min-w-0">
-                <h3 className="m-0 font-sans text-[15px] font-semibold text-white">Default settings</h3>
-                <p className="mb-0 mt-0.5 font-sans text-[11px] leading-snug text-[#8d867c]">
-                  These settings will be applied to new wallets you add.
-                </p>
+                <h3 className="m-0 font-sans text-[15px] font-semibold text-white">{t('copy.defaults')}</h3>
+                <p className="mb-0 mt-0.5 font-sans text-[11px] leading-snug text-[#8d867c]">{t('copy.defaultsText')}</p>
               </div>
             </div>
             <button
@@ -734,23 +750,23 @@ export function CopyTradePanel() {
               onClick={openDefaults}
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] border border-[#f7d047] px-2.5 font-sans text-[11px] font-semibold text-[#f7d047]"
             >
-              Edit defaults
+              {t('copy.editDefaults')}
               <ChevronRightIcon size={12} />
             </button>
           </div>
           <div className="mt-4 grid grid-cols-4 divide-x divide-[#2e2a24]">
-            <SummaryStat value={summary.perTrade} label="Per trade" />
-            <SummaryStat value={summary.range} label="Market cap range" />
-            <SummaryStat value={summary.sides} label="Trade types" />
-            <SummaryStat value={summary.daily} label="Daily limit" />
+            <SummaryStat value={summary.perTrade} label={t('copy.perTrade')} />
+            <SummaryStat value={summary.range} label={t('copy.mcapRange')} />
+            <SummaryStat value={summary.sides} label={t('copy.tradeTypes')} />
+            <SummaryStat value={summary.daily} label={t('copy.dailyLimit')} />
           </div>
           {ready ? null : (
             <p className="mb-0 mt-3 font-sans text-[10px] leading-snug text-[#8d867c]">
-              These numbers are suggestions until you start.
+              {t('copy.suggestions')}
             </p>
           )}
           <p className="mb-0 mt-2 font-sans text-[10px] leading-snug text-[#8d867c]">
-            Copying does not run yet. This screen spends nothing.
+            {t('copy.notRunning')}
           </p>
         </section>
       ) : null}
@@ -760,11 +776,11 @@ export function CopyTradePanel() {
           <span className="grid h-6 w-6 place-items-center rounded-full bg-[#f7d047] text-[#1a1405]">
             <PlusIcon size={13} strokeWidth={2.4} />
           </span>
-          <h3 className="m-0 font-sans text-[15px] font-semibold text-white">Add wallets</h3>
+          <h3 className="m-0 font-sans text-[15px] font-semibold text-white">{t('copy.addWallets')}</h3>
           <button
             type="button"
             className="hit-44 grid h-6 w-6 place-items-center text-[#8d867c]"
-            aria-label="How to paste wallets"
+            aria-label={t('copy.howToPaste')}
             onClick={() => pasteRef.current?.focus()}
           >
             <HelpIcon size={16} />
@@ -778,8 +794,8 @@ export function CopyTradePanel() {
               onChange={(event) => setPaste(event.target.value)}
               rows={3}
               spellCheck={false}
-              placeholder={'Paste wallet addresses (separated by space, comma or new line)\n0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6\n0x8F3e2D6f9b8a4a1e0d2C5f8e1A9b7C3d4E5f6A7b'}
-              aria-label="Paste wallet addresses"
+              placeholder={`${t('copy.pastePh')}\n0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6\n0x8F3e2D6f9b8a4a1e0d2C5f8e1A9b7C3d4E5f6A7b`}
+              aria-label={t('copy.pasteAria')}
               style={{ fontSize: 'clamp(8px, calc((100cqi - 16px) / 26), 12px)' }}
               className="box-border min-h-[84px] w-full resize-none rounded-[12px] border border-[#2a2b30] bg-[#0c0c0e] px-2 py-2 font-mono leading-[1.45] text-[#d5d0c8] outline-none placeholder:text-[#8d877e] focus:border-[#f7d047]"
             />
@@ -790,19 +806,19 @@ export function CopyTradePanel() {
             onClick={addFromPaste}
             className="h-11 shrink-0 rounded-[12px] bg-[#f7d047] px-2.5 font-sans text-[13px] font-bold text-[#1a1405] disabled:opacity-45"
           >
-            Add wallets
+            {t('copy.addWallets')}
           </button>
         </div>
         <p className="mb-0 mt-2.5 flex items-start gap-1.5 font-sans text-[11px] leading-snug text-[#b7b1a8]">
           <InfoIcon size={14} className="mt-px shrink-0 text-[#f7d047]" />
-          You can paste one or multiple wallet addresses at once.
+          {t('copy.pasteNote')}
         </p>
         {note ? <p className="mb-0 mt-2 font-sans text-[12px] text-[#f7d047]">{note}</p> : null}
       </section>
 
       <section>
         <div className="flex items-center justify-between gap-2">
-          <h3 className="m-0 font-sans text-[16px] font-bold text-white">Copied wallets ({wallets.length})</h3>
+          <h3 className="m-0 font-sans text-[16px] font-bold text-white">{t('copy.copiedWallets', { count: String(wallets.length) })}</h3>
           {wallets.length > 0 ? (
             <button
               type="button"
@@ -810,23 +826,23 @@ export function CopyTradePanel() {
               onClick={() => {
                 const cleared = wallets.map((wallet) => ({ ...wallet, override: null }));
                 persist(cleared, true, true).then((ok) => {
-                  if (ok) setNote('Defaults now apply to every wallet.');
+                  if (ok) setNote(t('copy.defaultsAll'));
                 });
               }}
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] border border-[#3a3424] px-2 font-sans text-[10px] font-semibold text-[#f7d047] disabled:opacity-45"
             >
               <SwapArrowsIcon size={12} />
-              Apply defaults to all
+              {t('copy.applyAll')}
               <ChevronRightIcon size={12} />
             </button>
           ) : null}
         </div>
-        {wallets.length === 0 ? <p className="mb-0 mt-3 font-sans text-[12px] text-[#8d867c]">No wallets yet.</p> : null}
+        {wallets.length === 0 ? <p className="mb-0 mt-3 font-sans text-[12px] text-[#8d867c]">{t('copy.noWallets')}</p> : null}
         {wallets.length > 0 ? (
           <ul className="m-0 mt-2.5 list-none space-y-2.5 p-0">
             {wallets.map((wallet, index) => {
-              const figures = form ? cardFigures(rules, form, wallet.override) : null;
-              const name = wallet.label || 'Wallet';
+              const figures = form ? cardFigures(t, rules, form, wallet.override) : null;
+              const name = wallet.label || t('nav.wallet');
               return (
                 <li
                   key={wallet.address}
@@ -837,7 +853,7 @@ export function CopyTradePanel() {
                     <button
                       type="button"
                       className="hit-y-44 touch-none grid h-9 w-4 shrink-0 place-items-center text-[#6f6a64]"
-                      aria-label={`Reorder ${name}`}
+                      aria-label={t('copy.reorder', { name })}
                       disabled={saving}
                       onPointerDown={(event) => onGripDown(index, event)}
                       onPointerMove={onGripMove}
@@ -859,7 +875,7 @@ export function CopyTradePanel() {
                             autoFocus
                             value={rename.value}
                             maxLength={32}
-                            aria-label={`Name for ${short(wallet.address)}`}
+                            aria-label={t('copy.nameFor', { address: short(wallet.address) })}
                             className="w-full rounded border border-[#f7d047]/60 bg-transparent px-1 py-0.5 font-sans text-[13px] font-semibold text-white outline-none"
                             onChange={(event) => setRename({ address: wallet.address, value: event.target.value })}
                             onBlur={commitRename}
@@ -877,7 +893,7 @@ export function CopyTradePanel() {
                           <button
                             type="button"
                             className="hit-44 grid h-5 w-5 shrink-0 place-items-center text-[#f7d047]"
-                            aria-label={`Rename ${name}`}
+                            aria-label={t('copy.rename', { name })}
                             onClick={() => setRename({ address: wallet.address, value: wallet.label })}
                           >
                             <PencilIcon size={12} />
@@ -889,12 +905,12 @@ export function CopyTradePanel() {
                         <button
                           type="button"
                           className="hit-44 grid h-5 w-5 shrink-0 place-items-center text-[#8d867c]"
-                          aria-label={`Copy ${short(wallet.address)}`}
+                          aria-label={t('launch.copy', { address: short(wallet.address) })}
                           onClick={() => copyAddress(wallet.address)}
                         >
                           <CopyIcon size={12} />
                         </button>
-                        {copied === wallet.address ? <span className="font-sans text-[10px] text-[#f7d047]">Copied</span> : null}
+                        {copied === wallet.address ? <span className="font-sans text-[10px] text-[#f7d047]">{t('pay.copied')}</span> : null}
                       </div>
                     </div>
                     <span
@@ -902,26 +918,26 @@ export function CopyTradePanel() {
                         wallet.enabled ? 'bg-[#163d28] text-[#6ee7a8]' : 'bg-[#2a2b30] text-[#b5b5b8]'
                       }`}
                     >
-                      {wallet.enabled ? 'Active' : 'Paused'}
+                      {wallet.enabled ? t('launch.active') : t('chatApprove.paused')}
                     </span>
                     <GoldToggle
                       compact
                       pressed={wallet.enabled}
                       disabled={saving}
-                      label={`${name} ${wallet.enabled ? 'on' : 'off'}`}
+                      label={t(wallet.enabled ? 'copy.toggleOn' : 'copy.toggleOff', { name })}
                       onClick={() =>
                         updateWallets(
                           wallets.map((row) =>
                             row.address === wallet.address ? { ...row, enabled: !row.enabled } : row
                           ),
-                          wallet.enabled ? 'Paused.' : 'On.'
+                          wallet.enabled ? t('copy.notePaused') : t('copy.noteOn')
                         )
                       }
                     />
                     <button
                       type="button"
                       className="hit-44 grid h-7 w-5 shrink-0 place-items-center text-[#8d867c]"
-                      aria-label={`Settings for ${name}`}
+                      aria-label={t('copy.settingsFor', { name })}
                       onClick={() => openWallet(wallet)}
                     >
                       <ChevronRightIcon size={16} />
@@ -929,9 +945,9 @@ export function CopyTradePanel() {
                   </div>
                   {figures ? (
                     <div className="mt-3 grid grid-cols-3 gap-1.5 pl-5">
-                      <MiniStat icon={<TokensIcon size={14} />} value={figures.amount} label="Per trade" />
-                      <MiniStat icon={<BarsIcon />} value={figures.range} label="Market cap range" />
-                      <MiniStat icon={<SwapArrowsIcon size={14} />} value={figures.sides} label="Trade types" />
+                      <MiniStat icon={<TokensIcon size={14} />} value={figures.amount} label={t('copy.perTrade')} />
+                      <MiniStat icon={<BarsIcon />} value={figures.range} label={t('copy.mcapRange')} />
+                      <MiniStat icon={<SwapArrowsIcon size={14} />} value={figures.sides} label={t('copy.tradeTypes')} />
                     </div>
                   ) : null}
                 </li>
@@ -957,7 +973,7 @@ export function CopyTradePanel() {
               if (!ok) return;
               formSnapshot.current = null;
               setDefaultsOpen(false);
-              setNote(wasReady ? 'Defaults saved.' : 'Copy trading is saved. It still does not run.');
+              setNote(wasReady ? t('copy.defaultsSaved') : t('copy.savedNotRunning'));
             });
           }}
         />
@@ -974,7 +990,7 @@ export function CopyTradePanel() {
           onSave={async () => {
             const name = sheet.label.replace(/\s+/g, ' ').trim();
             if (!name || [...name].length > 32 || /[\u0000-\u001f\u007f]/.test(sheet.label)) {
-              setError('A wallet name needs 1 to 32 characters.');
+              setError(t('copy.nameLength'));
               return;
             }
             const next = wallets.map((wallet) =>
@@ -983,7 +999,7 @@ export function CopyTradePanel() {
             const ok = await persist(next, false, false, { ...sheet, label: name });
             if (ok) {
               setSheet(null);
-              setNote('Wallet saved.');
+              setNote(t('copy.walletSaved'));
             }
           }}
           onRemove={async () => {
@@ -991,7 +1007,7 @@ export function CopyTradePanel() {
             const ok = await persist(next, false, false);
             if (ok) {
               setSheet(null);
-              setNote('Wallet removed.');
+              setNote(t('copy.walletRemoved'));
             }
           }}
         />
@@ -1042,69 +1058,66 @@ function DefaultsSheet({
   onClose: () => void;
   onSave: () => void;
 }) {
+  const { t } = useLocale();
   return (
-    <SheetFrame label="Default settings" title="Default settings" saving={saving} onClose={onClose}>
-      <p className="mb-0 mt-2 font-sans text-[12px] leading-relaxed text-[#8d867c]">
-        New wallets use these. Change one wallet only when it should differ.
-      </p>
+    <SheetFrame label={t('copy.defaults')} title={t('copy.defaults')} saving={saving} onClose={onClose}>
+      <p className="mb-0 mt-2 font-sans text-[12px] leading-relaxed text-[#8d867c]">{t('copy.defaultsIntro')}</p>
       <Field
-        label="Amount per trade"
-        hint="If a followed wallet buys, Flizy buys this much of the same token."
+        label={t('copy.amountPerTrade')}
+        hint={t('copy.amountHint')}
         value={form.buy}
         onChange={(value) => onPatch({ buy: value })}
       />
       <Field
-        label="Minimum market cap"
-        hint="Skip a trade below this. Empty means no minimum."
+        label={t('copy.minMcap')}
+        hint={t('copy.minMcapHint')}
         value={form.minMcap}
         onChange={(value) => onPatch({ minMcap: value })}
       />
       <Field
-        label="Maximum market cap"
-        hint="Skip a trade above this. Empty means no maximum."
+        label={t('copy.maxMcap')}
+        hint={t('copy.maxMcapHint')}
         value={form.maxMcap}
         onChange={(value) => onPatch({ maxMcap: value })}
       />
       <div className="mt-2 flex items-center justify-between gap-3 py-1">
-        <span className="font-sans text-[13px] text-white">Copy buys</span>
-        <GoldToggle pressed={form.copyBuys} disabled={saving} label="Copy buys" onClick={() => onPatch({ copyBuys: !form.copyBuys })} />
+        <span className="font-sans text-[13px] text-white">{t('copy.copyBuys')}</span>
+        <GoldToggle pressed={form.copyBuys} disabled={saving} label={t('copy.copyBuys')} onClick={() => onPatch({ copyBuys: !form.copyBuys })} />
       </div>
       <div className="flex items-center justify-between gap-3 py-1">
-        <span className="font-sans text-[13px] text-white">Copy sells</span>
+        <span className="font-sans text-[13px] text-white">{t('copy.copySells')}</span>
         <GoldToggle
           pressed={form.copySells}
           disabled={saving}
-          label="Copy sells"
+          label={t('copy.copySells')}
           onClick={() => onPatch({ copySells: !form.copySells })}
         />
       </div>
       <div className="py-2">
-        <p className="m-0 font-sans text-[13px] font-medium text-white">How to sell</p>
+        <p className="m-0 font-sans text-[13px] font-medium text-white">{t('copy.howSell')}</p>
         <Choice
           radio="default-sell"
           checked={form.sellMode === 'percent'}
-          label="Sell same percentage"
-          hint="If they sell half of their position, Flizy sells half of yours."
+          label={t('copy.samePct')}
+          hint={t('copy.samePctHint')}
           onChange={() => onPatch({ sellMode: 'percent' })}
         />
         <Choice
           radio="default-sell"
           checked={form.sellMode === 'fixed'}
-          label="Fixed sell amount"
+          label={t('copy.fixed')}
           onChange={() => onPatch({ sellMode: 'fixed' })}
         />
         {form.sellMode === 'fixed' ? (
-          <Field label="Sell amount" value={form.sellAmount} onChange={(value) => onPatch({ sellAmount: value })} />
+          <Field label={t('copy.sellAmount')} value={form.sellAmount} onChange={(value) => onPatch({ sellAmount: value })} />
         ) : null}
       </div>
-      <h3 className="mb-0 mt-3 font-sans text-[15px] font-semibold text-white">Safety limits</h3>
-      <p className="mb-0 mt-1 font-sans text-[11px] leading-relaxed text-[#8d867c]">
-        A wallet that trades all day cannot spend more than the daily limit.
-      </p>
-      <Field label="Maximum per trade" value={form.maxPerTrade} onChange={(value) => onPatch({ maxPerTrade: value })} />
-      <Field label="Maximum daily spend" value={form.maxDaily} onChange={(value) => onPatch({ maxDaily: value })} />
+      <h3 className="mb-0 mt-3 font-sans text-[15px] font-semibold text-white">{t('copy.safety')}</h3>
+      <p className="mb-0 mt-1 font-sans text-[11px] leading-relaxed text-[#8d867c]">{t('copy.safetyHint')}</p>
+      <Field label={t('copy.maxPerTrade')} value={form.maxPerTrade} onChange={(value) => onPatch({ maxPerTrade: value })} />
+      <Field label={t('copy.maxDaily')} value={form.maxDaily} onChange={(value) => onPatch({ maxDaily: value })} />
       <Field
-        label="Maximum open positions"
+        label={t('copy.maxOpen')}
         value={form.maxOpenPositions}
         onChange={(value) => onPatch({ maxOpenPositions: value })}
       />
@@ -1114,49 +1127,49 @@ function DefaultsSheet({
         aria-expanded={advanced}
         onClick={onAdvanced}
       >
-        {advanced ? 'Hide advanced settings' : 'Advanced settings'}
+        {advanced ? t('copy.hideAdvanced') : t('copy.advanced')}
       </button>
       {advanced ? (
         <div className="border-t border-[#2a2b30] pt-2">
           <Choice
             checked={form.ignoreStablecoins}
-            label="Ignore stablecoins"
+            label={t('copy.ignoreStable')}
             onChange={() => onPatch({ ignoreStablecoins: !form.ignoreStablecoins })}
           />
           <Choice
             checked={form.firstBuyOnly}
-            label="Only copy the first buy"
+            label={t('copy.firstBuy')}
             onChange={() => onPatch({ firstBuyOnly: !form.firstBuyOnly })}
           />
           <Choice
             checked={form.skipLiquidity}
-            label="Skip liquidity adds and removes"
+            label={t('copy.skipLiquidity')}
             onChange={() => onPatch({ skipLiquidity: !form.skipLiquidity })}
           />
-          <Choice checked={form.skipTransfers} label="Skip transfers" onChange={() => onPatch({ skipTransfers: !form.skipTransfers })} />
-          <Choice checked={form.skipFailed} label="Skip failed trades" onChange={() => onPatch({ skipFailed: !form.skipFailed })} />
-          <Field label="Slippage (%)" value={form.slippagePct} onChange={(value) => onPatch({ slippagePct: value })} />
+          <Choice checked={form.skipTransfers} label={t('copy.skipTransfers')} onChange={() => onPatch({ skipTransfers: !form.skipTransfers })} />
+          <Choice checked={form.skipFailed} label={t('copy.skipFailed')} onChange={() => onPatch({ skipFailed: !form.skipFailed })} />
+          <Field label={t('copy.slippage')} value={form.slippagePct} onChange={(value) => onPatch({ slippagePct: value })} />
           <Field
-            label="Max gas (gwei)"
-            hint="Empty means no gas cap."
+            label={t('copy.maxGas')}
+            hint={t('copy.maxGasHint')}
             value={form.maxGasGwei}
             onChange={(value) => onPatch({ maxGasGwei: value })}
           />
-          <Field label="Cooldown (seconds)" value={form.cooldownSec} onChange={(value) => onPatch({ cooldownSec: value })} />
+          <Field label={t('copy.cooldown')} value={form.cooldownSec} onChange={(value) => onPatch({ cooldownSec: value })} />
           <Field
-            label="Minimum token age (minutes)"
+            label={t('copy.minAge')}
             value={form.minTokenAgeMin}
             onChange={(value) => onPatch({ minTokenAgeMin: value })}
           />
           <Field
-            label="Minimum liquidity"
-            hint="Empty means no liquidity floor."
+            label={t('copy.minLiq')}
+            hint={t('copy.minLiqHint')}
             value={form.minLiquidity}
             onChange={(value) => onPatch({ minLiquidity: value })}
           />
           <Field
-            label="Daily cap for one wallet"
-            hint="0 means no cap on how many trades one wallet can cause."
+            label={t('copy.walletCap')}
+            hint={t('copy.walletCapHint')}
             value={form.walletDailyCap}
             onChange={(value) => onPatch({ walletDailyCap: value })}
           />
@@ -1169,9 +1182,9 @@ function DefaultsSheet({
         disabled={saving}
         onClick={onSave}
       >
-        {saving ? 'Saving...' : ready ? 'Save defaults' : 'Start Copy Trading'}
+        {saving ? t('account.backgroundSaving') : ready ? t('copy.saveDefaults') : t('copy.start')}
       </button>
-      <p className="mb-0 mt-3 font-sans text-[11px] leading-relaxed text-[#8d867c]">This does not send a trade.</p>
+      <p className="mb-0 mt-3 font-sans text-[11px] leading-relaxed text-[#8d867c]">{t('copy.noTrade')}</p>
     </SheetFrame>
   );
 }
@@ -1220,9 +1233,9 @@ function Segment({
   );
 }
 
-function figureText(raw: string): string {
+function figureText(t: T, raw: string): string {
   const trimmed = raw.trim();
-  if (!trimmed) return 'Any';
+  if (!trimmed) return t('copy.any');
   const amount = Number(trimmed);
   if (!Number.isFinite(amount)) return trimmed;
   return amount >= 1000 ? formatCompactUsd(amount) : `$${trimmed}`;
@@ -1247,6 +1260,7 @@ function WalletSheet({
   onSave: () => void;
   onRemove: () => void;
 }) {
+  const { t } = useLocale();
   const form = sheet.form;
   const [copied, setCopied] = useState(false);
   function patch(partial: Partial<OverrideForm>) {
@@ -1255,8 +1269,8 @@ function WalletSheet({
 
   return (
     <SheetFrame
-      label={sheet.label || 'Wallet settings'}
-      title={sheet.label || 'Wallet'}
+      label={sheet.label || t('copy.walletSettings')}
+      title={sheet.label || t('nav.wallet')}
       detail={
         <>
           <span className="truncate">{short(sheet.address)}</span>
@@ -1273,7 +1287,7 @@ function WalletSheet({
               );
             }}
           >
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? t('pay.copied') : t('common.copy')}
           </button>
         </>
       }
@@ -1282,13 +1296,13 @@ function WalletSheet({
       onClose={onClose}
     >
       <label className="relative mt-4 grid gap-1">
-        <span className="font-sans text-[12px] font-medium text-white">Name</span>
+        <span className="font-sans text-[12px] font-medium text-white">{t('launch.sortName')}</span>
         <input
           className="w-full rounded-[12px] border border-[#2a2b30] bg-[#0c0c0e] px-3 py-2.5 font-sans text-sm text-white outline-none focus:border-[#f7d047]"
           value={sheet.label}
           maxLength={32}
           autoComplete="off"
-          aria-label="Wallet name"
+          aria-label={t('copy.walletName')}
           onChange={(event) => onChange({ ...sheet, label: event.target.value })}
         />
       </label>
@@ -1298,100 +1312,104 @@ function WalletSheet({
         }`}
       >
         <div className="min-w-0">
-          <p className="m-0 font-sans text-[13px] font-semibold text-white">Copy trading</p>
+          <p className="m-0 font-sans text-[13px] font-semibold text-white">{t('copy.trading')}</p>
           <p className="mb-0 mt-0.5 font-sans text-[11px] text-[#8d867c]">
-            {sheet.enabled ? 'On for this wallet.' : 'Paused for this wallet.'}
+            {sheet.enabled ? t('copy.onWallet') : t('copy.pausedWallet')}
           </p>
         </div>
         <GoldToggle
           pressed={sheet.enabled}
           disabled={saving}
-          label="Copy trading"
+          label={t('copy.trading')}
           onClick={() => onChange({ ...sheet, enabled: !sheet.enabled })}
         />
       </div>
-      <SheetBlock title="Trade amount" hint="How much Flizy uses for each copied buy.">
+      <SheetBlock title={t('copy.tradeAmount')} hint={t('copy.tradeAmountHint')}>
         <Segment
           useDefault={form.useBuy}
-          defaultLabel="Use default"
-          customLabel="Custom"
+          defaultLabel={t('copy.useDefault')}
+          customLabel={t('copy.custom')}
           disabled={saving}
           onPick={(useBuy) => patch({ useBuy })}
         />
         <p className="mb-0 mt-2 font-sans text-[12px] text-[#d5d0c8]">
-          {form.useBuy ? `Using ${figureText(inheritedBuy)}` : form.buy.trim() ? figureText(form.buy) : 'Enter an amount.'}
+          {form.useBuy
+            ? t('copy.using', { amount: figureText(t, inheritedBuy) })
+            : form.buy.trim()
+              ? figureText(t, form.buy)
+              : t('copy.enterAmount')}
         </p>
-        {form.useBuy ? null : <Field label="Custom amount" value={form.buy} onChange={(value) => patch({ buy: value })} />}
+        {form.useBuy ? null : <Field label={t('copy.customAmount')} value={form.buy} onChange={(value) => patch({ buy: value })} />}
       </SheetBlock>
-      <SheetBlock title="Market cap" hint="Only copy a trade inside this range.">
+      <SheetBlock title={t('tokens.marketCap')} hint={t('copy.mcapHint')}>
         <Segment
           useDefault={form.useMcap}
-          defaultLabel="Use default range"
-          customLabel="Custom"
+          defaultLabel={t('copy.useRange')}
+          customLabel={t('copy.custom')}
           disabled={saving}
           onPick={(useMcap) => patch({ useMcap })}
         />
         <p className="mb-0 mt-2 font-sans text-[12px] text-[#d5d0c8]">
-          {form.useMcap ? `${figureText(form.minMcap)} ${RANGE_DASH} ${figureText(form.maxMcap)}` : 'This wallet only.'}
+          {form.useMcap ? `${figureText(t, form.minMcap)} ${RANGE_DASH} ${figureText(t, form.maxMcap)}` : t('copy.thisWallet')}
         </p>
         {form.useMcap ? null : (
           <>
             <Field
-              label="Minimum"
-              hint="Empty means no minimum for this wallet."
+              label={t('copy.minimum')}
+              hint={t('copy.minHint')}
               value={form.minMcap}
               onChange={(value) => patch({ minMcap: value })}
             />
             <Field
-              label="Maximum"
-              hint="Empty means no maximum for this wallet."
+              label={t('copy.maximum')}
+              hint={t('copy.maxHint')}
               value={form.maxMcap}
               onChange={(value) => patch({ maxMcap: value })}
             />
           </>
         )}
       </SheetBlock>
-      <SheetBlock title="What to copy" hint="Buys, sells, or both.">
+      <SheetBlock title={t('copy.whatCopy')} hint={t('copy.whatCopyHint')}>
         <Segment
           useDefault={form.useSides}
-          defaultLabel="Use default buy and sell"
-          customLabel="Custom"
+          defaultLabel={t('copy.useSides')}
+          customLabel={t('copy.custom')}
           disabled={saving}
           onPick={(useSides) => patch({ useSides })}
         />
         <p className="mb-0 mt-2 font-sans text-[12px] text-[#d5d0c8]">
-          {form.useSides ? sidesText(form.copyBuys, form.copySells) : 'This wallet only.'}
+          {form.useSides ? sidesText(t, form.copyBuys, form.copySells) : t('copy.thisWallet')}
         </p>
         {form.useSides ? null : (
           <>
             <div className="mt-2 flex items-center justify-between gap-3">
-              <span className="font-sans text-[13px] text-white">Buy</span>
-              <GoldToggle compact pressed={form.copyBuys} disabled={saving} label="Buy" onClick={() => patch({ copyBuys: !form.copyBuys })} />
+              <span className="font-sans text-[13px] text-white">{t('token.buyShort')}</span>
+              <GoldToggle compact pressed={form.copyBuys} disabled={saving} label={t('token.buyShort')} onClick={() => patch({ copyBuys: !form.copyBuys })} />
             </div>
             <div className="mt-1 flex items-center justify-between gap-3">
-              <span className="font-sans text-[13px] text-white">Sell</span>
+              <span className="font-sans text-[13px] text-white">{t('token.sellShort')}</span>
               <GoldToggle
                 compact
                 pressed={form.copySells}
                 disabled={saving}
-                label="Sell"
+                label={t('token.sellShort')}
                 onClick={() => patch({ copySells: !form.copySells })}
               />
             </div>
           </>
         )}
       </SheetBlock>
-      <SheetBlock title="How to sell" hint="Match their percentage, or sell a fixed amount.">
+      <SheetBlock title={t('copy.howSell')} hint={t('copy.howSellHint')}>
         <Segment
           useDefault={form.useSell}
-          defaultLabel="Use default sell rule"
-          customLabel="Custom"
+          defaultLabel={t('copy.useSell')}
+          customLabel={t('copy.custom')}
           disabled={saving}
           onPick={(useSell) => patch({ useSell })}
         />
         {form.useSell ? (
           <p className="mb-0 mt-2 font-sans text-[12px] text-[#d5d0c8]">
-            {form.sellMode === 'fixed' ? 'Fixed sell amount' : 'Sell same percentage'}
+            {form.sellMode === 'fixed' ? t('copy.fixed') : t('copy.samePct')}
           </p>
         ) : (
           <>
@@ -1404,10 +1422,8 @@ function WalletSheet({
                 form.sellMode === 'percent' ? 'border-[#f7d047] bg-[#1a160f]' : 'border-[#2a2b30]'
               }`}
             >
-              <span className="block font-sans text-[13px] font-semibold text-white">Sell same percentage</span>
-              <span className="mt-0.5 block font-sans text-[11px] leading-snug text-[#8d867c]">
-                If they sell half, Flizy sells half of yours.
-              </span>
+              <span className="block font-sans text-[13px] font-semibold text-white">{t('copy.samePct')}</span>
+              <span className="mt-0.5 block font-sans text-[11px] leading-snug text-[#8d867c]">{t('copy.halfHint')}</span>
             </button>
             <button
               type="button"
@@ -1418,10 +1434,10 @@ function WalletSheet({
                 form.sellMode === 'fixed' ? 'border-[#f7d047] bg-[#1a160f]' : 'border-[#2a2b30]'
               }`}
             >
-              <span className="block font-sans text-[13px] font-semibold text-white">Fixed sell amount</span>
+              <span className="block font-sans text-[13px] font-semibold text-white">{t('copy.fixed')}</span>
             </button>
             {form.sellMode === 'fixed' ? (
-              <Field label="Sell amount" value={form.sellAmount} onChange={(value) => patch({ sellAmount: value })} />
+              <Field label={t('copy.sellAmount')} value={form.sellAmount} onChange={(value) => patch({ sellAmount: value })} />
             ) : null}
           </>
         )}
@@ -1433,7 +1449,7 @@ function WalletSheet({
         disabled={saving}
         onClick={onSave}
       >
-        {saving ? 'Saving...' : 'Save wallet'}
+        {saving ? t('account.backgroundSaving') : t('copy.saveWallet')}
       </button>
       <button
         type="button"
@@ -1441,9 +1457,9 @@ function WalletSheet({
         disabled={saving}
         onClick={onRemove}
       >
-        Remove wallet
+        {t('copy.removeWallet')}
       </button>
-      <p className="mb-0 mt-1 text-center font-sans text-[11px] leading-relaxed text-[#8d867c]">This does not send a trade.</p>
+      <p className="mb-0 mt-1 text-center font-sans text-[11px] leading-relaxed text-[#8d867c]">{t('copy.noTrade')}</p>
     </SheetFrame>
   );
 }

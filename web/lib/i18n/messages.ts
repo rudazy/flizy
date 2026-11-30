@@ -14,11 +14,12 @@ import { walletEn, walletId, type WalletKey } from './wallet.ts';
 import { swapEn, swapId, type SwapKey } from './swap.ts';
 import { businessEn, businessId, type BusinessKey } from './business.ts';
 import { exploreEn, exploreId, type ExploreKey } from './explore.ts';
+import { tradeEn, tradeId, type TradeKey } from './trade.ts';
 
 export type MessageKey = keyof typeof en;
 
 /** Keys Korean and Chinese carry. The rest fall back to English for them. */
-type KoZhKey = Exclude<MessageKey, PayerKey | WalletKey | SwapKey | BusinessKey | ExploreKey>;
+type KoZhKey = Exclude<MessageKey, PayerKey | WalletKey | SwapKey | BusinessKey | ExploreKey | TradeKey>;
 
 const en = {
   // Auth
@@ -110,6 +111,7 @@ const en = {
   ...swapEn,
   ...businessEn,
   ...exploreEn,
+  ...tradeEn,
 } as const;
 
 const ko: Record<KoZhKey, string> = {
@@ -360,6 +362,7 @@ const id: Record<MessageKey, string> = {
   ...swapId,
   ...businessId,
   ...exploreId,
+  ...tradeId,
 };
 
 const TABLE: Record<LocaleCode, Partial<Record<MessageKey, string>>> = {

@@ -23,16 +23,18 @@ describe('copy trade screen', () => {
   });
 
   it('offers paste, defaults, a per-wallet switch, and a sheet rather than a new page', () => {
+    // The words live in the catalog; the panel shows them by key.
+    const words = PANEL + require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'lib', 'i18n', 'trade.ts'), 'utf8');
     assert.match(PANEL, /splitWalletPaste/);
-    assert.match(PANEL, /Add wallets/);
-    assert.match(PANEL, /Edit defaults/);
-    assert.match(PANEL, /Copied wallets/);
-    assert.match(PANEL, /Apply defaults to all/);
-    assert.match(PANEL, /Start Copy Trading/);
-    assert.match(PANEL, /Sell same percentage/);
-    assert.match(PANEL, /Advanced settings/);
+    assert.match(words, /Add wallets/);
+    assert.match(words, /Edit defaults/);
+    assert.match(words, /Copied wallets/);
+    assert.match(words, /Apply defaults to all/);
+    assert.match(words, /Start Copy Trading/);
+    assert.match(words, /Sell same percentage/);
+    assert.match(words, /Advanced settings/);
     assert.match(PANEL, /role="dialog"/);
-    assert.match(PANEL, /Copying does not run yet\. This screen spends nothing\./);
+    assert.match(words, /Copying does not run yet\. This screen spends nothing\./);
     assert.doesNotMatch(PANEL, /href=/);
     assert.doesNotMatch(PANEL, /key === 'Enter'/);
   });

@@ -227,7 +227,10 @@ describe('token trade sheet', () => {
 
   it('does not claim a best price it cannot prove, and uses no blue', () => {
     assert.doesNotMatch(sheet, /best price/i);
-    assert.match(sheet, /Priced from the GIWA pool/);
+    assert.match(sheet, /const pool = venue === 'ammora' \? 'Ammora' : 'GIWA';/);
+    assert.match(sheet, /t\('sheet\.pricedFrom', \{ pool \}\)/);
+    assert.match(fs.readFileSync(path.join(ROOT, 'web/lib/i18n/trade.ts'), 'utf8'), /'sheet\.pricedFrom': 'Priced from the \{pool\} pool',/);
+    assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'web/lib/i18n/trade.ts'), 'utf8'), /best price/i);
     assert.doesNotMatch(sheet, /#1d9bf0|#627eea|text-blue|bg-blue/);
   });
 

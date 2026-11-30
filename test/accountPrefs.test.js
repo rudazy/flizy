@@ -119,6 +119,10 @@ describe('Indonesian', () => {
       'tokens.filter.trending',
       'token.pool',
       'token.chain',
+      'copy.heroTitle',
+      'copy.slippage',
+      'copy.trading',
+      'copy.minimum',
     ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);

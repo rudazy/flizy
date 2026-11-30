@@ -24,16 +24,19 @@ describe('ammora launches view', () => {
   });
 
   it('says what the venue is, and never Verified, Graduated, or a dollar figure', () => {
-    assert.match(ui, /Learn about Ammora/);
-    assert.match(ui, /External venue/);
+    // The words live in the catalog; the screen shows them by key.
+    const words = ui + read('web/lib/i18n/trade.ts');
+    assert.match(words, /Learn about Ammora/);
+    assert.match(words, /External venue/);
     assert.match(ui, /https:\/\/ammora\.org/);
-    assert.match(ui, /Not tradable yet/);
-    assert.match(ui, /Flizy has not reviewed these tokens/);
+    assert.match(words, /Not tradable yet/);
+    assert.match(words, /Flizy has not reviewed these tokens/);
     assert.doesNotMatch(ui, /Verified|Graduated|\$\d|USD/);
     assert.match(ui, /token\.image/);
     assert.match(ui, /onError=\{\(\) => setFailed\(true\)\}/);
-    assert.match(ui, /Price unavailable/);
-    assert.match(ui, /Market cap unavailable/);
+    assert.match(words, /Price unavailable/);
+    assert.match(words, /Market cap unavailable/);
+    assert.doesNotMatch(read('web/lib/i18n/trade.ts'), /Graduated|\$\d|USD/);
   });
 
   it('Trade opens the token page, and Buy there uses the Ammora venue', () => {
