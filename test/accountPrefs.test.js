@@ -125,6 +125,12 @@ describe('Indonesian', () => {
       'copy.minimum',
       'task.status',
       'new.chip.wl',
+      'proj.handlePh',
+      'proj.link.x',
+      'proj.link.telegram',
+      'proj.link.github',
+      'proj.banner',
+      'acct.tab.pin',
     ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);
@@ -149,7 +155,8 @@ describe('Indonesian', () => {
 
 describe('Country', () => {
   it('lists every supported country, searchable, with no default first', () => {
-    assert.match(PREFS, /\[\.\.\.\(query\.trim\(\) \? \[\] : \[null\]\), \.\.\.SITE_PHONE_COUNTRIES\.filter\(\(c\) => matches\(c, query\)\)\]/);
+    assert.match(PREFS, /const rows = SITE_PHONE_COUNTRIES\.map\(/);
+    assert.match(PREFS, /\[\.\.\.\(query\.trim\(\) \? \[\] : \[null\]\), \.\.\.countries\.filter\(\(c\) => matches\(c, query\)\)\]/);
     assert.match(PREFS, /role="listbox"/);
     assert.match(PREFS, /aria-activedescendant=/);
   });

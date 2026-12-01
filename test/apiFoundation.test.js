@@ -437,7 +437,7 @@ describe('routes', () => {
 
   it('shows the Developers section only to an approved platform', () => {
     const page = read('web/app/dashboard/account/page.tsx');
-    assert.match(page, /\.\.\.\(isPlatform \? \[\{ id: 'developers', label: 'Developers' \}\] : \[\]\)/);
+    assert.match(page, /\.\.\.\(isPlatform \? \[\{ id: 'developers', label: t\('acct\.tab\.developers'\) \}\] : \[\]\)/);
     assert.match(page, /\{slide === 'developers' && isPlatform \? <AccountDevelopers \/> : null\}/);
   });
 });

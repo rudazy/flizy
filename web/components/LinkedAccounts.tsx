@@ -8,6 +8,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeroArt, PREF_CARD, PrefHero } from './AccountPrefs';
 import { BrandTile, ConfirmPassword, GhostButton, InfoNote, LinkedChip, brandCard } from './AccountConnections';
+import { useLocale } from './LocaleProvider';
+import type { MessageKey } from '../lib/i18n/messages';
+
+/**
+ * A message under the hero: a key worded at render, so one set on mount still
+ * reads in the language that loads after it, or the server's own text.
+ */
+type Notice = { key: MessageKey; vars?: Record<string, string>; text?: undefined; tone: 'ok' | 'warn' } | { text: string; key?: undefined; vars?: undefined; tone: 'ok' | 'warn' };
 
 type Identity = {
   channel: string;
@@ -31,54 +39,31 @@ const PLATFORMS: Array<{
   { channel: 'x', label: 'X', startHref: '/api/auth/x/start', queryKey: 'x' },
 ];
 
-function callbackMessage(
-  platform: string,
-  status: string
-): { text: string; tone: 'ok' | 'warn' } {
+function callbackMessage(platform: string, status: string): Notice {
   const name = platform === 'x' ? 'X' : platform === 'discord' ? 'Discord' : 'GitHub';
-  const map: Record<string, { text: string; tone: 'ok' | 'warn' }> = {
-    linked: { text: `${name} linked.`, tone: 'ok' },
-    cancelled: { text: `${name} linking was cancelled.`, tone: 'warn' },
-    identity_taken: {
-      text: `That ${name} is already linked to another Flizy account. Unlink it there first.`,
-      tone: 'warn',
-    },
-    already_linked: {
-      text: `This account already has a different ${name} linked. Unlink it first.`,
-      tone: 'warn',
-    },
-    state_invalid: {
-      text: 'That link request expired or did not match. Try again.',
-      tone: 'warn',
-    },
-    exchange_failed: {
-      text: `${name} did not complete the sign in. Try again.`,
-      tone: 'warn',
-    },
-    project_required: {
-      text:
-        'X blocked profile read (API access). Your app settings look fine — Free tier often cannot call /2/users/me. On developer.x.com open the Project → Products / Access and enable a paid tier (e.g. Basic), wait a few minutes, then Link X again.',
-      tone: 'warn',
-    },
-    unauthorized: {
-      text: 'X rejected the app credentials or scopes. Check Client ID/Secret and App permissions, then try again.',
-      tone: 'warn',
-    },
-    rate_limited: { text: 'Too many attempts. Wait a little and try again.', tone: 'warn' },
-    login_required: { text: 'Log in and try again.', tone: 'warn' },
-    unavailable: {
-      text: `${name} linking is not available right now (app credentials missing).`,
-      tone: 'warn',
-    },
-    error: { text: 'Something went wrong. Try again.', tone: 'warn' },
+  const vars = { name };
+  const map: Record<string, Notice> = {
+    linked: { key: 'acct.plat.linked', vars, tone: 'ok' },
+    cancelled: { key: 'acct.plat.cancelled', vars, tone: 'warn' },
+    identity_taken: { key: 'acct.plat.taken', vars, tone: 'warn' },
+    already_linked: { key: 'acct.plat.already', vars, tone: 'warn' },
+    state_invalid: { key: 'acct.plat.expired', tone: 'warn' },
+    exchange_failed: { key: 'acct.plat.exchange', vars, tone: 'warn' },
+    project_required: { key: 'acct.plat.project', tone: 'warn' },
+    unauthorized: { key: 'acct.plat.unauthorized', tone: 'warn' },
+    rate_limited: { key: 'acct.plat.rateLimited', tone: 'warn' },
+    login_required: { key: 'acct.plat.login', tone: 'warn' },
+    unavailable: { key: 'acct.plat.unavailable', vars, tone: 'warn' },
+    error: { key: 'acct.plat.error', tone: 'warn' },
   };
   return map[status] || map.error;
 }
 
 /** Gold seal with a tick, next to a linked platform's name. */
 function VerifiedMark() {
+  const { t } = useLocale();
   return (
-    <svg viewBox="0 0 24 24" aria-label="Verified" role="img" className="h-[20px] w-[20px] shrink-0">
+    <svg viewBox="0 0 24 24" aria-label={t('acct.plat.verifiedMark')} role="img" className="h-[20px] w-[20px] shrink-0">
       <path
         fill="#f7d047"
         d="M12 1.8l2.4 1.7 2.9-.3 1.2 2.7 2.7 1.2-.3 2.9 1.7 2.4-1.7 2.4.3 2.9-2.7 1.2-1.2 2.7-2.9-.3L12 22.2l-2.4-1.7-2.9.3-1.2-2.7-2.7-1.2.3-2.9L1.4 12l1.7-2.4-.3-2.9 2.7-1.2 1.2-2.7 2.9.3z"
@@ -89,9 +74,10 @@ function VerifiedMark() {
 }
 
 export function LinkedAccounts() {
+  const { t } = useLocale();
   const [identities, setIdentities] = useState<Identity[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [unlinking, setUnlinking] = useState<string | null>(null);
   const [password, setPassword] = useState('');
 
@@ -147,7 +133,7 @@ export function LinkedAccounts() {
 
   async function confirmUnlink(channel: string) {
     if (!password) {
-      setNotice({ text: 'Enter your account password to confirm.', tone: 'warn' });
+      setNotice({ key: 'acct.errPassword', tone: 'warn' });
       return;
     }
     setBusy(true);
@@ -159,15 +145,15 @@ export function LinkedAccounts() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setNotice({ text: body.error || 'Could not unlink.', tone: 'warn' });
+        setNotice(typeof body.error === 'string' && body.error ? { text: body.error, tone: 'warn' } : { key: 'acct.errUnlink', tone: 'warn' });
         return;
       }
       setPassword('');
       setUnlinking(null);
-      setNotice({ text: 'Unlinked.', tone: 'ok' });
+      setNotice({ key: 'acct.plat.unlinked', tone: 'ok' });
       await load();
     } catch {
-      setNotice({ text: 'Could not unlink. Try again.', tone: 'warn' });
+      setNotice({ key: 'acct.errUnlinkRetry', tone: 'warn' });
     } finally {
       setBusy(false);
     }
@@ -176,10 +162,10 @@ export function LinkedAccounts() {
   return (
     <section className={PREF_CARD}>
       <PrefHero
-        eyebrow="Platforms"
-        title="Connect your"
-        accent="platforms"
-        text="Link GitHub, Discord, or X so people can send claims to you on that platform."
+        eyebrow={t('acct.plat.eyebrow')}
+        title={t('acct.plat.title')}
+        accent={t('acct.plat.accent')}
+        text={t('acct.plat.text')}
         art={<HeroArt src="/account/platforms-hero.webp" />}
       />
 
@@ -191,12 +177,12 @@ export function LinkedAccounts() {
               notice.tone === 'ok' ? 'border-[#1f4a2c] bg-[#0f2a18] text-[#4ade80]' : 'border-[#5a4a1f] bg-[#16130b] text-sun'
             }`}
           >
-            {notice.text}
+            {notice.key ? t(notice.key, notice.vars) : notice.text}
           </p>
         ) : null}
 
         {identities === null ? (
-          <p className="m-0 px-1 py-4 font-sans text-[13px] text-[#9a958c]">Loading...</p>
+          <p className="m-0 px-1 py-4 font-sans text-[13px] text-[#9a958c]">{t('common.loading')}</p>
         ) : (
           PLATFORMS.map((p) => {
             const row = identities.find((i) => i.channel === p.channel) || null;
@@ -216,7 +202,7 @@ export function LinkedAccounts() {
                       ) : null}
                     </div>
                     <p className={`m-0 mt-1 truncate font-sans text-[15px] ${row ? 'font-medium text-sun' : 'text-[#9a958c]'}`}>
-                      {row ? handle || 'Linked' : 'Not linked'}
+                      {row ? handle || t('acct.linked') : t('acct.notLinked')}
                     </p>
                   </div>
                   {row ? (
@@ -224,23 +210,23 @@ export function LinkedAccounts() {
                     // would be a one-way door: the row would be gone with no way to
                     // put it back. Do not lift this until X linking works again.
                     <GhostButton disabled={busy || p.channel === 'x'} onClick={() => toggleUnlink(p.channel)}>
-                      {unlinking === p.channel ? 'Cancel' : 'Unlink'}
+                      {unlinking === p.channel ? t('common.cancel') : t('acct.unlink')}
                     </GhostButton>
                   ) : p.channel === 'x' ? (
                     <button
                       type="button"
                       disabled
-                      title="X linking is temporarily unavailable"
+                      title={t('acct.plat.xUnavailable')}
                       className="btn-sun inline-flex h-[44px] shrink-0 items-center rounded-[10px] px-5 font-sans text-[14px] font-semibold opacity-50"
                     >
-                      Link X
+                      {t('acct.chat.linkApp', { name: 'X' })}
                     </button>
                   ) : (
                     <a
                       href={p.startHref}
                       className="btn-sun inline-flex h-[44px] shrink-0 items-center rounded-[10px] px-5 font-sans text-[14px] font-semibold no-underline"
                     >
-                      Link {p.label}
+                      {t('acct.chat.linkApp', { name: p.label })}
                     </a>
                   )}
                 </div>
@@ -250,30 +236,28 @@ export function LinkedAccounts() {
                     <PersonGlyph />
                     {handle ? <span className="truncate">{handle}</span> : null}
                     {handle ? <span aria-hidden>·</span> : null}
-                    <span>Verified identity</span>
+                    <span>{t('acct.plat.verifiedIdentity')}</span>
                   </div>
                 ) : null}
 
                 {p.channel === 'x' ? (
                   <div className="mt-3">
                     <InfoNote tone="gold">
-                      {row
-                        ? 'X linking is temporarily disabled, so unlinking is held too - you could not link it back yet. It stays connected until X is available again.'
-                        : 'X linking is temporarily disabled. You can still see it here; GitHub and Discord work.'}
+                      {t(row ? 'acct.plat.xHeld' : 'acct.plat.xOff')}
                     </InfoNote>
                   </div>
                 ) : null}
 
                 {unlinking === p.channel ? (
                   <ConfirmPassword
-                    intro={`Unlinking frees this ${p.label} for another account and stops claims to it here.`}
+                    intro={t('acct.plat.unlinkIntro', { name: p.label })}
                     value={password}
                     onChange={setPassword}
                     onSubmit={() => void confirmUnlink(p.channel)}
                     onCancel={() => toggleUnlink(p.channel)}
                     busy={busy}
-                    confirmLabel={`Confirm unlink ${p.label}`}
-                    busyLabel="Unlinking..."
+                    confirmLabel={t('acct.confirmUnlink', { name: p.label })}
+                    busyLabel={t('acct.unlinking')}
                   />
                 ) : null}
               </div>
@@ -282,7 +266,7 @@ export function LinkedAccounts() {
         )}
 
         <div className="mt-1 border-t border-[#26262a] pt-4">
-          <InfoNote>One identity per platform. Money routes on the platform id, not the handle.</InfoNote>
+          <InfoNote>{t('acct.plat.onePer')}</InfoNote>
         </div>
       </div>
     </section>

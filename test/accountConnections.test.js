@@ -15,6 +15,8 @@ const read = (rel) => fs.readFileSync(path.join(WEB, rel), 'utf8');
 const CONNECT = read('components/AccountConnections.tsx');
 const PLATFORMS = read('components/LinkedAccounts.tsx');
 const PAGE = read('app/dashboard/account/page.tsx');
+// The words live in the catalog; the screens show them by key.
+const TABS = read('lib/i18n/accountTabs.ts');
 
 describe('Chat apps', () => {
   it('unlinking asks for the password in a form, so Enter submits it', () => {
@@ -32,13 +34,15 @@ describe('Platforms', () => {
   it('Link still starts OAuth, and X stays gated both ways', () => {
     assert.match(PLATFORMS, /href=\{p\.startHref\}/);
     assert.match(PLATFORMS, /<GhostButton disabled=\{busy \|\| p\.channel === 'x'\}/);
-    assert.match(PLATFORMS, /disabled\s+title="X linking is temporarily unavailable"/);
+    assert.match(PLATFORMS, /disabled\s+title=\{t\('acct\.plat\.xUnavailable'\)\}/);
+    assert.match(TABS, /'acct\.plat\.xUnavailable': 'X linking is temporarily unavailable',/);
   });
 });
 
 describe('Trusted wallets', () => {
   it('keeps the note on an address that came from chat', () => {
-    assert.match(CONNECT, /This address came from a request in your chat app\. Check it matches who you meant to pay before saving\./);
+    assert.equal((CONNECT.match(/\{t\('acct\.trusted\.fromChat'\)\}/g) || []).length, 2);
+    assert.match(TABS, /'acct\.trusted\.fromChat': 'This address came from a request in your chat app\. Check it matches who you meant to pay before saving\.',/);
     assert.match(PAGE, /fromChat=\{Boolean\(ticket\)\}/);
   });
 
@@ -55,7 +59,7 @@ describe('Trusted wallets', () => {
   });
 
   it('Delete opens a sheet that asks for the password, then deletes that wallet', () => {
-    assert.match(CONNECT, /onClick=\{\(\) => onRemove\(t\.address\)\}\s*aria-haspopup="dialog"/);
+    assert.match(CONNECT, /onClick=\{\(\) => onRemove\(wallet\.address\)\}\s*aria-haspopup="dialog"/);
     assert.match(CONNECT, /\{removing \? \(\s*<WalletPasswordSheet\s*mode="delete"/);
     assert.match(CONNECT, /role="dialog"\s*aria-modal="true"/);
     assert.match(CONNECT, /if \(password && !busy\) onConfirm\(password\);/);

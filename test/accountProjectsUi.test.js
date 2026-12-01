@@ -18,6 +18,11 @@ const CSP = fs.readFileSync(path.join(ROOT, 'web/lib/contentSecurityPolicy.mjs')
 const stripComments = (src) =>
   src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 const CODE = stripComments(SRC);
+// The screen shows its words by key; the English lives in the catalogs.
+const CATALOG = ['projects.ts', 'tasks.ts', 'wallet.ts']
+  .map((file) => fs.readFileSync(path.join(ROOT, 'web/lib/i18n', file), 'utf8'))
+  .join('\n');
+const WORDS = CODE + CATALOG;
 
 function imgSrc() {
   const found = CSP.match(/"img-src ([^"]+)"/);
@@ -47,11 +52,15 @@ describe('account projects layout', () => {
       'Continue',
       'Cancel',
     ]) {
-      assert.ok(CODE.includes(label), label);
+      assert.ok(WORDS.includes(label), label);
     }
-    assert.match(CODE, /My <span className="text-sun">Projects<\/span>/);
-    assert.match(CODE, /Create a <span className="text-sun">Project<\/span>/);
-    assert.match(CODE, /\['Details', 'Team', 'Links', 'Settings', 'Review'\]/);
+    assert.match(CODE, /<Accented text=\{t\('proj\.myProjects'\)\} slot="projects" word=\{t\('proj\.projects'\)\} \/>/);
+    assert.match(CODE, /<Accented text=\{t\('proj\.createTitle'\)\} slot="project" word=\{t\('proj\.projectWord'\)\} \/>/);
+    assert.match(CODE, /<span className="text-sun">\{word\}<\/span>/);
+    assert.match(CATALOG, /'proj\.myProjects': 'My \{projects\}',/);
+    assert.match(CATALOG, /'proj\.createTitle': 'Create a \{project\}',/);
+    assert.match(CODE, /\['proj\.step\.details', 'proj\.step\.team', 'proj\.step\.links', 'proj\.step\.settings', 'proj\.step\.review'\]/);
+    assert.match(CATALOG, /'proj\.step\.details': 'Details',\s*'proj\.step\.team': 'Team',\s*'proj\.step\.links': 'Links',\s*'proj\.step\.settings': 'Settings',\s*'proj\.step\.review': 'Review',/);
     assert.equal(SRC.includes(String.fromCharCode(0x2014)), false);
   });
 
@@ -73,25 +82,31 @@ describe('account projects honesty', () => {
   it('keeps Verified unselected and says how verification happens', () => {
     assert.equal(CODE.match(/aria-checked="true"/g).length, 1);
     assert.match(CODE, /aria-checked="false"/);
-    assert.match(CODE, /stays Standard until Flizy confirms it/);
+    assert.match(CODE, /setStandardNote\('proj\.verifiedNote'\)/);
+    assert.match(CATALOG, /'proj\.verifiedNote':\s*'[^']*stays Standard until Flizy confirms it\.',/);
     assert.match(CODE, /publicMail\('contact'\)/);
   });
 
   it('states the task rules instead of offering controls for them', () => {
-    assert.match(CODE, /There is no participant cap\./);
-    assert.match(CODE, /stays open until the deadline on that task/);
+    assert.match(CODE, /\{t\('proj\.noCap'\)\}/);
+    assert.match(CODE, /\{t\('proj\.goesLiveText'\)\}/);
+    assert.match(CATALOG, /'proj\.noCap': 'There is no participant cap\.',/);
+    assert.match(CATALOG, /'proj\.goesLiveText': '[^']*stays open until the deadline on that task\.',/);
   });
 
   it('does not promise a featured slot or growth figures, and says both images are saved', () => {
-    assert.doesNotMatch(CODE, /get featured/i);
-    assert.doesNotMatch(CODE, /Track growth/);
-    assert.match(CODE, /Both are saved with the project and shown on its page\./);
-    assert.match(CODE, /The page shows the picture and the banner\./);
+    assert.doesNotMatch(WORDS, /get featured/i);
+    assert.doesNotMatch(WORDS, /Track growth/);
+    assert.match(CODE, /subtitle=\{t\('proj\.picSub'\)\}/);
+    assert.match(CODE, /\{t\('proj\.previewNote'\)\}/);
+    assert.match(CATALOG, /'proj\.picSub': 'Both are saved with the project and shown on its page\.',/);
+    assert.match(CATALOG, /'proj\.previewNote':\s*'[^']*The page shows the picture and the banner\./);
   });
 
   it('marks the handle with a link, not the payment @', () => {
     assert.match(CODE, /<FieldIcon>\s*<ChainIcon size=\{\d+\} \/>\s*<\/FieldIcon>\s*<input\s+id="project-handle"/);
-    assert.match(CODE, /flizy\.app\/project\/\{shownHandle \|\| 'handle'\}/);
+    assert.match(CODE, /flizy\.app\/project\/\{shownHandle \|\| t\('proj\.handlePh'\)\}/);
+    assert.match(CATALOG, /'proj\.handlePh': 'handle',/);
   });
 });
 

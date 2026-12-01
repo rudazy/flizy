@@ -134,7 +134,7 @@ describe('wiring', () => {
     assert.match(route, /require\('\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/lib\/rewardsView'\)/);
     assert.ok(route.indexOf("{ status: 401 }") < route.indexOf('loadRewards(getSupabase(), accountId'));
     const page = read('web/app/dashboard/account/page.tsx');
-    assert.match(page, /\{ id: 'rewards', label: 'Rewards' \}/);
+    assert.match(page, /\{ id: 'rewards', label: t\('acct\.tab\.rewards'\) \}/);
     assert.match(page, /\{slide === 'rewards' \? <RewardsPanel \/> : null\}/);
     assert.match(read('web/components/RewardsPanel.tsx'), /fetch\('\/api\/account\/rewards', \{ cache: 'no-store' \}\)/);
   });

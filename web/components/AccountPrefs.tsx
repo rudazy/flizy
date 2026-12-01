@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { CheckIcon, ChevronDownIcon, SearchIcon } from './ExploreIcons';
 import { LOCALES, LOCALE_LABELS, type LocaleCode } from '../lib/locale';
 import { SITE_PHONE_COUNTRIES, countryByIso, countryFlag } from '../lib/phoneFormat';
+import { useLocale } from './LocaleProvider';
 
 /**
  * Account preference slides: Language and Country, and the hero card that
@@ -245,12 +246,37 @@ export function LanguagePanel({
 // Country
 // ---------------------------------------------------------------------------
 
-type CountryChoice = { iso: string; name: string; dial: string };
+/** `name` is shown; `english` is the stored name, which a search also matches. */
+type CountryChoice = { iso: string; name: string; english: string; dial: string };
 
 function matches(country: CountryChoice, query: string): boolean {
   const q = query.trim().toLowerCase().replace(/^\+/, '');
   if (!q) return true;
-  return country.name.toLowerCase().includes(q) || country.iso.toLowerCase() === q || country.dial.startsWith(q);
+  return (
+    country.name.toLowerCase().includes(q) ||
+    country.english.toLowerCase().includes(q) ||
+    country.iso.toLowerCase() === q ||
+    country.dial.startsWith(q)
+  );
+}
+
+/**
+ * Every country in the reader's language, in that language's order. English
+ * keeps the names and order of lib/phoneFormat.ts; another language takes the
+ * browser's own name for the region, or the English when it has none.
+ */
+function localCountries(locale: LocaleCode): CountryChoice[] {
+  const rows = SITE_PHONE_COUNTRIES.map((c) => ({ ...c, english: c.name }));
+  if (locale === 'en') return rows;
+  let names: Intl.DisplayNames | null = null;
+  try {
+    names = new Intl.DisplayNames([locale], { type: 'region' });
+  } catch {
+    return rows;
+  }
+  return rows
+    .map((c) => ({ ...c, name: names?.of(c.iso) || c.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
 }
 
 export function CountryPanel({
@@ -275,12 +301,14 @@ export function CountryPanel({
   const search = useRef<HTMLInputElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const wrap = useRef<HTMLDivElement | null>(null);
+  const { t, locale } = useLocale();
+  const countries = useMemo(() => localCountries(locale), [locale]);
 
-  const picked = value ? countryByIso(value) : null;
+  const picked = value && countryByIso(value) ? countries.find((c) => c.iso === value) || null : null;
   // "No default" first, then every country the query matches.
   const options = useMemo<Array<CountryChoice | null>>(
-    () => [...(query.trim() ? [] : [null]), ...SITE_PHONE_COUNTRIES.filter((c) => matches(c, query))],
-    [query]
+    () => [...(query.trim() ? [] : [null]), ...countries.filter((c) => matches(c, query))],
+    [query, countries]
   );
 
   useEffect(() => {
@@ -329,10 +357,10 @@ export function CountryPanel({
   return (
     <section className={PREF_CARD}>
       <PrefHero
-        eyebrow="Country"
-        title="Your"
-        accent="country"
-        text="Pick one country. Chat will add its code when you type a local number. Skip it and chat will ask. You can change it anytime."
+        eyebrow={t('acct.tab.country')}
+        title={t('acct.country.title')}
+        accent={t('acct.country.accent')}
+        text={t('acct.country.text')}
         art={<HeroArt src="/account/country-globe.webp" />}
       />
       <div className="h-px bg-[linear-gradient(90deg,transparent,rgba(247,208,71,0.28),transparent)]" />
@@ -345,7 +373,7 @@ export function CountryPanel({
       >
         <div ref={wrap} className="relative grid gap-2">
           <span id={`${listId}-label`} className="font-mono text-[10.5px] font-medium uppercase tracking-[0.22em] text-[#b7b1a8]">
-            Country
+            {t('acct.tab.country')}
           </span>
           <button
             ref={trigger}
@@ -365,9 +393,9 @@ export function CountryPanel({
                   {picked.name} <span className="text-[#b7b1a8]">(+{picked.dial})</span>
                 </>
               ) : value ? (
-                `Saved country ${value}`
+                t('acct.country.saved', { iso: value })
               ) : (
-                <span className="text-[#9a958c]">No default country</span>
+                <span className="text-[#9a958c]">{t('acct.country.none')}</span>
               )}
             </span>
             <ChevronDownIcon size={18} className={`shrink-0 text-[#d9d4ca] transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -389,15 +417,15 @@ export function CountryPanel({
                   aria-expanded
                   aria-controls={listId}
                   aria-activedescendant={options.length ? `${listId}-opt-${active}` : undefined}
-                  aria-label="Search countries or codes"
-                  placeholder="Search country or +code"
+                  aria-label={t('acct.country.searchAria')}
+                  placeholder={t('acct.country.searchPh')}
                   autoComplete="off"
                   className="min-w-0 flex-1 bg-transparent font-sans text-[14px] text-white outline-none placeholder:text-[#77736b]"
                 />
               </label>
-              <ul id={listId} role="listbox" aria-label="Countries" className="m-0 max-h-[300px] list-none overflow-y-auto p-1.5">
+              <ul id={listId} role="listbox" aria-label={t('acct.country.listAria')} className="m-0 max-h-[300px] list-none overflow-y-auto p-1.5">
                 {options.length === 0 ? (
-                  <li className="px-3 py-4 font-sans text-[13px] text-[#9a958c]">No country matches that.</li>
+                  <li className="px-3 py-4 font-sans text-[13px] text-[#9a958c]">{t('acct.country.noMatch')}</li>
                 ) : (
                   options.map((option, i) => {
                     const iso = option?.iso ?? '';
@@ -418,7 +446,7 @@ export function CountryPanel({
                         ) : (
                           <span className="h-[22px] w-[30px] shrink-0 rounded-[6px] border border-dashed border-[#3a3a3e]" aria-hidden />
                         )}
-                        <span className="min-w-0 flex-1 truncate font-sans text-[14px] text-white">{option ? option.name : 'No default country'}</span>
+                        <span className="min-w-0 flex-1 truncate font-sans text-[14px] text-white">{option ? option.name : t('acct.country.none')}</span>
                         {option ? <span className="shrink-0 font-mono text-[12px] text-[#9a958c]">+{option.dial}</span> : null}
                         {selected ? <CheckIcon size={14} strokeWidth={3} className="shrink-0 text-sun" /> : <span className="w-[14px] shrink-0" />}
                       </li>
@@ -435,11 +463,8 @@ export function CountryPanel({
             <PhoneGlyph />
           </span>
           <div className="grid gap-1.5">
-            <p className="m-0 font-mono text-[10.5px] font-medium uppercase tracking-[0.22em] text-[#9a958c]">Example</p>
-            <p className="m-0 font-sans text-[13px] leading-[1.6] text-[#d9d4ca]">
-              Korea, then 10 1234 5678, is sent as +82 10 1234 5678. A send still shows the full number and waits for
-              confirm. A request still asks, because it is created immediately.
-            </p>
+            <p className="m-0 font-mono text-[10.5px] font-medium uppercase tracking-[0.22em] text-[#9a958c]">{t('acct.country.example')}</p>
+            <p className="m-0 font-sans text-[13px] leading-[1.6] text-[#d9d4ca]">{t('acct.country.exampleText')}</p>
           </div>
         </div>
 
@@ -448,7 +473,7 @@ export function CountryPanel({
           disabled={saving || value === saved}
           className="btn-sun h-[50px] w-full rounded-[12px] font-sans text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {saving ? 'Saving' : value ? 'Save' : saved ? 'Clear country' : 'Save'}
+          {t(saving ? 'acct.country.saving' : value ? 'acct.country.save' : saved ? 'acct.country.clear' : 'acct.country.save')}
         </button>
       </form>
     </section>

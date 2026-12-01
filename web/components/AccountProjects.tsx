@@ -9,6 +9,9 @@ import { publicMail } from '../lib/publicMail';
 import { VerifiedBadge } from './VerifiedBadge';
 import { ProjectAvatar, projectLetters } from './ProjectAvatar';
 import { shrinkProjectBanner, shrinkProjectImage } from '../lib/projectImage';
+import { useLocale } from './LocaleProvider';
+import { localImageError, localLinkLabel } from '../lib/i18n/projectWords';
+import type { MessageKey } from '../lib/i18n/messages';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -60,11 +63,14 @@ type ProjectCard = {
 
 type LinkDraft = { id: number; kind: string; url: string };
 
+/** A blocked handle carries the server's own reason, or the key of a reason this screen words itself. */
 type HandleState =
   | { kind: 'idle' }
   | { kind: 'checking' }
   | { kind: 'available' }
-  | { kind: 'blocked'; reason: string };
+  | { kind: 'blocked'; reason: string; key: MessageKey | null };
+
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
 
 type StepCheck = 1 | 3 | 'all';
 
@@ -73,15 +79,17 @@ const DESCRIPTION_MAX = 300;
 /** Same ceiling the server enforces in MAX_PROJECTS_PER_ACCOUNT. */
 const PROJECT_CAP = 5;
 
-export const LINK_KINDS: Array<[string, string]> = [
-  ['website', 'Website'],
-  ['x', 'X'],
-  ['telegram', 'Telegram'],
-  ['docs', 'Docs'],
-  ['github', 'GitHub'],
-  ['custom', 'Other'],
+/** The link types offered, with the word each is listed under. */
+export const LINK_KINDS: Array<[string, MessageKey]> = [
+  ['website', 'proj.link.website'],
+  ['x', 'proj.link.x'],
+  ['telegram', 'proj.link.telegram'],
+  ['docs', 'proj.link.docs'],
+  ['github', 'proj.link.github'],
+  ['custom', 'proj.link.custom'],
 ];
 
+/** The label saved with each link. Stored in English; screens show it through localLinkLabel. */
 export const LINK_LABEL: Record<string, string> = {
   website: 'Website',
   x: 'X',
@@ -91,13 +99,13 @@ export const LINK_LABEL: Record<string, string> = {
   custom: 'Link',
 };
 
-const STEPS = ['Details', 'Team', 'Links', 'Settings', 'Review'] as const;
+const STEPS: MessageKey[] = ['proj.step.details', 'proj.step.team', 'proj.step.links', 'proj.step.settings', 'proj.step.review'];
 const VERIFY_MAIL = `mailto:${publicMail('contact').address}?subject=${encodeURIComponent('Verify a Flizy project')}`;
 
 const FEATURES = [
-  { kind: 'page', title: 'Custom page', line: 'Your brand, your rules' },
-  { kind: 'tasks', title: 'Create tasks', line: 'Engage your community' },
-  { kind: 'activity', title: 'Track activity', line: 'See your impact' },
+  { kind: 'page', title: 'proj.feat.page', line: 'proj.feat.pageLine' },
+  { kind: 'tasks', title: 'proj.feat.tasks', line: 'proj.feat.tasksLine' },
+  { kind: 'activity', title: 'proj.feat.activity', line: 'proj.feat.activityLine' },
 ] as const;
 
 /** Surfaces on this slide: a near-black lift, a hairline, small corners. */
@@ -123,31 +131,32 @@ const CREATE_ART =
 const EMPTY_ART =
   'pointer-events-none h-[150px] w-[240px] select-none [mask-image:radial-gradient(closest-side,#000_74%,transparent)]';
 
-function activeLine(count: number | undefined, total?: number): string | null {
+function activeLine(count: number | undefined, total: number | undefined, t: T): string | null {
   if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) return null;
   const n = Math.floor(count);
-  const live = n === 0 ? 'No active tasks' : n === 1 ? '1 active task' : `${n} active tasks`;
+  const live = n === 0 ? t('proj.noActive') : n === 1 ? t('proj.oneActive') : t('proj.manyActive', { n: String(n) });
   if (typeof total !== 'number' || !Number.isFinite(total) || total <= 0) return live;
-  return `${live} · ${total} ${total === 1 ? 'task' : 'tasks'} in all`;
+  return total === 1 ? t('proj.inAllOne', { live }) : t('proj.inAllMany', { live, n: String(total) });
 }
 
-function handleFormat(error: string): string {
-  if (error.includes('at least 3')) return 'Use at least 3 characters.';
-  if (error.includes('at most')) return 'Use at most 24 characters.';
-  if (error.includes('required')) return 'Choose a project handle.';
-  return 'Start with a letter. Use only letters and numbers.';
+/** validateUsername's error, as the key for what to tell the person. */
+function handleFormat(error: string): MessageKey {
+  if (error.includes('at least 3')) return 'proj.handleMin';
+  if (error.includes('at most')) return 'proj.handleMax';
+  if (error.includes('required')) return 'proj.errHandle';
+  return 'proj.handleChars';
 }
 
-function linkIssue(rows: LinkDraft[]): string {
+function linkIssue(rows: LinkDraft[]): MessageKey | '' {
   let kept = 0;
   for (const row of rows) {
     const url = row.url.trim();
     if (!url) continue;
-    if (!/^https:\/\//i.test(url)) return 'Links must start with https.';
-    if (url.length > 2000) return 'That link is too long.';
+    if (!/^https:\/\//i.test(url)) return 'proj.errHttps';
+    if (url.length > 2000) return 'proj.errLong';
     kept += 1;
   }
-  if (kept > 20) return 'That is too many links.';
+  if (kept > 20) return 'proj.errMany';
   return '';
 }
 
@@ -207,11 +216,13 @@ function isPreview(url: string): boolean {
 
 export function AccountProjects() {
   const { data } = useDashboard();
+  const { t, locale } = useLocale();
   const username = data?.account.username || '';
 
   const [projects, setProjects] = useState<ProjectCard[] | null>(null);
   const [canCreate, setCanCreate] = useState(false);
-  const [loadError, setLoadError] = useState('');
+  /** A flag, worded at render in the reader's language, so a language change needs no reload. */
+  const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
 
   const [creating, setCreating] = useState(false);
@@ -222,9 +233,9 @@ export function AccountProjects() {
   const [links, setLinks] = useState<LinkDraft[]>([]);
   const [nextLinkId, setNextLinkId] = useState(1);
   const [handleState, setHandleState] = useState<HandleState>({ kind: 'idle' });
-  const [teamNote, setTeamNote] = useState('');
-  const [standardNote, setStandardNote] = useState('');
-  const [visibilityNote, setVisibilityNote] = useState('');
+  const [teamNote, setTeamNote] = useState<MessageKey | ''>('');
+  const [standardNote, setStandardNote] = useState<MessageKey | ''>('');
+  const [visibilityNote, setVisibilityNote] = useState<MessageKey | ''>('');
   const [bannerUrl, setBannerUrl] = useState('');
   const [pictureUrl, setPictureUrl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -245,17 +256,17 @@ export function AccountProjects() {
         if (!parsed) {
           setProjects([]);
           setCanCreate(false);
-          setLoadError('Could not load projects.');
+          setLoadError(true);
           return;
         }
         setProjects(parsed.projects);
         setCanCreate(parsed.canCreate);
-        setLoadError('');
+        setLoadError(false);
       } catch {
         if (!cancelled) {
           setProjects([]);
           setCanCreate(false);
-          setLoadError('Could not load projects.');
+          setLoadError(true);
         }
       }
     })();
@@ -272,7 +283,7 @@ export function AccountProjects() {
     }
     const check = validateUsername(raw);
     if (!check.ok) {
-      setHandleState({ kind: 'blocked', reason: handleFormat(check.error) });
+      setHandleState({ kind: 'blocked', reason: '', key: handleFormat(check.error) });
       return;
     }
     setHandleState({ kind: 'checking' });
@@ -291,16 +302,14 @@ export function AccountProjects() {
             setHandleState({ kind: 'available' });
             return;
           }
-          const reason =
-            typeof body.reason === 'string' && body.reason
-              ? body.reason
-              : 'That username is not available. Please choose another.';
-          setHandleState({
-            kind: 'blocked',
-            reason: res.ok ? reason : 'Could not check that handle.',
-          });
+          const reason = typeof body.reason === 'string' && body.reason ? body.reason : '';
+          setHandleState(
+            res.ok
+              ? { kind: 'blocked', reason, key: reason ? null : 'proj.handleTaken' }
+              : { kind: 'blocked', reason: '', key: 'proj.handleCheck' }
+          );
         } catch {
-          if (!cancelled) setHandleState({ kind: 'blocked', reason: 'Could not check that handle.' });
+          if (!cancelled) setHandleState({ kind: 'blocked', reason: '', key: 'proj.handleCheck' });
         }
       })();
     }, 300);
@@ -316,16 +325,19 @@ export function AccountProjects() {
     document.getElementById('project-form-error')?.scrollIntoView({ block: 'center' });
   }, [error, step]);
 
+  /** Why a blocked handle is blocked, in the reader's language unless the server said. */
+  const blockedReason = handleState.kind === 'blocked' ? (handleState.key ? t(handleState.key) : handleState.reason) : '';
+
   function detailIssue(): string {
     const nameTrim = name.trim();
-    if (nameTrim.length < 2) return 'Project name must be at least 2 characters.';
-    if (nameTrim.length > NAME_MAX) return `Project name must be at most ${NAME_MAX} characters.`;
-    if (handleState.kind === 'idle') return 'Choose a project handle.';
-    if (handleState.kind === 'checking') return 'Checking that handle.';
-    if (handleState.kind === 'blocked') return handleState.reason;
+    if (nameTrim.length < 2) return t('proj.errNameMin');
+    if (nameTrim.length > NAME_MAX) return t('proj.errNameMax', { n: String(NAME_MAX) });
+    if (handleState.kind === 'idle') return t('proj.errHandle');
+    if (handleState.kind === 'checking') return t('proj.errChecking');
+    if (handleState.kind === 'blocked') return blockedReason;
     const desc = description.trim();
-    if (!desc) return 'Add a short description.';
-    if (desc.length > DESCRIPTION_MAX) return `Keep the description to ${DESCRIPTION_MAX} characters.`;
+    if (!desc) return t('proj.errDescription');
+    if (desc.length > DESCRIPTION_MAX) return t('proj.errDescMax', { n: String(DESCRIPTION_MAX) });
     return '';
   }
 
@@ -335,8 +347,8 @@ export function AccountProjects() {
       if (message) return { step: 1, message };
     }
     if (which === 3 || which === 'all') {
-      const message = linkIssue(links);
-      if (message) return { step: 3, message };
+      const key = linkIssue(links);
+      if (key) return { step: 3, message: t(key) };
     }
     return null;
   }
@@ -368,7 +380,7 @@ export function AccountProjects() {
       if (which === 'banner') setBannerUrl(url);
       else setPictureUrl(url);
     } catch (err) {
-      if (draft === draftRef.current) setError(err instanceof Error ? err.message : 'Could not read that image.');
+      if (draft === draftRef.current) setError(localImageError(err, t));
     }
   }
 
@@ -419,7 +431,7 @@ export function AccountProjects() {
         error?: unknown;
       };
       if (!res.ok || typeof body.id !== 'string') {
-        setError(typeof body.error === 'string' ? body.error : 'Could not create that project.');
+        setError(typeof body.error === 'string' ? body.error : t('proj.errCreate'));
         return;
       }
       const created: ProjectCard = {
@@ -435,7 +447,7 @@ export function AccountProjects() {
       setProjects((prev) => [...(prev ?? []), created]);
       close();
     } catch {
-      setError('Could not create that project.');
+      setError(t('proj.errCreate'));
     } finally {
       setBusy(false);
     }
@@ -466,21 +478,21 @@ export function AccountProjects() {
     const owned = projects === null ? null : projects.filter((p) => p.role === 'owner').length;
     const atCap = (owned ?? 0) >= PROJECT_CAP;
     return (
-      <div className="grid w-full gap-[13px]">
+      <div className="grid w-full gap-[13px]" lang={locale}>
         <WorkspaceHero count={owned} />
         {projects === null ? (
-          <p className="m-0 px-[2px] font-sans text-[10px] text-[#8f8f8f]">Loading projects.</p>
+          <p className="m-0 px-[2px] font-sans text-[10px] text-[#8f8f8f]">{t('proj.loadingList')}</p>
         ) : loadError ? (
           <section className={`${CARD} grid justify-items-start gap-[10px] p-[13px]`}>
             <p className="m-0 font-sans text-[10px] text-[#e0b070]" role="alert">
-              {loadError}
+              {t('proj.errLoadList')}
             </p>
             <button
               type="button"
               className="hit-y-44 h-[30px] rounded-[5px] border border-[#383838] px-[12px] font-sans text-[10px] text-[#f5f5f5] transition-colors hover:border-[#4c4c4c]"
               onClick={() => setReload((n) => n + 1)}
             >
-              Try again
+              {t('common.tryAgain')}
             </button>
           </section>
         ) : projects.length === 0 ? (
@@ -489,7 +501,7 @@ export function AccountProjects() {
           <section className={CARD}>
             <ul className="m-0 list-none p-0">
               {projects.map((project) => {
-                const line = activeLine(project.activeTasks, project.totalTasks);
+                const line = activeLine(project.activeTasks, project.totalTasks, t);
                 return (
                   <li key={project.id} className="border-b border-[#1f1f1f]">
                     <Link
@@ -522,7 +534,7 @@ export function AccountProjects() {
                         className="hit-y-44 inline-flex h-[32px] items-center gap-[5px] font-sans text-[9.5px] text-[#8f8f8f] no-underline transition-colors hover:text-[#f5f5f5]"
                       >
                         <PlusIcon size={10} />
-                        New task
+                        {t('proj.newTask')}
                       </Link>
                     </div>
                   </li>
@@ -531,11 +543,11 @@ export function AccountProjects() {
             </ul>
             <div className="flex justify-center px-[13px] pb-[16px] pt-[16px]">
               {atCap ? (
-                <p className="m-0 font-sans text-[10px] text-[#8f8f8f]">An account can have {PROJECT_CAP} projects.</p>
+                <p className="m-0 font-sans text-[10px] text-[#8f8f8f]">{t('proj.atCap', { n: String(PROJECT_CAP) })}</p>
               ) : canCreate ? (
                 <CreateProjectButton onClick={openCreate} />
               ) : (
-                <p className="m-0 font-sans text-[10px] text-[#8f8f8f]">This account cannot create a project.</p>
+                <p className="m-0 font-sans text-[10px] text-[#8f8f8f]">{t('proj.cannotCreate')}</p>
               )}
             </div>
           </section>
@@ -548,27 +560,27 @@ export function AccountProjects() {
   const shownHandle = handle.trim();
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid w-full">
-      <nav aria-label="Breadcrumb" className="-mt-[5px] flex h-[18px] items-center font-sans text-[11px] leading-none">
+    <form onSubmit={onSubmit} noValidate className="grid w-full" lang={locale}>
+      <nav aria-label={t('proj.breadcrumb')} className="-mt-[5px] flex h-[18px] items-center font-sans text-[11px] leading-none">
         <button
           type="button"
           onClick={close}
           className="hit-y-44 inline-flex items-center gap-[6px] text-[#7c7c7c] transition-colors hover:text-[#f5f5f5]"
         >
           <ArrowLeftIcon size={13} />
-          Back
+          {t('pay.back')}
         </button>
         <span aria-hidden className="mx-[9.5px] text-[#5f5f5f]">
           /
         </span>
         <button type="button" onClick={close} className="hit-y-44 text-[#7c7c7c] transition-colors hover:text-[#f5f5f5]">
-          Projects
+          {t('proj.projects')}
         </button>
         <span aria-hidden className="mx-[9.5px] text-[#5f5f5f]">
           /
         </span>
         <span className="text-[#f5f5f5]" aria-current="page">
-          Create project
+          {t('proj.create')}
         </span>
       </nav>
 
@@ -587,13 +599,13 @@ export function AccountProjects() {
         />
         <div className="relative px-[17px] pt-[16px]">
           <p className="m-0 font-sans text-[8px] font-medium uppercase leading-none tracking-[0.15em] text-sun">
-            New project
+            {t('proj.newProject')}
           </p>
           <h2 className="m-0 mt-[11px] font-sans text-[26px] font-bold leading-none text-[#f5f5f5]">
-            Create a <span className="text-sun">Project</span>
+            <Accented text={t('proj.createTitle')} slot="project" word={t('proj.projectWord')} />
           </h2>
           <p className="m-0 mt-[8px] max-w-[222px] font-sans text-[11px] leading-[14px] text-[#9a9a9a]">
-            Launch your project page, create tasks, and grow your community.
+            {t('proj.createText')}
           </p>
         </div>
       </header>
@@ -603,10 +615,10 @@ export function AccountProjects() {
       <div className="grid gap-[8px]">
         {step === 1 ? (
           <>
-            <SectionCard n={1} title="Basic information" subtitle="Tell us about your project.">
+            <SectionCard n={1} title={t('proj.basicTitle')} subtitle={t('proj.basicSub')}>
               <div className="mt-[11.5px] grid px-[2.5px]">
                 <FieldLabel htmlFor="project-name" extra={<Counter value={name.length} max={NAME_MAX} />}>
-                  Project name <Required />
+                  {t('proj.name')} <Required />
                 </FieldLabel>
                 <div className="relative mt-[5px]">
                   <FieldIcon>
@@ -620,7 +632,7 @@ export function AccountProjects() {
                       setName(e.target.value.slice(0, NAME_MAX));
                       setError('');
                     }}
-                    placeholder="Enter project name"
+                    placeholder={t('proj.namePh')}
                     maxLength={NAME_MAX}
                     autoComplete="off"
                   />
@@ -628,7 +640,7 @@ export function AccountProjects() {
 
                 <div className="mt-[11px]">
                   <FieldLabel htmlFor="project-handle">
-                    Project handle <Required />
+                    {t('proj.handle')} <Required />
                   </FieldLabel>
                 </div>
                 <div className="relative mt-[5px]">
@@ -643,7 +655,7 @@ export function AccountProjects() {
                       setHandle(e.target.value.replace(/^@+/, '').toLowerCase().slice(0, 24));
                       setError('');
                     }}
-                    placeholder="handle"
+                    placeholder={t('proj.handlePh')}
                     maxLength={24}
                     autoCapitalize="off"
                     autoCorrect="off"
@@ -657,11 +669,11 @@ export function AccountProjects() {
                       <span className="flex h-[10px] w-[10px] items-center justify-center rounded-full bg-[#2fd27a] text-[#0b0b0b]">
                         <CheckIcon size={7} strokeWidth={3.2} />
                       </span>
-                      Available
+                      {t('proj.available')}
                     </span>
                   ) : handleState.kind === 'checking' ? (
                     <span className="pointer-events-none absolute right-[11px] top-1/2 -translate-y-1/2 font-sans text-[9.5px] text-[#8f8f8f]">
-                      Checking
+                      {t('proj.checking')}
                     </span>
                   ) : null}
                 </div>
@@ -671,11 +683,11 @@ export function AccountProjects() {
                   aria-live="polite"
                 >
                   {handleState.kind === 'blocked' ? (
-                    <span className="mb-[2px] block text-[#e0b070]">{handleState.reason}</span>
+                    <span className="mb-[2px] block text-[#e0b070]">{blockedReason}</span>
                   ) : null}
-                  Your project link:{' '}
+                  {t('proj.yourLink')}{' '}
                   <span className="font-mono text-[8.5px] text-sun">
-                    flizy.app/project/{shownHandle || 'handle'}
+                    flizy.app/project/{shownHandle || t('proj.handlePh')}
                   </span>
                 </p>
 
@@ -684,7 +696,7 @@ export function AccountProjects() {
                     htmlFor="project-description"
                     extra={<Counter value={description.length} max={DESCRIPTION_MAX} />}
                   >
-                    Description <Required />
+                    {t('proj.description')} <Required />
                   </FieldLabel>
                 </div>
                 <div className="relative mt-[5px]">
@@ -699,7 +711,7 @@ export function AccountProjects() {
                       setDescription(e.target.value.slice(0, DESCRIPTION_MAX));
                       setError('');
                     }}
-                    placeholder="What this project is, in a sentence or two."
+                    placeholder={t('proj.descPh')}
                     maxLength={DESCRIPTION_MAX}
                     rows={3}
                   />
@@ -709,18 +721,18 @@ export function AccountProjects() {
 
             <SectionCard
               n={2}
-              title="Picture and banner"
-              subtitle="Both are saved with the project and shown on its page."
+              title={t('proj.picTitle')}
+              subtitle={t('proj.picSub')}
               tight
             >
               <div className="mt-[9.5px] grid gap-[6.5px] min-[420px]:grid-cols-[174.5fr_205fr]">
                 <div className={`${INSET} px-[10px] pb-[8.5px] pt-[9px]`}>
-                  <p className="m-0 font-sans text-[9.5px] leading-[12px] text-[#f5f5f5]">Profile picture</p>
-                  <p className="m-0 mt-[1.5px] font-sans text-[8.5px] leading-[11px] text-[#8f8f8f]">Square image (1:1)</p>
+                  <p className="m-0 font-sans text-[9.5px] leading-[12px] text-[#f5f5f5]">{t('proj.picture')}</p>
+                  <p className="m-0 mt-[1.5px] font-sans text-[8.5px] leading-[11px] text-[#8f8f8f]">{t('proj.square')}</p>
                   <div className="mt-[5px] flex items-center gap-[7px]">
                     <div className="h-[69px] w-[69px] shrink-0 overflow-hidden rounded-[7px] border border-[#6b5a35] bg-[#14110b]">
                       {isPreview(pictureUrl) ? (
-                        <img src={pictureUrl} alt="Project picture preview" className="h-full w-full object-cover" />
+                        <img src={pictureUrl} alt={t('proj.picPreview')} className="h-full w-full object-cover" />
                       ) : (
                         <Image
                           src="/projects/picture-placeholder.webp"
@@ -733,18 +745,18 @@ export function AccountProjects() {
                       )}
                     </div>
                     <ImageDrop
-                      title="Upload image"
+                      title={t('proj.uploadImage')}
                       onFile={(file) => void onPickImage(file, 'picture')}
                     />
                   </div>
                 </div>
                 <div className={`${INSET} px-[10px] pb-[8.5px] pt-[9px]`}>
-                  <p className="m-0 font-sans text-[9.5px] leading-[12px] text-[#f5f5f5]">Banner image</p>
-                  <p className="m-0 mt-[1.5px] font-sans text-[8.5px] leading-[11px] text-[#8f8f8f]">Cropped to 1200 by 630</p>
+                  <p className="m-0 font-sans text-[9.5px] leading-[12px] text-[#f5f5f5]">{t('proj.bannerImage')}</p>
+                  <p className="m-0 mt-[1.5px] font-sans text-[8.5px] leading-[11px] text-[#8f8f8f]">{t('proj.cropped')}</p>
                   <div className="mt-[5px] flex items-center gap-[5.5px]">
                     <div className="h-[72.5px] min-w-0 flex-1 overflow-hidden rounded-[5px] border border-[#3d3c3a] bg-[#14110b]">
                       {isPreview(bannerUrl) ? (
-                        <img src={bannerUrl} alt="Project banner preview" className="h-full w-full object-cover" />
+                        <img src={bannerUrl} alt={t('proj.bannerPreview')} className="h-full w-full object-cover" />
                       ) : (
                         <Image
                           src="/projects/banner-placeholder.webp"
@@ -757,7 +769,7 @@ export function AccountProjects() {
                       )}
                     </div>
                     <ImageDrop
-                      title="Upload banner"
+                      title={t('proj.uploadBanner')}
                       onFile={(file) => void onPickImage(file, 'banner')}
                     />
                   </div>
@@ -770,16 +782,16 @@ export function AccountProjects() {
         {step === 2 ? (
           <SectionCard
             n={1}
-            title="Project team"
-            subtitle="You are the only manager. Invites are not open yet."
+            title={t('proj.teamTitle')}
+            subtitle={t('proj.teamSub')}
             action={
               <button
                 type="button"
                 className={SMALL_BUTTON}
-                onClick={() => setTeamNote('Invites are not open yet. You are the only manager.')}
+                onClick={() => setTeamNote('proj.teamNote')}
               >
                 <PlusIcon size={10} />
-                Add member
+                {t('proj.addMember')}
               </button>
             }
           >
@@ -793,29 +805,29 @@ export function AccountProjects() {
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-[6px]">
                   <span className="truncate font-mono text-[10px] text-[#f5f5f5]">
-                    {username ? `@${username}` : 'This account'}
+                    {username ? `@${username}` : t('proj.thisAccount')}
                   </span>
                   <OwnerBadge />
                 </span>
                 <span className="mt-[2px] block font-sans text-[8.5px] text-[#8f8f8f]">
-                  Full access. Manage everything.
+                  {t('proj.fullAccess')}
                 </span>
               </span>
             </div>
             {username ? null : (
               <p className="m-0 mt-[10px] font-sans text-[9.5px] text-[#8f8f8f]">
-                Set a username on Profile. The public page will not show it.
+                {t('proj.setUsername')}
               </p>
             )}
-            {teamNote ? <p className="m-0 mt-[10px] font-sans text-[9.5px] text-[#e0b070]">{teamNote}</p> : null}
+            {teamNote ? <p className="m-0 mt-[10px] font-sans text-[9.5px] text-[#e0b070]">{t(teamNote)}</p> : null}
           </SectionCard>
         ) : null}
 
         {step === 3 ? (
           <SectionCard
             n={1}
-            title="Project links"
-            subtitle="Add your project's important links. Optional."
+            title={t('proj.linksTitle')}
+            subtitle={t('proj.linksSub')}
             action={
               <button
                 type="button"
@@ -828,13 +840,13 @@ export function AccountProjects() {
                 }}
               >
                 <PlusIcon size={10} />
-                Add link
+                {t('proj.addLink')}
               </button>
             }
           >
             {links.length === 0 ? (
               <p className="m-0 mt-[12px] font-sans text-[9.5px] text-[#8f8f8f]">
-                No links yet. An empty row is not saved.
+                {t('proj.noLinks')}
               </p>
             ) : (
               <ul className="m-0 mt-[12px] grid list-none gap-[8px] p-0">
@@ -844,23 +856,23 @@ export function AccountProjects() {
                     <div className="grid min-w-0 gap-[6px] min-[420px]:grid-cols-[92px_minmax(0,1fr)]">
                       <select
                         className={`${FIELD} h-[30px] px-[8px] [color-scheme:dark]`}
-                        aria-label="Link type"
+                        aria-label={t('proj.linkType')}
                         value={row.kind}
                         onChange={(e) => {
                           const kind = e.target.value;
                           setLinks((prev) => prev.map((item) => (item.id === row.id ? { ...item, kind } : item)));
                         }}
                       >
-                        {LINK_KINDS.map(([id, label]) => (
+                        {LINK_KINDS.map(([id, key]) => (
                           <option key={id} value={id}>
-                            {label}
+                            {t(key)}
                           </option>
                         ))}
                       </select>
                       <input
                         className={`${FIELD} h-[30px] px-[10px] font-mono`}
                         value={row.url}
-                        aria-label="Link URL"
+                        aria-label={t('proj.linkUrl')}
                         placeholder="https://"
                         maxLength={2000}
                         onChange={(e) => {
@@ -876,7 +888,7 @@ export function AccountProjects() {
                     <button
                       type="button"
                       className="hit-44 flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-[#383838] text-[#8f8f8f] transition-colors hover:text-[#f5f5f5]"
-                      aria-label="Remove link"
+                      aria-label={t('proj.removeLink')}
                       onClick={() => {
                         setLinks((prev) => prev.filter((item) => item.id !== row.id));
                         setError('');
@@ -893,11 +905,11 @@ export function AccountProjects() {
 
         {step === 4 ? (
           <>
-            <SectionCard n={1} title="Project standard" subtitle="Standard is what publishes today.">
+            <SectionCard n={1} title={t('proj.standardTitle')} subtitle={t('proj.standardSub')}>
               <div
                 className="mt-[12px] grid gap-[6.5px] min-[420px]:grid-cols-2"
                 role="radiogroup"
-                aria-label="Project standard"
+                aria-label={t('proj.standardTitle')}
               >
                 <button
                   type="button"
@@ -911,9 +923,9 @@ export function AccountProjects() {
                       <StarIcon />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-sans text-[10px] font-semibold text-[#f5f5f5]">Standard</span>
+                      <span className="block font-sans text-[10px] font-semibold text-[#f5f5f5]">{t('proj.standard')}</span>
                       <span className="mt-[3px] block font-sans text-[8.5px] leading-[12px] text-[#8f8f8f]">
-                        Perfect for most projects. Create tasks, grow your community, and publish them on Explore.
+                        {t('proj.standardText')}
                       </span>
                     </span>
                     <RadioDot on />
@@ -923,11 +935,7 @@ export function AccountProjects() {
                   type="button"
                   role="radio"
                   aria-checked="false"
-                  onClick={() =>
-                    setStandardNote(
-                      'Verified means Flizy has checked this project against Flizy requirements. Contact the team. This project stays Standard until Flizy confirms it.'
-                    )
-                  }
+                  onClick={() => setStandardNote('proj.verifiedNote')}
                   className={`${INSET} p-[10px] text-left transition-colors hover:border-[#3b3b3b]`}
                 >
                   <span className="flex items-start gap-[8px]">
@@ -935,10 +943,9 @@ export function AccountProjects() {
                       <ShieldCheckIcon size={13} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-sans text-[10px] font-semibold text-[#f5f5f5]">Verified</span>
+                      <span className="block font-sans text-[10px] font-semibold text-[#f5f5f5]">{t('proj.verified')}</span>
                       <span className="mt-[3px] block font-sans text-[8.5px] leading-[12px] text-[#8f8f8f]">
-                        Flizy verifies a project that meets Flizy requirements. Contact the team. The badge is added
-                        after Flizy confirms it.
+                        {t('proj.verifiedText')}
                       </span>
                     </span>
                     <RadioDot on={false} />
@@ -947,12 +954,12 @@ export function AccountProjects() {
               </div>
               {standardNote ? (
                 <div className="mt-[10px] grid justify-items-start gap-[4px]">
-                  <p className="m-0 font-sans text-[9.5px] leading-[13px] text-[#e0b070]">{standardNote}</p>
+                  <p className="m-0 font-sans text-[9.5px] leading-[13px] text-[#e0b070]">{t(standardNote)}</p>
                   <a
                     href={VERIFY_MAIL}
                     className="hit-y-44 inline-flex h-[24px] items-center font-sans text-[9.5px] text-sun no-underline hover:underline"
                   >
-                    Contact Flizy
+                    {t('proj.contact')}
                   </a>
                 </div>
               ) : (
@@ -960,56 +967,54 @@ export function AccountProjects() {
                   href={VERIFY_MAIL}
                   className="hit-y-44 mt-[6px] inline-flex h-[24px] items-center font-sans text-[9.5px] text-[#8f8f8f] no-underline transition-colors hover:text-[#f5f5f5]"
                 >
-                  Contact Flizy about verification
+                  {t('proj.contactVerify')}
                 </a>
               )}
             </SectionCard>
 
-            <SectionCard n={2} title="Tasks" subtitle="Nothing on this card is saved.">
+            <SectionCard n={2} title={t('proj.tasksTitle')} subtitle={t('proj.tasksSub')}>
               <div className="mt-[12px] grid gap-[6.5px] min-[420px]:grid-cols-2">
                 <div className={`${INSET} p-[10px]`}>
-                  <p className="m-0 font-sans text-[10px] font-semibold text-[#f5f5f5]">Goes live</p>
+                  <p className="m-0 font-sans text-[10px] font-semibold text-[#f5f5f5]">{t('proj.goesLive')}</p>
                   <p className="m-0 mt-[3px] font-sans text-[8.5px] leading-[12px] text-[#8f8f8f]">
-                    A task goes live when you publish it, and it stays open until the deadline on that task.
+                    {t('proj.goesLiveText')}
                   </p>
                 </div>
                 <div className={`${INSET} p-[10px]`}>
-                  <p className="m-0 font-sans text-[10px] font-semibold text-[#f5f5f5]">Participants</p>
+                  <p className="m-0 font-sans text-[10px] font-semibold text-[#f5f5f5]">{t('proj.participants')}</p>
                   <p className="m-0 mt-[3px] font-sans text-[8.5px] leading-[12px] text-[#8f8f8f]">
-                    There is no participant cap.
+                    {t('proj.noCap')}
                   </p>
                 </div>
               </div>
             </SectionCard>
 
-            <SectionCard n={3} title="Visibility and privacy" subtitle="A project page is public.">
+            <SectionCard n={3} title={t('proj.visTitle')} subtitle={t('proj.isPublic')}>
               <div className="mt-[6px]">
                 <HeldSwitch
                   on
-                  label="Make project public"
-                  detail="A project page is public."
+                  label={t('proj.makePublic')}
+                  detail={t('proj.isPublic')}
                   icon={<EyeIcon size={13} />}
-                  onHold={() => setVisibilityNote('A project page is public. That stays on.')}
+                  onHold={() => setVisibilityNote('proj.publicNote')}
                 />
                 <HeldSwitch
                   on
-                  label="Show on Explore"
-                  detail="Your tasks can appear on Explore."
+                  label={t('proj.onExplore')}
+                  detail={t('proj.onExploreText')}
                   icon={<GlobeIcon size={13} />}
-                  onHold={() =>
-                    setVisibilityNote('There is no project directory. Tasks from this project can appear on Explore.')
-                  }
+                  onHold={() => setVisibilityNote('proj.onExploreNote')}
                 />
                 <HeldSwitch
                   on={false}
-                  label="Allow anyone to create tasks"
-                  detail="Only you can create tasks."
+                  label={t('proj.anyone')}
+                  detail={t('proj.onlyYou')}
                   icon={<PeopleIcon size={13} />}
-                  onHold={() => setVisibilityNote('Only you can create tasks for this project.')}
+                  onHold={() => setVisibilityNote('proj.onlyYouNote')}
                 />
               </div>
               {visibilityNote ? (
-                <p className="m-0 mt-[4px] font-sans text-[9.5px] text-[#e0b070]">{visibilityNote}</p>
+                <p className="m-0 mt-[4px] font-sans text-[9.5px] text-[#e0b070]">{t(visibilityNote)}</p>
               ) : null}
             </SectionCard>
           </>
@@ -1018,8 +1023,8 @@ export function AccountProjects() {
         {step === 5 ? (
           <SectionCard
             n={1}
-            title="Live preview"
-            subtitle="The public page shows the name, the project link, the description, and the https links."
+            title={t('proj.previewTitle')}
+            subtitle={t('proj.previewSub')}
           >
             <LivePreview
               name={name}
@@ -1050,7 +1055,7 @@ export function AccountProjects() {
           disabled={busy}
           className="hit-y-44 h-[34.5px] w-[120.5px] shrink-0 rounded-[5px] border border-[#8a7128] bg-transparent font-sans text-[10px] text-[#f5f5f5] transition-colors hover:border-sun disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
         <button
           type="submit"
@@ -1058,14 +1063,14 @@ export function AccountProjects() {
           className="btn-sun hit-y-44 h-[34px] min-w-0 flex-1 gap-[10px] rounded-[5px] font-sans text-[10px] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {busy ? (
-            'Creating...'
+            t('proj.creating')
           ) : step < STEPS.length ? (
             <>
-              Continue
+              {t('task.continue')}
               <ArrowRightIcon size={12} strokeWidth={2.3} />
             </>
           ) : (
-            'Create project'
+            t('proj.create')
           )}
         </button>
       </div>
@@ -1073,7 +1078,21 @@ export function AccountProjects() {
   );
 }
 
+/** A line with one word picked out in the accent: "Create a {project}", "My {projects}". */
+function Accented({ text, slot, word }: { text: string; slot: string; word: string }) {
+  const [before, after = ''] = text.split(`{${slot}}`);
+  return (
+    <>
+      {before}
+      <span className="text-sun">{word}</span>
+      {after}
+    </>
+  );
+}
+
 function WorkspaceHero({ count }: { count: number | null }) {
+  const { t } = useLocale();
+  const [before, after = ''] = t('proj.countOf', { cap: String(PROJECT_CAP) }).split('{count}');
   return (
     <section
       className="relative h-[164px] overflow-hidden rounded-[8px] border border-[#242424]"
@@ -1090,18 +1109,20 @@ function WorkspaceHero({ count }: { count: number | null }) {
       />
       {count === null ? null : (
         <p className="absolute right-[17px] top-[17px] m-0 font-sans text-[10.5px] leading-none text-[#f5f5f5]">
-          <span className="font-bold">{count}</span> of {PROJECT_CAP}
+          {before}
+          <span className="font-bold">{count}</span>
+          {after}
         </p>
       )}
       <div className="relative px-[17px] pt-[20px]">
         <p className="m-0 font-sans text-[9.5px] font-medium uppercase leading-none tracking-[0.12em] text-sun">
-          Workspace
+          {t('proj.workspace')}
         </p>
         <h2 className="m-0 mt-[15px] font-sans text-[27px] font-bold leading-none text-[#f5f5f5]">
-          My <span className="text-sun">Projects</span>
+          <Accented text={t('proj.myProjects')} slot="projects" word={t('proj.projects')} />
         </h2>
         <p className="m-0 mt-[8.5px] max-w-[206px] font-sans text-[12px] leading-[17.5px] text-[#9a9a9a]">
-          Create and manage multiple projects. Each project has its own public page and does not show your name.
+          {t('proj.heroText')}
         </p>
       </div>
     </section>
@@ -1109,6 +1130,7 @@ function WorkspaceHero({ count }: { count: number | null }) {
 }
 
 function EmptyProjects({ canCreate, onCreate }: { canCreate: boolean; onCreate: () => void }) {
+  const { t } = useLocale();
   return (
     <section className={`${CARD} overflow-hidden`}>
       <div className="flex flex-col items-center px-[17px] pt-[21px] text-center">
@@ -1121,14 +1143,14 @@ function EmptyProjects({ canCreate, onCreate }: { canCreate: boolean; onCreate: 
           loading="eager"
           className={EMPTY_ART}
         />
-        <h3 className="m-0 mt-[6px] font-sans text-[19px] font-bold leading-none text-[#f5f5f5]">No projects yet</h3>
+        <h3 className="m-0 mt-[6px] font-sans text-[19px] font-bold leading-none text-[#f5f5f5]">{t('proj.none')}</h3>
         <p className="m-0 mt-[11.5px] max-w-[250px] font-sans text-[13px] leading-[18.5px] text-[#9a9a9a]">
-          Launch your first project page to create tasks and grow your community.
+          {t('proj.noneText')}
         </p>
         {canCreate ? (
           <CreateProjectButton onClick={onCreate} className="mt-[14px]" />
         ) : (
-          <p className="m-0 mt-[14px] font-sans text-[10px] text-[#8f8f8f]">This account cannot create a project.</p>
+          <p className="m-0 mt-[14px] font-sans text-[10px] text-[#8f8f8f]">{t('proj.cannotCreate')}</p>
         )}
       </div>
       <div className="mx-[17px] mt-[21px] border-t border-[#1f1f1f]" />
@@ -1150,9 +1172,9 @@ function EmptyProjects({ canCreate, onCreate }: { canCreate: boolean; onCreate: 
               )}
             </span>
             <span className="mt-[7px] font-sans text-[11px] font-semibold leading-[13px] text-[#f5f5f5]">
-              {feature.title}
+              {t(feature.title)}
             </span>
-            <span className="mt-[3.5px] font-sans text-[10px] leading-[12px] text-[#8f8f8f]">{feature.line}</span>
+            <span className="mt-[3.5px] font-sans text-[10px] leading-[12px] text-[#8f8f8f]">{t(feature.line)}</span>
           </li>
         ))}
       </ul>
@@ -1162,6 +1184,7 @@ function EmptyProjects({ canCreate, onCreate }: { canCreate: boolean; onCreate: 
 
 /** The label sits in the middle; the plus hangs off its left and the arrow keeps to the right edge. */
 function CreateProjectButton({ onClick, className = '' }: { onClick: () => void; className?: string }) {
+  const { t } = useLocale();
   return (
     <button
       type="button"
@@ -1172,7 +1195,7 @@ function CreateProjectButton({ onClick, className = '' }: { onClick: () => void;
         <span className="absolute right-full top-1/2 mr-[8px] flex -translate-y-1/2" aria-hidden>
           <PlusIcon size={21} strokeWidth={1.7} />
         </span>
-        <span className="font-bold">Create project</span>
+        <span className="font-bold">{t('proj.create')}</span>
       </span>
       <span className="absolute right-[15.5px] top-1/2 flex -translate-y-1/2" aria-hidden>
         <ArrowRightIcon size={22} strokeWidth={1.65} />
@@ -1182,9 +1205,11 @@ function CreateProjectButton({ onClick, className = '' }: { onClick: () => void;
 }
 
 function Stepper({ step, onGo }: { step: number; onGo: (n: number) => void }) {
+  const { t } = useLocale();
   return (
-    <ol aria-label="Steps" className="m-0 mt-[13.5px] flex list-none items-start px-[24px] pb-[24px] pt-0">
-      {STEPS.map((label, index) => {
+    <ol aria-label={t('proj.steps')} className="m-0 mt-[13.5px] flex list-none items-start px-[24px] pb-[24px] pt-0">
+      {STEPS.map((key, index) => {
+        const label = t(key);
         const n = index + 1;
         const current = n === step;
         const done = n < step;
@@ -1195,12 +1220,12 @@ function Stepper({ step, onGo }: { step: number; onGo: (n: number) => void }) {
             ? 'linear-gradient(90deg, rgba(247, 208, 71, 0.75) 0 50%, rgba(247, 208, 71, 0.14) 50% 100%)'
             : '#202020';
         return (
-          <li key={label} className={`flex items-center ${last ? '' : 'flex-1'}`}>
+          <li key={key} className={`flex items-center ${last ? '' : 'flex-1'}`}>
             <button
               type="button"
               onClick={() => onGo(n)}
               aria-current={current ? 'step' : undefined}
-              aria-label={`${label}, step ${n} of ${STEPS.length}`}
+              aria-label={t('proj.stepAria', { label, n: String(n), total: String(STEPS.length) })}
               className={`hit-44 relative flex h-[21px] w-[21px] shrink-0 items-center justify-center rounded-full font-sans text-[10px] leading-none ${
                 current
                   ? 'bg-sun font-semibold text-sun-ink shadow-[0_0_12px_rgba(247,208,71,0.35)]'
@@ -1300,22 +1325,25 @@ function Counter({ value, max }: { value: number; max: number }) {
 }
 
 function OwnerBadge() {
+  const { t } = useLocale();
   return (
     <span className="rounded-[3px] bg-sun px-[5px] py-[1.5px] font-sans text-[7.5px] font-semibold uppercase tracking-wide text-sun-ink">
-      Owner
+      {t('proj.owner')}
     </span>
   );
 }
 
 function MemberBadge() {
+  const { t } = useLocale();
   return (
     <span className="rounded-[3px] border border-[#8a7128] px-[5px] py-[1px] font-sans text-[7.5px] font-semibold uppercase tracking-wide text-sun">
-      Member
+      {t('proj.member')}
     </span>
   );
 }
 
 function ImageDrop({ title, onFile }: { title: string; onFile: (file: File | undefined) => void }) {
+  const { t } = useLocale();
   return (
     <label className="flex h-[76.5px] w-[77px] shrink-0 cursor-pointer flex-col items-center rounded-[6px] border border-dashed border-[#2e2e2e] bg-[#0d0d0d] px-[3px] pt-[11px] text-center transition-colors focus-within:border-sun/70 hover:border-[#4d4d4d]">
       <span className="text-[#d4d4d4]">
@@ -1323,9 +1351,9 @@ function ImageDrop({ title, onFile }: { title: string; onFile: (file: File | und
       </span>
       <span className="mt-[7.5px] font-sans text-[8.5px] leading-[11px] text-[#ececec]">{title}</span>
       <span className="mt-[4.5px] font-sans text-[7px] leading-[9px] text-[#8f8f8f]">
-        PNG, JPG or WebP
+        {t('proj.imageTypes')}
         <br />
-        Max 8 MB
+        {t('proj.maxSize')}
       </span>
       <input
         type="file"
@@ -1407,6 +1435,7 @@ function LivePreview({
   bannerUrl: string;
   pictureUrl: string;
 }) {
+  const { t } = useLocale();
   const title = name.trim();
   const path = handle.trim();
   const about = description.trim();
@@ -1427,9 +1456,9 @@ function LivePreview({
             )}
           </div>
           <p className={`m-0 mt-[8px] font-sans text-[14px] font-semibold ${title ? 'text-[#f5f5f5]' : 'text-[#8f8f8f]'}`}>
-            {title || 'Project name'}
+            {title || t('proj.previewName')}
           </p>
-          <p className="m-0 mt-[2px] font-mono text-[9px] text-[#8f8f8f]">project/{path || 'handle'}</p>
+          <p className="m-0 mt-[2px] font-mono text-[9px] text-[#8f8f8f]">project/{path || t('proj.handlePh')}</p>
           {about ? (
             <p className="m-0 mt-[8px] font-sans text-[9.5px] leading-[13.5px] text-[#8f8f8f]">{about}</p>
           ) : null}
@@ -1443,22 +1472,21 @@ function LivePreview({
                     target="_blank"
                     rel="noreferrer noopener nofollow"
                   >
-                    {link.label}
+                    {localLinkLabel(link.label, t)}
                   </a>
                 </li>
               ))}
             </ul>
           ) : null}
           <div className="mt-[12px] grid grid-cols-2 gap-[3px] rounded-[5px] border border-[#272727] p-[3px] text-center font-sans text-[9.5px]">
-            <span className="rounded-[3px] bg-lime/10 py-[5px] text-lime">Tasks</span>
-            <span className="py-[5px] text-[#8f8f8f]">Activity</span>
+            <span className="rounded-[3px] bg-lime/10 py-[5px] text-lime">{t('proj.tab.tasks')}</span>
+            <span className="py-[5px] text-[#8f8f8f]">{t('proj.previewActivity')}</span>
           </div>
-          <p className="m-0 mt-[8px] font-sans text-[9.5px] text-[#8f8f8f]">No tasks yet.</p>
+          <p className="m-0 mt-[8px] font-sans text-[9.5px] text-[#8f8f8f]">{t('proj.noTasks')}</p>
         </div>
       </div>
       <p className="m-0 mt-[10px] font-sans text-[8.5px] leading-[12px] text-[#8f8f8f]">
-        The page shows this name, the project link, the description, and any https links. It does not show your name.
-        The page shows the picture and the banner. A verified badge appears once Flizy verifies the project.
+        {t('proj.previewNote')}
       </p>
     </>
   );

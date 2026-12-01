@@ -57,12 +57,12 @@ describe('Indonesian coverage', () => {
 describe('translated screens text', () => {
   const fs = require('fs');
   const WEB = path.join(__dirname, '..', 'web');
-  /** A line of JSX text or a quoted English sentence the screen writes itself. */
+  /** A line of JSX text (a word or more, alone or before an icon), or a quoted English sentence the screen writes itself. */
   const ENGLISH =
-    /^\s+[A-Z][a-z]+(?: [A-Za-z@{}'.]+)+[.!?]?$|>\s*[A-Z][a-z]+ [a-z][^<{]*<|(?:aria-label|title|placeholder|label)="[A-Za-z]|'[A-Z][a-z]+ [a-z]+[^']*\.'/;
-  // Brand names and PIN (the same word in Indonesian), the bot command, the bot's own
+    /^\s+[A-Z][a-z]+(?: [A-Za-z@{}'.]+)+[.!?]?$|^\s+[A-Z][a-z]{2,}$|^\s+[A-Z][a-z]+(?: [a-z]+)+ <[A-Z]|>\s*[A-Z][a-z]+ [a-z][^<{]*<|(?:aria-label|title|placeholder|label)="[A-Za-z]|'[A-Z][a-z]+ [a-z]+[^']*\.'/;
+  // Brand and network names and PIN (the same word in Indonesian), the bot command, the bot's own
   // English lines the screens match on, and tab metadata (a link preview reads English).
-  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|': 'copy\.paste\.|="(PIN|WhatsApp|Telegram|X \(Twitter\)|https:\/\/)"|pageMetadata\(/;
+  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|': 'copy\.paste\.|="(PIN|WhatsApp|Telegram|X \(Twitter\)|https:\/\/)"|pageMetadata\(|^\s+(Telegram|WhatsApp|Sepolia)$/;
   const FILES = [
     'app/checkout/[id]/page.tsx',
     'components/CheckoutPay.tsx',
@@ -106,6 +106,13 @@ describe('translated screens text', () => {
     'app/tasks/[ref]/page.tsx',
     'app/dashboard/explore/new/page.tsx',
     'app/dashboard/explore/[ref]/review/page.tsx',
+    'components/AccountProjects.tsx',
+    'components/ProjectPage.tsx',
+    'components/ProjectWorkspace.tsx',
+    'components/ProjectLeaderboard.tsx',
+    'components/AccountPrefs.tsx',
+    'components/AccountConnections.tsx',
+    'components/LinkedAccounts.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {
@@ -239,6 +246,65 @@ describe('Task words cover lib/tasks.ts and match lib/taskTime.ts', () => {
       assert.doesNotMatch(M.t('id', hit.key, hit.vars), /\{\w+\}/, text);
     }
     assert.equal(W.taskClockText('something new'), null);
+  });
+});
+
+describe('Project words match what lib/ and the stored project write', () => {
+  const fs = require('fs');
+  const WEB = path.join(__dirname, '..', 'web');
+  let M;
+  let W;
+  before(async () => {
+    M = await import(pathToFileURL(path.join(I18N, 'messages.ts')).href);
+    W = await import(pathToFileURL(path.join(I18N, 'projectWords.ts')).href);
+  });
+
+  it('has a key for every activity line lib/tasks.ts writes, in the same English', () => {
+    const tasks = fs.readFileSync(path.join(WEB, 'lib', 'tasks.ts'), 'utf8');
+    const body = tasks.slice(tasks.indexOf('function activityFrom('), tasks.indexOf('return events', tasks.indexOf('function activityFrom(')));
+    const lines = [...body.matchAll(/label: `([^`]+)`/g)].map((m) =>
+      m[1].replace(/\$\{row\.ref\}/g, '42').replace(/\$\{row\.title\}/g, 'Post about Flizy')
+    );
+    assert.equal(lines.length, 4, 'activityFrom no longer writes the four lines this test expects');
+    for (const line of lines) {
+      assert.doesNotMatch(line, /\$\{/, line);
+      const hit = W.projectActivityText(line);
+      assert.ok(hit, `no key for "${line}"`);
+      assert.equal(M.t('en', hit.key, hit.vars), line);
+    }
+    assert.equal(W.projectActivityText('Something else happened'), null);
+  });
+
+  it('has a key for every image error lib/projectImage.ts throws, in the same English', () => {
+    const source = fs.readFileSync(path.join(WEB, 'lib', 'projectImage.ts'), 'utf8');
+    const thrown = [...source.matchAll(/throw new Error\('([^']+)'\)/g)].map((m) => m[1]);
+    assert.ok(thrown.length >= 4);
+    assert.deepEqual(Object.keys(W.IMAGE_ERROR_KEYS).sort(), [...new Set(thrown)].sort());
+    for (const [english, key] of Object.entries(W.IMAGE_ERROR_KEYS)) assert.equal(M.en[key], english);
+  });
+
+  it('words every saved link label, and leaves the brand names as saved', () => {
+    const projects = fs.readFileSync(path.join(WEB, 'components', 'AccountProjects.tsx'), 'utf8');
+    const block = projects.match(/export const LINK_LABEL: Record<string, string> = \{([^}]+)\}/)[1];
+    const labels = [...block.matchAll(/: '([^']+)'/g)].map((m) => m[1]);
+    for (const label of labels) {
+      const key = W.STORED_LINK_KEYS[label];
+      if (key) assert.equal(M.en[key], label);
+      else assert.ok(['X', 'Telegram', 'GitHub'].includes(label), `${label} has no key`);
+    }
+  });
+});
+
+describe('Account country list', () => {
+  const fs = require('fs');
+  const prefs = fs.readFileSync(path.join(__dirname, '..', 'web', 'components', 'AccountPrefs.tsx'), 'utf8');
+
+  it('names countries in the reader\'s language, and still finds one by its English name', () => {
+    assert.match(prefs, /new Intl\.DisplayNames\(\[locale\], \{ type: 'region' \}\)/);
+    assert.match(prefs, /if \(locale === 'en'\) return rows;/);
+    assert.match(prefs, /country\.english\.toLowerCase\(\)\.includes\(q\)/);
+    // The runtime this ships to has Indonesian region names.
+    assert.equal(new Intl.DisplayNames(['id'], { type: 'region' }).of('KR'), 'Korea Selatan');
   });
 });
 

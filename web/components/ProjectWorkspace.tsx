@@ -12,6 +12,8 @@ import { ProjectAvatar } from './ProjectAvatar';
 import { ProjectPage } from './ProjectPage';
 import { LINK_KINDS, LINK_LABEL } from './AccountProjects';
 import { ArrowLeftIcon, CloseIcon, PeopleIcon, PlusIcon, TrashIcon, UserPlusIcon } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
+import { localImageError } from '../lib/i18n/projectWords';
 
 /**
  * One project's workspace, inside the app. It loads the project for its owner
@@ -36,8 +38,10 @@ export function ProjectWorkspace({ handle }: { handle: string }) {
   const router = useRouter();
   const { data } = useDashboard();
   const self = data?.account.username || '';
+  const { t } = useLocale();
   const [project, setProject] = useState<Workspace | null>(null);
-  const [loadError, setLoadError] = useState('');
+  /** A flag, worded at render in the reader's language, so a language change needs no reload. */
+  const [loadError, setLoadError] = useState(false);
   const [missing, setMissing] = useState(false);
   const [reload, setReload] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -54,13 +58,13 @@ export function ProjectWorkspace({ handle }: { handle: string }) {
           return;
         }
         if (!res.ok || !body || typeof body.id !== 'string') {
-          setLoadError('Could not load this project.');
+          setLoadError(true);
           return;
         }
-        setLoadError('');
+        setLoadError(false);
         setProject(body as Workspace);
       } catch {
-        if (!cancelled) setLoadError('Could not load this project.');
+        if (!cancelled) setLoadError(true);
       }
     })();
     return () => {
@@ -74,7 +78,7 @@ export function ProjectWorkspace({ handle }: { handle: string }) {
       className="hit-y-44 inline-flex w-fit items-center gap-1.5 font-sans text-sm text-[#a9a9a9] no-underline transition-colors hover:text-[#f5f5f5]"
     >
       <ArrowLeftIcon size={14} />
-      Projects
+      {t('proj.projects')}
     </Link>
   );
 
@@ -83,8 +87,8 @@ export function ProjectWorkspace({ handle }: { handle: string }) {
       <div className="grid gap-4">
         {back}
         <section className={`${CARD} p-5`}>
-          <p className="m-0 font-sans text-base text-[#f5f5f5]">Project not found.</p>
-          <p className="m-0 mt-1 text-sm text-muted">It does not exist, or this account is not on it.</p>
+          <p className="m-0 font-sans text-base text-[#f5f5f5]">{t('proj.notFound')}</p>
+          <p className="m-0 mt-1 text-sm text-muted">{t('proj.notFoundText')}</p>
         </section>
       </div>
     );
@@ -97,10 +101,10 @@ export function ProjectWorkspace({ handle }: { handle: string }) {
         {loadError ? (
           <section className={`${CARD} grid justify-items-start gap-3 p-5`}>
             <p className="m-0 text-sm text-[#e0b070]" role="alert">
-              {loadError}
+              {t('proj.errLoad')}
             </p>
             <button type="button" className={GHOST_BUTTON} onClick={() => setReload((n) => n + 1)}>
-              Try again
+              {t('common.tryAgain')}
             </button>
           </section>
         ) : (
@@ -174,6 +178,7 @@ function Members({
   onChange: (members: ProjectMember[]) => void;
   onLeft: () => void;
 }) {
+  const { t } = useLocale();
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -190,7 +195,7 @@ function Members({
       });
       const body = (await res.json().catch(() => ({}))) as { members?: unknown; error?: unknown };
       if (!res.ok || !Array.isArray(body.members)) {
-        setError(typeof body.error === 'string' ? body.error : 'Could not update the team.');
+        setError(typeof body.error === 'string' ? body.error : t('proj.errTeam'));
         return;
       }
       if (method === 'DELETE' && !isOwner && name === self) {
@@ -200,7 +205,7 @@ function Members({
       onChange(body.members as ProjectMember[]);
       if (method === 'POST') setUsername('');
     } catch {
-      setError('Could not update the team.');
+      setError(t('proj.errTeam'));
     } finally {
       setBusy('');
     }
@@ -210,7 +215,7 @@ function Members({
     <section className={CARD}>
       <h3 className="m-0 flex items-center gap-2.5 border-b border-[#1c1c1c] px-4 py-3.5 font-sans text-base font-semibold text-[#f5f5f5]">
         <PeopleIcon size={16} className="text-sun" />
-        Team
+        {t('proj.team')}
       </h3>
       {isOwner ? (
         <form
@@ -222,7 +227,7 @@ function Members({
           }}
         >
           <label htmlFor="member-username" className="sr-only">
-            Username to add
+            {t('proj.usernameAdd')}
           </label>
           <input
             id="member-username"
@@ -237,7 +242,7 @@ function Members({
           />
           <button type="submit" className={PRIMARY_BUTTON} disabled={Boolean(busy) || !username.trim()}>
             <UserPlusIcon size={14} />
-            Add
+            {t('proj.add')}
           </button>
         </form>
       ) : null}
@@ -256,7 +261,7 @@ function Members({
               <span className="min-w-0 flex-1 truncate font-sans text-sm text-[#f5f5f5]">@{m.username}</span>
             </ProfileLink>
             <span className="font-sans text-[10px] font-semibold uppercase tracking-wide text-[#8f8f8f]">
-              {m.role === 'owner' ? 'Owner' : 'Member'}
+              {t(m.role === 'owner' ? 'proj.owner' : 'proj.member')}
             </span>
             {isOwner && m.role === 'member' ? (
               <button
@@ -264,7 +269,7 @@ function Members({
                 onClick={() => void change('DELETE', m.username)}
                 disabled={Boolean(busy)}
                 className="hit-y-44 inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[#8f8f8f] transition-colors hover:text-[#f87171] disabled:opacity-50"
-                aria-label={`Remove @${m.username}`}
+                aria-label={t('proj.removeMember', { username: m.username })}
               >
                 <TrashIcon size={14} />
               </button>
@@ -275,7 +280,7 @@ function Members({
                 disabled={Boolean(busy)}
                 className="hit-y-44 inline-flex h-8 items-center rounded-[6px] border border-[#383838] px-3 font-sans text-xs text-[#f5f5f5] transition-colors hover:border-[#f87171]/60 hover:text-[#f87171] disabled:opacity-50"
               >
-                Leave
+                {t('proj.leave')}
               </button>
             ) : null}
           </li>
@@ -283,7 +288,7 @@ function Members({
       </ul>
       <p className="m-0 flex items-center gap-1.5 border-t border-[#1c1c1c] px-4 py-3 text-xs text-muted">
         <PeopleIcon size={12} />
-        Members can publish tasks for this project and edit its details. A member can leave at any time.
+        {t('proj.teamFoot')}
       </p>
     </section>
   );
@@ -307,6 +312,7 @@ function EditSheet({
   }) => void;
 }) {
   const titleId = useId();
+  const { t } = useLocale();
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [image, setImage] = useState<string | null>(project.image);
@@ -335,7 +341,7 @@ function EditSheet({
       else setImage(await shrinkProjectImage(file));
       setError('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read that image.');
+      setError(localImageError(err, t));
     }
   }
 
@@ -343,11 +349,11 @@ function EditSheet({
     if (busy) return;
     const trimmed = name.trim();
     if (trimmed.length < 2 || trimmed.length > NAME_MAX) {
-      setError(`Project name must be 2 to ${NAME_MAX} characters.`);
+      setError(t('proj.errNameRange', { n: String(NAME_MAX) }));
       return;
     }
     if (description.trim().length > DESCRIPTION_MAX) {
-      setError(`Keep the description to ${DESCRIPTION_MAX} characters.`);
+      setError(t('proj.errDescMax', { n: String(DESCRIPTION_MAX) }));
       return;
     }
     const links: ProjectLink[] = [];
@@ -355,7 +361,7 @@ function EditSheet({
       const url = row.url.trim();
       if (!url) continue;
       if (!/^https:\/\//i.test(url)) {
-        setError('Links must start with https.');
+        setError(t('proj.errHttps'));
         return;
       }
       links.push({ kind: row.kind, label: LINK_LABEL[row.kind] || 'Link', url });
@@ -376,7 +382,7 @@ function EditSheet({
         banner?: unknown;
       };
       if (!res.ok) {
-        setError(typeof body.error === 'string' ? body.error : 'Could not save the project.');
+        setError(typeof body.error === 'string' ? body.error : t('proj.errSave'));
         return;
       }
       onSaved({
@@ -387,7 +393,7 @@ function EditSheet({
         banner: typeof body.banner === 'string' ? body.banner : null,
       });
     } catch {
-      setError('Could not save the project.');
+      setError(t('proj.errSave'));
     } finally {
       setBusy(false);
     }
@@ -409,14 +415,14 @@ function EditSheet({
         <div className="mx-auto mb-4 h-[4px] w-[38px] rounded-full bg-[#2c2d33] sm:hidden" aria-hidden />
         <div className="flex items-center justify-between gap-3">
           <h2 id={titleId} className="m-0 font-sans text-lg font-bold text-white">
-            Edit project
+            {t('proj.edit')}
           </h2>
           <button
             type="button"
             onClick={onCancel}
             disabled={busy}
             className="hit-y-44 inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[#a9a9a9] hover:text-white"
-            aria-label="Close"
+            aria-label={t('common.close')}
           >
             <CloseIcon size={16} />
           </button>
@@ -427,15 +433,15 @@ function EditSheet({
           <div className="grid gap-2">
             <div className="flex flex-wrap gap-2">
               <button type="button" className={GHOST_BUTTON} onClick={() => fileRef.current?.click()} disabled={busy}>
-                {image ? 'Change picture' : 'Add picture'}
+                {t(image ? 'proj.changePicture' : 'proj.addPicture')}
               </button>
               {image ? (
                 <button type="button" className={GHOST_BUTTON} onClick={() => setImage(null)} disabled={busy}>
-                  Remove
+                  {t('proj.remove')}
                 </button>
               ) : null}
             </div>
-            <p className="m-0 text-xs text-muted">PNG, JPG or WebP. Cropped to a square.</p>
+            <p className="m-0 text-xs text-muted">{t('proj.squareCrop')}</p>
           </div>
           <input
             ref={fileRef}
@@ -449,24 +455,24 @@ function EditSheet({
           />
         </div>
 
-        <p className="m-0 mt-5 font-sans text-xs text-[#a9a9a9]">Banner</p>
+        <p className="m-0 mt-5 font-sans text-xs text-[#a9a9a9]">{t('proj.banner')}</p>
         <div className="mt-1.5 overflow-hidden rounded-[10px] border border-[#2e2e2e] bg-[#0d0d0d]">
           {banner ? (
-            <img src={banner} alt="Project banner preview" className="aspect-[1200/630] w-full object-cover" />
+            <img src={banner} alt={t('proj.bannerPreview')} className="aspect-[1200/630] w-full object-cover" />
           ) : (
-            <div className="flex aspect-[1200/630] w-full items-center justify-center text-xs text-muted">No banner</div>
+            <div className="flex aspect-[1200/630] w-full items-center justify-center text-xs text-muted">{t('proj.noBanner')}</div>
           )}
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" className={GHOST_BUTTON} onClick={() => bannerRef.current?.click()} disabled={busy}>
-            {banner ? 'Change banner' : 'Add banner'}
+            {t(banner ? 'proj.changeBanner' : 'proj.addBanner')}
           </button>
           {banner ? (
             <button type="button" className={GHOST_BUTTON} onClick={() => setBanner(null)} disabled={busy}>
-              Remove
+              {t('proj.remove')}
             </button>
           ) : null}
-          <span className="text-xs text-muted">Shown beside your project name. Cropped to 1200 by 630.</span>
+          <span className="text-xs text-muted">{t('proj.bannerNote')}</span>
         </div>
         <input
           ref={bannerRef}
@@ -480,7 +486,7 @@ function EditSheet({
         />
 
         <label className="mt-5 block font-sans text-xs text-[#a9a9a9]" htmlFor="edit-project-name">
-          Name
+          {t('proj.nameField')}
         </label>
         <input
           id="edit-project-name"
@@ -491,7 +497,7 @@ function EditSheet({
         />
 
         <label className="mt-4 block font-sans text-xs text-[#a9a9a9]" htmlFor="edit-project-description">
-          Description
+          {t('proj.description')}
         </label>
         <textarea
           id="edit-project-description"
@@ -505,24 +511,24 @@ function EditSheet({
           {description.length}/{DESCRIPTION_MAX}
         </p>
 
-        <p className="m-0 mt-2 font-sans text-xs text-[#a9a9a9]">Links</p>
+        <p className="m-0 mt-2 font-sans text-xs text-[#a9a9a9]">{t('proj.step.links')}</p>
         <div className="mt-1.5 grid gap-2">
           {rows.map((row) => (
             <div key={row.id} className="flex gap-2">
               <select
-                aria-label="Link type"
+                aria-label={t('proj.linkType')}
                 value={row.kind}
                 onChange={(e) => setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, kind: e.target.value } : r)))}
                 className={`${FIELD_BOX} h-10 w-[112px] shrink-0 px-2`}
               >
-                {LINK_KINDS.map(([value, label]) => (
+                {LINK_KINDS.map(([value, key]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {t(key)}
                   </option>
                 ))}
               </select>
               <input
-                aria-label="Link address"
+                aria-label={t('proj.linkAddress')}
                 value={row.url}
                 onChange={(e) => setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, url: e.target.value } : r)))}
                 placeholder="https://"
@@ -533,7 +539,7 @@ function EditSheet({
                 type="button"
                 onClick={() => setRows((prev) => prev.filter((r) => r.id !== row.id))}
                 className="hit-y-44 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[#2e2e2e] text-[#8f8f8f] hover:text-[#f5f5f5]"
-                aria-label="Remove link"
+                aria-label={t('proj.removeLink')}
               >
                 <TrashIcon size={14} />
               </button>
@@ -549,13 +555,13 @@ function EditSheet({
               className="hit-y-44 inline-flex h-9 w-fit items-center gap-1.5 font-sans text-sm text-sun"
             >
               <PlusIcon size={13} />
-              Add link
+              {t('proj.addLink')}
             </button>
           ) : null}
         </div>
 
         <p className="m-0 mt-4 text-xs text-muted">
-          The handle project/{project.handle} stays the same, so links people already shared keep working.
+          {t('proj.handleStays', { handle: project.handle })}
         </p>
 
         {error ? (
@@ -566,10 +572,10 @@ function EditSheet({
 
         <div className="mt-5 grid grid-cols-2 gap-2">
           <button type="button" className={GHOST_BUTTON} onClick={onCancel} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button type="button" className={PRIMARY_BUTTON} onClick={() => void save()} disabled={busy}>
-            {busy ? 'Saving' : 'Save changes'}
+            {t(busy ? 'proj.saving' : 'proj.saveChanges')}
           </button>
         </div>
       </div>
@@ -579,8 +585,9 @@ function EditSheet({
 }
 
 function WorkspaceSkeleton() {
+  const { t } = useLocale();
   return (
-    <div className="grid gap-4" aria-busy="true" aria-label="Loading project">
+    <div className="grid gap-4" aria-busy="true" aria-label={t('proj.loadingProject')}>
       <div className={`${CARD} h-[150px] animate-pulse`} />
       <div className="grid grid-cols-2 gap-2 min-[520px]:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (

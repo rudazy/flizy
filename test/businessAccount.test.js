@@ -91,7 +91,7 @@ describe('the panel and the page', () => {
 
   it('is a slide on Account', () => {
     const page = read('web/app/dashboard/account/page.tsx');
-    assert.match(page, /\{ id: 'business', label: 'Business' \}/);
+    assert.match(page, /\{ id: 'business', label: t\('acct\.tab\.business'\) \}/);
     assert.match(page, /\{slide === 'business' \? <BusinessAccountPanel \/> : null\}/);
   });
 });

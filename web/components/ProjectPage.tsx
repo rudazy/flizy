@@ -15,6 +15,10 @@ import { ProjectAvatar } from './ProjectAvatar';
 import { VerifiedBadge } from './VerifiedBadge';
 import { Leaderboard } from './ProjectLeaderboard';
 import { LocalWhen } from './LocalWhen';
+import { useLocale } from './LocaleProvider';
+import { CATEGORY_KEYS, LEVEL_KEYS } from '../lib/i18n/taskWords';
+import { localActivity, localLinkLabel } from '../lib/i18n/projectWords';
+import type { MessageKey } from '../lib/i18n/messages';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -85,13 +89,7 @@ const PRIMARY_SMALL =
 const HERO_GLOW =
   'radial-gradient(70% 120% at 0% 0%, rgba(70, 50, 16, 0.6) 0%, rgba(40, 30, 12, 0.25) 45%, rgba(11, 11, 11, 0) 80%), #0b0b0b';
 
-const CATEGORY_LABEL: Record<string, string> = {
-  social: 'Social',
-  onchain: 'Onchain',
-  community: 'Community',
-  content: 'Content',
-};
-const LEVEL_LABEL: Record<string, string> = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
 
 /** Chip tones in the gold, copper and grey palette. No blue anywhere. */
 const CATEGORY_TONE: Record<string, string> = {
@@ -134,13 +132,13 @@ function formatCount(n: number): string {
   return n.toLocaleString('en-US');
 }
 
-/** "5m ago", "3h ago", "2d ago". */
-function ago(iso: string, now: number): string {
+/** "5m ago", "3h ago", "2d ago", in the reader's language. */
+function ago(iso: string, now: number, t: T): string {
   const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
-  if (minutes < 60) return `${Math.max(1, minutes)}m ago`;
+  if (minutes < 60) return t('common.minutesAgo', { n: String(Math.max(1, minutes)) });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
+  if (hours < 24) return t('common.hoursAgo', { n: String(hours) });
+  return t('common.daysAgo', { n: String(Math.round(hours / 24)) });
 }
 
 function Initial({ name, className = '' }: { name: string; className?: string }) {
@@ -167,6 +165,7 @@ export function ProjectPage({
   /** The team list with its controls, shown in About for the owner and members. */
   teamSlot?: ReactNode;
 }) {
+  const { t, locale } = useLocale();
   const [tab, setTab] = useState<Tab>('tasks');
   const [filter, setFilter] = useState<Filter>('all');
   const [showAll, setShowAll] = useState(false);
@@ -204,7 +203,7 @@ export function ProjectPage({
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     if (typeof nav.share === 'function') {
       try {
-        await nav.share({ title: data.name, text: `${data.name} on Flizy`, url: publicUrl() });
+        await nav.share({ title: data.name, text: t('proj.shareText', { name: data.name }), url: publicUrl() });
         return;
       } catch {
         // Dismissed or refused: fall back to copying.
@@ -214,27 +213,27 @@ export function ProjectPage({
   }
 
   const isTeam = data.role !== null;
-  const live = data.tasks.filter((t) => t.state === 'live');
+  const live = data.tasks.filter((task) => task.state === 'live');
   const atCap = live.length >= data.liveCap;
-  const filtered = data.tasks.filter((t) => {
+  const filtered = data.tasks.filter((task) => {
     if (filter === 'all') return true;
-    if (filter === 'live') return t.state === 'live';
-    if (filter === 'ended') return t.state !== 'live';
-    return t.category === filter;
+    if (filter === 'live') return task.state === 'live';
+    if (filter === 'ended') return task.state !== 'live';
+    return task.category === filter;
   });
   const shown = showAll ? filtered : filtered.slice(0, ROWS_BEFORE_ALL);
   const rewardsPaid = data.stats.rewardsPaid;
 
   // short is the label under 480px, where four full labels do not fit.
   const tabs: Array<{ id: Tab; label: string; short?: string; icon: ReactNode }> = [
-    { id: 'tasks', label: 'Tasks', icon: <ListIcon size={16} /> },
-    { id: 'rewards', label: 'Rewards', icon: <GiftIcon size={16} /> },
-    { id: 'leaderboard', label: 'Leaderboard', short: 'Ranks', icon: <TrophyIcon size={16} /> },
-    { id: 'about', label: 'About', icon: <InfoIcon size={16} /> },
+    { id: 'tasks', label: t('proj.tab.tasks'), icon: <ListIcon size={16} /> },
+    { id: 'rewards', label: t('proj.tab.rewards'), icon: <GiftIcon size={16} /> },
+    { id: 'leaderboard', label: t('proj.tab.leaderboard'), short: t('proj.tab.ranks'), icon: <TrophyIcon size={16} /> },
+    { id: 'about', label: t('proj.tab.about'), icon: <InfoIcon size={16} /> },
   ];
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4" lang={locale}>
       {/* Top bar */}
       <div className="flex items-center justify-between gap-3">
         {mode === 'workspace' ? (
@@ -243,7 +242,7 @@ export function ProjectPage({
             className="hit-y-44 inline-flex items-center gap-2 font-sans text-base text-[#e6e6e6] no-underline hover:text-white"
           >
             <ArrowLeftIcon size={18} />
-            Projects
+            {t('proj.projects')}
           </Link>
         ) : (
           <span />
@@ -251,14 +250,14 @@ export function ProjectPage({
         <div className="flex items-center gap-2">
           <button type="button" className={GHOST_BUTTON} onClick={() => void share()}>
             {copied === 'share' ? <CheckIcon size={15} className="text-sun" /> : <ShareIcon size={15} />}
-            {copied === 'share' ? 'Link copied' : 'Share'}
+            {copied === 'share' ? t('proj.linkCopied') : t('proj.share')}
           </button>
           {mode === 'workspace' ? (
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
                 className={`${GHOST_BUTTON} w-10 px-0`}
-                aria-label="More"
+                aria-label={t('proj.more')}
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((o) => !o)}
               >
@@ -273,14 +272,14 @@ export function ProjectPage({
                         onEdit();
                       }}
                     >
-                      <PencilIcon size={14} /> Edit project
+                      <PencilIcon size={14} /> {t('proj.edit')}
                     </MenuItem>
                   ) : null}
                   <Link
                     href={`/project/${encodeURIComponent(data.handle)}`}
                     className="flex h-10 items-center gap-2.5 rounded-[7px] px-3 font-sans text-sm text-[#e6e6e6] no-underline hover:bg-[#1c1c1c]"
                   >
-                    <ExternalLinkIcon size={14} /> Public page
+                    <ExternalLinkIcon size={14} /> {t('proj.publicPage')}
                   </Link>
                   <MenuItem
                     onClick={() => {
@@ -288,14 +287,14 @@ export function ProjectPage({
                       void copy('share');
                     }}
                   >
-                    <CopyIcon size={14} /> Copy link
+                    <CopyIcon size={14} /> {t('proj.copyLink')}
                   </MenuItem>
                 </div>
               ) : null}
             </div>
           ) : isTeam ? (
             <Link href={`/dashboard/projects/${encodeURIComponent(data.handle)}`} className={GHOST_BUTTON}>
-              Manage
+              {t('proj.manage')}
             </Link>
           ) : null}
         </div>
@@ -330,7 +329,7 @@ export function ProjectPage({
                 type="button"
                 onClick={() => void copy('handle')}
                 className="hit-y-44 mt-1 inline-flex items-center gap-1.5 font-mono text-sm text-[#a9a9a9] transition-colors hover:text-[#f5f5f5]"
-                aria-label="Copy the project link"
+                aria-label={t('proj.copyAria')}
               >
                 project/{data.handle}
                 {copied === 'handle' ? <CheckIcon size={13} className="text-sun" /> : <CopyIcon size={13} />}
@@ -342,7 +341,7 @@ export function ProjectPage({
                       data.role === 'owner' ? 'bg-sun text-sun-ink' : 'border border-sun/50 text-sun'
                     }`}
                   >
-                    {data.role === 'owner' ? 'Owner' : 'Member'}
+                    {t(data.role === 'owner' ? 'proj.owner' : 'proj.member')}
                   </span>
                 </p>
               ) : null}
@@ -362,7 +361,7 @@ export function ProjectPage({
                     className="inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#2e2e2e] bg-[#121212]/90 px-3 font-sans text-sm text-[#e6e6e6] no-underline transition-colors hover:border-sun/50"
                   >
                     <span className="text-[#cfcfcf]">{linkIcon(link.kind)}</span>
-                    {link.label}
+                    {localLinkLabel(link.label, t)}
                     <ExternalLinkIcon size={12} className="text-[#8f8f8f]" />
                   </a>
                 </li>
@@ -374,7 +373,7 @@ export function ProjectPage({
 
       {/* Stats */}
       <section className="grid grid-cols-2 gap-2.5 min-[860px]:grid-cols-4">
-        <StatCard icon={<PeopleIcon size={20} />} label="Total participants" value={formatCount(data.stats.participants)}>
+        <StatCard icon={<PeopleIcon size={20} />} label={t('proj.totalParticipants')} value={formatCount(data.stats.participants)}>
           {data.stats.recentInitials.length ? (
             <span className="flex items-center gap-2">
               <span className="flex -space-x-2">
@@ -389,17 +388,24 @@ export function ProjectPage({
               ) : null}
             </span>
           ) : (
-            <span className="text-xs text-muted">No entries yet</span>
+            <span className="text-xs text-muted">{t('proj.noEntries')}</span>
           )}
         </StatCard>
-        <StatCard icon={<TasksIcon size={20} />} label="Total tasks" value={formatCount(data.stats.totalTasks)}>
+        <StatCard icon={<TasksIcon size={20} />} label={t('proj.totalTasks')} value={formatCount(data.stats.totalTasks)}>
           <span className="font-mono text-xs text-[#a9a9a9]">
-            {data.stats.liveTasks} Live <span className="px-1 text-[#555]">·</span> {data.stats.endedTasks} Ended
+            {t('proj.liveEnded', { live: String(data.stats.liveTasks), ended: String(data.stats.endedTasks) })
+              .split('{dot}')
+              .map((part, i) => (
+                <span key={i}>
+                  {i ? <span className="px-1 text-[#555]">·</span> : null}
+                  {part}
+                </span>
+              ))}
           </span>
         </StatCard>
         <StatCard
           icon={<StarIcon size={20} />}
-          label="Total rewards paid"
+          label={t('proj.totalPaid')}
           value={
             rewardsPaid.length ? (
               <span className="flex flex-wrap items-center gap-x-2">
@@ -415,41 +421,41 @@ export function ProjectPage({
             )
           }
         >
-          <span className="text-xs text-muted">{rewardsPaid.length ? 'Paid on chain to winners' : 'No rewards paid yet'}</span>
+          <span className="text-xs text-muted">{t(rewardsPaid.length ? 'proj.paidOnChain' : 'proj.noPaid')}</span>
         </StatCard>
-        <StatCard icon={<BoltIcon size={20} />} label="Total XP awarded" value={`${formatCount(data.stats.xpTotal)} XP`}>
+        <StatCard icon={<BoltIcon size={20} />} label={t('proj.totalXp')} value={`${formatCount(data.stats.xpTotal)} XP`}>
           <span className="flex items-center gap-1.5 font-mono text-xs text-[#a9a9a9]">
             <span className="flex h-5 w-5 items-center justify-center rounded-full border border-sun/40 bg-sun-wash text-sun">
               <StarIcon size={10} />
             </span>
-            {data.stats.xpEarners} {data.stats.xpEarners === 1 ? 'earner' : 'earners'}
+            {data.stats.xpEarners === 1 ? t('proj.earnerOne') : t('proj.earnerMany', { n: String(data.stats.xpEarners) })}
           </span>
         </StatCard>
       </section>
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Project" className="grid grid-cols-4 border-b border-[#232323]">
-        {tabs.map((t) => (
+      <div role="tablist" aria-label={t('proj.tablist')} className="grid grid-cols-4 border-b border-[#232323]">
+        {tabs.map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
             className={`hit-y-44 -mb-px flex h-12 min-w-0 items-center justify-center gap-2 border-b-2 px-1 font-sans text-sm transition-colors ${
-              tab === t.id
+              tab === item.id
                 ? 'rounded-t-[10px] border-sun bg-sun-wash text-sun ring-1 ring-inset ring-sun/40'
                 : 'border-transparent text-[#bdbdbd] hover:text-white'
             }`}
           >
-            <span className="hidden min-[420px]:inline">{t.icon}</span>
-            {t.short ? (
+            <span className="hidden min-[420px]:inline">{item.icon}</span>
+            {item.short ? (
               <>
-                <span className="truncate min-[480px]:hidden">{t.short}</span>
-                <span className="hidden truncate min-[480px]:inline">{t.label}</span>
+                <span className="truncate min-[480px]:hidden">{item.short}</span>
+                <span className="hidden truncate min-[480px]:inline">{item.label}</span>
               </>
             ) : (
-              <span className="truncate">{t.label}</span>
+              <span className="truncate">{item.label}</span>
             )}
           </button>
         ))}
@@ -461,28 +467,28 @@ export function ProjectPage({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h2 className="m-0 font-sans text-2xl font-semibold tracking-wide text-[#f5f5f5]">Tasks</h2>
+                  <h2 className="m-0 font-sans text-2xl font-semibold tracking-wide text-[#f5f5f5]">{t('proj.tab.tasks')}</h2>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-sun/30 bg-sun-wash px-2.5 py-0.5 font-mono text-xs text-sun">
                     <span className="h-1.5 w-1.5 rounded-full bg-sun" aria-hidden />
-                    {live.length} live
+                    {t('proj.liveCount', { n: String(live.length) })}
                   </span>
                 </div>
-                <p className="m-0 mt-1 text-sm text-muted">Complete tasks, earn XP and rewards.</p>
+                <p className="m-0 mt-1 text-sm text-muted">{t('proj.tasksLine')}</p>
               </div>
               <div className="flex items-center gap-2">
                 {isTeam && data.id ? (
                   atCap ? (
-                    <span className={`${PRIMARY_SMALL} cursor-not-allowed opacity-50`} aria-disabled="true" title={`${data.liveCap} tasks are live`}>
-                      <PlusIcon size={14} /> New task
+                    <span className={`${PRIMARY_SMALL} cursor-not-allowed opacity-50`} aria-disabled="true" title={t('proj.liveAtCap', { n: String(data.liveCap) })}>
+                      <PlusIcon size={14} /> {t('proj.newTask')}
                     </span>
                   ) : (
                     <Link href={`/dashboard/explore/new?project=${encodeURIComponent(data.id)}`} className={PRIMARY_SMALL}>
-                      <PlusIcon size={14} /> New task
+                      <PlusIcon size={14} /> {t('proj.newTask')}
                     </Link>
                   )
                 ) : null}
                 <label className="relative">
-                  <span className="sr-only">Show</span>
+                  <span className="sr-only">{t('proj.show')}</span>
                   <select
                     value={filter}
                     onChange={(e) => {
@@ -491,12 +497,12 @@ export function ProjectPage({
                     }}
                     className="hit-y-44 h-10 appearance-none rounded-[8px] border border-[#383838] bg-[#0d0d0d] pl-3.5 pr-9 font-sans text-sm text-[#f5f5f5] outline-none focus:border-sun/70"
                   >
-                    <option value="all">All tasks</option>
-                    <option value="live">Live</option>
-                    <option value="ended">Ended</option>
-                    {Object.entries(CATEGORY_LABEL).map(([value, label]) => (
+                    <option value="all">{t('proj.allTasks')}</option>
+                    <option value="live">{t('tasks.live')}</option>
+                    <option value="ended">{t('tasks.ended')}</option>
+                    {Object.entries(CATEGORY_KEYS).map(([value, key]) => (
                       <option key={value} value={value}>
-                        {label}
+                        {t(key)}
                       </option>
                     ))}
                   </select>
@@ -506,7 +512,7 @@ export function ProjectPage({
             </div>
             {isTeam && atCap ? (
               <p className="m-0 mt-2 text-xs text-muted">
-                {data.liveCap} tasks are live. A new one can be published when one ends.
+                {t('proj.atCapLine', { n: String(data.liveCap) })}
               </p>
             ) : null}
 
@@ -520,7 +526,7 @@ export function ProjectPage({
               <div className="mt-4 grid justify-items-center gap-2 rounded-[12px] border border-dashed border-[#2a2a2a] px-5 py-10 text-center">
                 <TasksIcon size={22} className="text-[#6f6f6f]" />
                 <p className="m-0 font-sans text-sm text-[#f5f5f5]">
-                  {filter === 'all' ? 'No tasks yet.' : 'No tasks match this filter.'}
+                  {t(filter === 'all' ? 'proj.noTasks' : 'proj.noMatch')}
                 </p>
               </div>
             )}
@@ -531,7 +537,7 @@ export function ProjectPage({
                 onClick={() => setShowAll((v) => !v)}
                 className={`${GHOST_BUTTON} mt-3 w-full`}
               >
-                {showAll ? 'Show fewer' : `View all tasks (${filtered.length})`}
+                {showAll ? t('proj.showFewer') : t('proj.viewAllTasks', { n: String(filtered.length) })}
                 {showAll ? null : <ArrowRightIcon size={14} />}
               </button>
             ) : null}
@@ -548,7 +554,7 @@ export function ProjectPage({
       {/* Below the tabs */}
       <section className="grid gap-3 min-[860px]:grid-cols-2">
         <div className={`${CARD} p-4 min-[700px]:p-5`}>
-          <CardHeader icon={<TrophyIcon size={18} />} title="Top participants" onAll={() => setTab('leaderboard')} />
+          <CardHeader icon={<TrophyIcon size={18} />} title={t('proj.topParticipants')} onAll={() => setTab('leaderboard')} />
           {data.leaderboard.entries.length ? (
             <ol className="m-0 mt-3 grid list-none gap-1 p-0">
               {data.leaderboard.entries.slice(0, 5).map((e) => (
@@ -570,11 +576,11 @@ export function ProjectPage({
               ))}
             </ol>
           ) : (
-            <p className="m-0 mt-3 text-sm text-muted">Winners of tasks with XP appear here.</p>
+            <p className="m-0 mt-3 text-sm text-muted">{t('proj.topEmpty')}</p>
           )}
         </div>
         <div className={`${CARD} p-4 min-[700px]:p-5`}>
-          <CardHeader icon={<GiftIcon size={18} />} title="Recent rewards" onAll={() => setTab('rewards')} />
+          <CardHeader icon={<GiftIcon size={18} />} title={t('proj.recentRewards')} onAll={() => setTab('rewards')} />
           <RewardsList rewards={data.recentRewards.slice(0, 5)} now={now} />
         </div>
       </section>
@@ -616,6 +622,7 @@ function StatCard({
 }
 
 function CardHeader({ icon, title, onAll }: { icon: ReactNode; title: string; onAll: () => void }) {
+  const { t } = useLocale();
   return (
     <div className="flex items-center justify-between gap-3">
       <h3 className="m-0 flex items-center gap-2.5 font-sans text-base font-semibold text-[#f5f5f5]">
@@ -627,13 +634,14 @@ function CardHeader({ icon, title, onAll }: { icon: ReactNode; title: string; on
         onClick={onAll}
         className="hit-y-44 inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-[#383838] px-3 font-sans text-xs text-[#e6e6e6] hover:border-[#5a5a5a]"
       >
-        View all <ArrowRightIcon size={12} />
+        {t('proj.viewAll')} <ArrowRightIcon size={12} />
       </button>
     </div>
   );
 }
 
 function TaskRow({ task }: { task: TaskListItem }) {
+  const { t } = useLocale();
   const isLive = task.state === 'live';
   const ethReward = /\bETH\b/i.test(task.rewardDisplay);
   return (
@@ -653,12 +661,12 @@ function TaskRow({ task }: { task: TaskListItem }) {
             <p className="m-0 mt-2 flex flex-wrap gap-1.5">
               {task.category ? (
                 <span className={`rounded-full border px-2 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide ${CATEGORY_TONE[task.category]}`}>
-                  {CATEGORY_LABEL[task.category]}
+                  {CATEGORY_KEYS[task.category] ? t(CATEGORY_KEYS[task.category]) : null}
                 </span>
               ) : null}
               {task.level ? (
                 <span className={`rounded-full border px-2 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide ${LEVEL_TONE}`}>
-                  {LEVEL_LABEL[task.level]}
+                  {LEVEL_KEYS[task.level] ? t(LEVEL_KEYS[task.level]) : null}
                 </span>
               ) : null}
             </p>
@@ -672,11 +680,11 @@ function TaskRow({ task }: { task: TaskListItem }) {
         </span>
         <span className="flex items-center gap-1.5 text-[#d8b45a]">
           <BoltIcon size={14} className="shrink-0" />
-          {task.xpReward ? `${formatCount(task.xpReward)} XP` : 'No XP'}
+          {task.xpReward ? `${formatCount(task.xpReward)} XP` : t('proj.noXp')}
         </span>
         <span className="flex items-center gap-1.5 text-[#a9a9a9]">
           <PeopleIcon size={14} className="shrink-0" />
-          {formatCount(task.participants)} entered
+          {t('proj.entered', { n: formatCount(task.participants) })}
         </span>
       </div>
       <Link
@@ -687,7 +695,7 @@ function TaskRow({ task }: { task: TaskListItem }) {
             : 'hit-y-44 inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-[#383838] px-4 font-sans text-sm text-[#e6e6e6] no-underline hover:border-[#5a5a5a]'
         }
       >
-        {isLive ? 'Start' : 'View'}
+        {t(isLive ? 'proj.start' : 'proj.view')}
         <ArrowRightIcon size={14} />
       </Link>
     </li>
@@ -695,13 +703,9 @@ function TaskRow({ task }: { task: TaskListItem }) {
 }
 
 function RewardsList({ rewards, now, full = false }: { rewards: RecentReward[]; now: number; full?: boolean }) {
+  const { t } = useLocale();
   if (!rewards.length) {
-    const empty = (
-      <p className="m-0 text-sm text-muted">
-        No rewards paid yet. When a task with a locked crypto reward picks its winners, each payout shows here with its
-        transaction.
-      </p>
-    );
+    const empty = <p className="m-0 text-sm text-muted">{t('proj.rewardsEmpty')}</p>;
     return full ? <section className={`${CARD} p-5`}>{empty}</section> : <div className="mt-3">{empty}</div>;
   }
   const list = (
@@ -713,9 +717,9 @@ function RewardsList({ rewards, now, full = false }: { rewards: RecentReward[]; 
           <span className="font-mono text-sm text-sun">
             + {r.amount} {r.asset}
           </span>
-          <span className="w-14 text-right font-mono text-xs text-[#8f8f8f]">{now ? ago(r.at, now) : ''}</span>
+          <span className="w-14 text-right font-mono text-xs text-[#8f8f8f]">{now ? ago(r.at, now, t) : ''}</span>
           {r.txUrl ? (
-            <a href={r.txUrl} target="_blank" rel="noreferrer noopener" className="text-[#a9a9a9] hover:text-white" aria-label="View transaction">
+            <a href={r.txUrl} target="_blank" rel="noreferrer noopener" className="text-[#a9a9a9] hover:text-white" aria-label={t('proj.viewTx')}>
               <ExternalLinkIcon size={14} />
             </a>
           ) : (
@@ -729,36 +733,37 @@ function RewardsList({ rewards, now, full = false }: { rewards: RecentReward[]; 
 }
 
 function About({ data, teamSlot, now }: { data: ProjectPageData; teamSlot?: ReactNode; now: number }) {
+  const { t } = useLocale();
   return (
     <div className="grid gap-3">
       <section className={`${CARD} p-5`}>
-        <h2 className="m-0 font-sans text-lg font-semibold text-[#f5f5f5]">About {data.name}</h2>
+        <h2 className="m-0 font-sans text-lg font-semibold text-[#f5f5f5]">{t('proj.about', { name: data.name })}</h2>
         {data.description ? <p className="m-0 mt-2 text-sm leading-relaxed text-[#d0d0d0]">{data.description}</p> : null}
         <dl className="m-0 mt-4 grid gap-2.5 text-sm">
-          <Detail label="Project link">project/{data.handle}</Detail>
-          <Detail label="Status">
+          <Detail label={t('proj.projectLink')}>project/{data.handle}</Detail>
+          <Detail label={t('task.status')}>
             <span className="inline-flex items-center gap-1.5">
               {data.verified ? <VerifiedBadge size={14} /> : null}
-              {data.verified ? 'Verified by Flizy' : 'Standard'}
+              {t(data.verified ? 'proj.verifiedBy' : 'proj.standard')}
             </span>
           </Detail>
           {data.createdAt ? (
-            <Detail label="Created">
+            <Detail label={t('proj.created')}>
               <LocalWhen iso={data.createdAt} kind="date" />
             </Detail>
           ) : null}
-          <Detail label="Live tasks">Up to {data.liveCap} at a time</Detail>
+          <Detail label={t('proj.liveTasks')}>{t('proj.upTo', { n: String(data.liveCap) })}</Detail>
         </dl>
       </section>
       {teamSlot ? teamSlot : null}
       {data.activity.length ? (
         <section className={`${CARD} p-5`}>
-          <h3 className="m-0 font-sans text-base font-semibold text-[#f5f5f5]">Recent activity</h3>
+          <h3 className="m-0 font-sans text-base font-semibold text-[#f5f5f5]">{t('proj.recentActivity')}</h3>
           <ul className="m-0 mt-3 grid list-none gap-3 p-0">
             {data.activity.slice(0, 8).map((item, i) => (
               <li key={`${item.at}-${i}`} className="flex items-baseline justify-between gap-3 border-b border-[#1c1c1c] pb-3 last:border-0 last:pb-0">
-                <span className="text-sm text-[#e6e6e6]">{item.label}</span>
-                <span className="shrink-0 font-mono text-xs text-[#8f8f8f]">{now ? ago(item.at, now) : ''}</span>
+                <span className="text-sm text-[#e6e6e6]">{localActivity(item.label, t)}</span>
+                <span className="shrink-0 font-mono text-xs text-[#8f8f8f]">{now ? ago(item.at, now, t) : ''}</span>
               </li>
             ))}
           </ul>

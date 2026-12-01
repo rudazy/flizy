@@ -141,7 +141,7 @@ describe('hidden stays hidden', () => {
     assert.doesNotMatch(home, /accept NFT offers/);
     const account = read('web/app/dashboard/account/page.tsx');
     assert.match(account, /SLIDES\.filter\(\(id\) => id !== 'projects' \|\| projectsOn\)/);
-    assert.match(account, /\.\.\.\(projectsOn \? \[\{ id: 'projects', label: 'Projects' \}\] : \[\]\)/);
+    assert.match(account, /\.\.\.\(projectsOn \? \[\{ id: 'projects', label: t\('proj\.projects'\) \}\] : \[\]\)/);
   });
 
   it('token social: no watchlist filter and no theses or watch while paused', () => {

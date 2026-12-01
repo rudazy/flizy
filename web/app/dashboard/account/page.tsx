@@ -522,7 +522,7 @@ export default function AccountPage() {
 
   async function onUnlinkChat(channel: string) {
     if (!unlinkChatPassword) {
-      setMsg('Enter your account password to confirm.');
+      setMsg(t('acct.errPassword'));
       return;
     }
     setBusy('unlink-chat');
@@ -535,14 +535,14 @@ export default function AccountPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg(json.error || 'Could not unlink.');
+        setMsg(json.error || t('acct.errUnlink'));
         return;
       }
       setUnlinkChatPassword('');
       setUnlinkChat(null);
       setChatLinks((prev) => prev.filter((r) => r.channel !== channel));
     } catch {
-      setMsg('Could not unlink. Try again.');
+      setMsg(t('acct.errUnlinkRetry'));
     } finally {
       setBusy('');
     }
@@ -554,8 +554,8 @@ export default function AccountPage() {
       : `${data.account.daily_send_limit_eth} ETH / UTC day`;
 
   return (
-    <AppPage>
-      <AppTopBar title="Account" />
+    <AppPage lang={locale}>
+      <AppTopBar title={t('nav.account')} />
       {comingSoonNote}
       <AccountClosureSheet
         open={closureOpen}
@@ -570,14 +570,14 @@ export default function AccountPage() {
             label: t('account.profile'),
             badge: data.account.username ? `@${data.account.username}` : undefined,
           },
-          ...(projectsOn ? [{ id: 'projects', label: 'Projects' }] : []),
-          { id: 'pay', label: 'Pay me', badge: data.pay?.username ? `@${data.pay.username}` : undefined },
-          { id: 'business', label: 'Business' },
-          { id: 'rewards', label: 'Rewards' },
+          ...(projectsOn ? [{ id: 'projects', label: t('proj.projects') }] : []),
+          { id: 'pay', label: t('acct.tab.pay'), badge: data.pay?.username ? `@${data.pay.username}` : undefined },
+          { id: 'business', label: t('acct.tab.business') },
+          { id: 'rewards', label: t('acct.tab.rewards') },
           { id: 'language', label: t('account.language') },
           {
             id: 'country',
-            label: 'Country',
+            label: t('acct.tab.country'),
             badge: data.account.default_country_iso
               ? `${countryFlag(data.account.default_country_iso)} +${
                   countryByIso(data.account.default_country_iso)?.dial || data.account.default_calling_code || ''
@@ -586,13 +586,13 @@ export default function AccountPage() {
                 ? `+${data.account.default_calling_code}`
                 : undefined,
           },
-          { id: 'chat', label: 'Chat', badge: data.chatLinked ? undefined : '!' },
-          { id: 'platforms', label: 'Platforms' },
-          { id: 'trusted', label: 'Trusted', badge: String(data.trusted.length) },
-          { id: 'pin', label: 'PIN', badge: data.account.has_pin ? undefined : '!' },
-          { id: 'limits', label: 'Limits' },
-          { id: 'security', label: 'Security' },
-          ...(isPlatform ? [{ id: 'developers', label: 'Developers' }] : []),
+          { id: 'chat', label: t('acct.tab.chat'), badge: data.chatLinked ? undefined : '!' },
+          { id: 'platforms', label: t('acct.tab.platforms') },
+          { id: 'trusted', label: t('acct.tab.trusted'), badge: String(data.trusted.length) },
+          { id: 'pin', label: t('acct.tab.pin'), badge: data.account.has_pin ? undefined : '!' },
+          { id: 'limits', label: t('acct.tab.limits') },
+          { id: 'security', label: t('acct.tab.security') },
+          ...(isPlatform ? [{ id: 'developers', label: t('acct.tab.developers') }] : []),
         ]}
         activeId={slide}
         onSelect={setSlide}
@@ -942,8 +942,8 @@ export default function AccountPage() {
         data.pay ? (
           <PayIdentity url={data.pay.url} qrUrl={data.pay.qrUrl} code={data.pay.code} username={data.pay.username} />
         ) : (
-          <AppSection title="Pay me" helper="Print the QR with your Flizy number under it. A scan or your @username opens Flizy pay.">
-            <p className="text-sm text-muted">Set a username on Profile first. Your Flizy number is issued then.</p>
+          <AppSection title={t('acct.tab.pay')} helper={t('acct.pay.helper')}>
+            <p className="text-sm text-muted">{t('acct.pay.needUsername')}</p>
           </AppSection>
         )
       ) : null}

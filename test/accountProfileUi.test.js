@@ -55,8 +55,14 @@ describe('account profile layout', () => {
   it('keeps the other account tools and the public mailboxes', () => {
     assert.match(PAGE, /AppSlideNav/);
     assert.doesNotMatch(PAGE, /PublicMailList/);
-    for (const label of ['Projects', 'Pay me', 'Country', 'Chat', 'Platforms', 'Trusted', 'PIN', 'Limits', 'Security']) {
-      assert.match(PAGE, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    // The tab names live in the catalogs; the page shows them by key.
+    const read = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'lib', 'i18n', file), 'utf8');
+    const names = read('accountTabs.ts') + read('projects.ts');
+    assert.match(PAGE, /label: t\('proj\.projects'\)/);
+    assert.match(names, /'proj\.projects': 'Projects',/);
+    for (const [key, label] of [['pay', 'Pay me'], ['country', 'Country'], ['chat', 'Chat'], ['platforms', 'Platforms'], ['trusted', 'Trusted'], ['pin', 'PIN'], ['limits', 'Limits'], ['security', 'Security']]) {
+      assert.ok(PAGE.includes(`t('acct.tab.${key}')`), key);
+      assert.ok(names.includes(`'acct.tab.${key}': '${label}',`), label);
     }
     for (const id of ['country', 'chat', 'platforms', 'trusted', 'pin', 'limits', 'security']) {
       assert.match(PAGE, new RegExp(`id: '${id}'`));

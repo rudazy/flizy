@@ -4,6 +4,8 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { HeroArt, PREF_CARD, PrefHero } from './AccountPrefs';
 import type { LinkCode } from '../lib/dashboardTypes';
+import { DATE_LOCALE } from '../lib/locale';
+import { useLocale } from './LocaleProvider';
 
 /**
  * Account Chat and Trusted slides, and the brand tiles Platforms shares.
@@ -35,13 +37,14 @@ export function BrandTile({ brand, dim = false }: { brand: Brand; dim?: boolean 
 
 /** "Linked" with a dot: green for a linked account, gold on gold-tinted cards. */
 export function LinkedChip({ tone = 'green' }: { tone?: 'green' | 'gold' }) {
+  const { t } = useLocale();
   const cls =
     tone === 'gold'
       ? 'border-[#5a4a1f] bg-[#2a2210] text-sun'
       : 'border-[#1f4a2c] bg-[#0f2a18] text-[#4ade80]';
   return (
     <span className={`inline-flex h-[24px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 font-sans text-[12px] font-medium ${cls}`}>
-      Linked
+      {t('acct.linked')}
       <span className={`h-[7px] w-[7px] rounded-full ${tone === 'gold' ? 'bg-sun' : 'bg-[#4ade80]'}`} aria-hidden />
     </span>
   );
@@ -108,6 +111,7 @@ export function ConfirmPassword({
   confirmLabel: string;
   busyLabel: string;
 }) {
+  const { t } = useLocale();
   return (
     <form
       className="mt-3 grid gap-2.5 border-t border-[#26262a] pt-3"
@@ -117,7 +121,7 @@ export function ConfirmPassword({
       }}
     >
       <p className="m-0 font-sans text-[12.5px] leading-[1.55] text-[#9a958c]">{intro}</p>
-      <SecretInput value={value} onChange={onChange} placeholder="Account password" autoFocus />
+      <SecretInput value={value} onChange={onChange} placeholder={t('acct.password')} autoFocus />
       <div className="flex gap-2">
         <button
           type="submit"
@@ -127,7 +131,7 @@ export function ConfirmPassword({
           {busy ? busyLabel : confirmLabel}
         </button>
         <GhostButton onClick={onCancel} disabled={busy} className="h-[42px]">
-          Cancel
+          {t('common.cancel')}
         </GhostButton>
       </div>
     </form>
@@ -162,6 +166,7 @@ export function SecretInput({
   label?: string;
 }) {
   const [shown, setShown] = useState(false);
+  const { t } = useLocale();
   return (
     <label className={FIELD}>
       <span className="text-[#b7b1a8]">
@@ -182,7 +187,7 @@ export function SecretInput({
         type="button"
         onClick={() => setShown((s) => !s)}
         aria-pressed={shown}
-        aria-label={shown ? 'Hide password' : 'Show password'}
+        aria-label={t(shown ? 'acct.hidePassword' : 'acct.showPassword')}
         className="hit-44 flex h-[32px] w-[32px] items-center justify-center text-[#b7b1a8] hover:text-white"
       >
         <EyeGlyph off={shown} />
@@ -238,6 +243,7 @@ export function ChatAppsPanel({
   onStart: (channel: 'whatsapp' | 'telegram') => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const { t, locale } = useLocale();
   // A code hands a chat control of the account, so minting one takes the password.
   const [askingPassword, setAskingPassword] = useState(false);
   const [generatePassword, setGeneratePassword] = useState('');
@@ -257,17 +263,17 @@ export function ChatAppsPanel({
   return (
     <section className={PREF_CARD}>
       <PrefHero
-        eyebrow="Chat apps"
-        title="Connect your"
-        accent="chat apps"
-        text="Link WhatsApp or Telegram with a one-time code. Unlink anytime (password). Phone claims only pay out in the chat where the number is proven."
+        eyebrow={t('acct.chat.eyebrow')}
+        title={t('acct.chat.title')}
+        accent={t('acct.chat.accent')}
+        text={t('acct.chat.text')}
         art={<HeroArt src="/account/chat-hero.webp" />}
       />
       <div className="h-px bg-[linear-gradient(90deg,transparent,rgba(247,208,71,0.28),transparent)]" />
 
       <div className="grid gap-3 px-4 pb-5 pt-5">
         <div className="flex items-center justify-between">
-          <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-[#d9d4ca]">Linked apps</p>
+          <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-[#d9d4ca]">{t('acct.chat.linkedApps')}</p>
           <span className="inline-flex h-[30px] min-w-[54px] items-center justify-center rounded-[8px] border border-[#5a4a1f] px-2.5 font-mono text-[13px] text-sun">
             {linkedCount} / {CHAT_APPS.length}
           </span>
@@ -288,32 +294,32 @@ export function ChatAppsPanel({
                   {row ? (
                     <>
                       <p className="m-0 mt-1 truncate font-sans text-[15px] font-medium text-sun">
-                        {row.phone || (row.has_phone ? 'Phone on file' : 'No phone yet')}
+                        {row.phone || t(row.has_phone ? 'acct.chat.phoneOnFile' : 'acct.chat.noPhone')}
                       </p>
                       <p className="m-0 mt-0.5 font-sans text-[12.5px] text-[#9a958c]">
-                        {row.has_phone || row.phone ? 'Linked and verified' : 'Linked (no phone yet)'}
+                        {t(row.has_phone || row.phone ? 'acct.chat.verified' : 'acct.chat.linkedNoPhone')}
                       </p>
                     </>
                   ) : (
-                    <p className="m-0 mt-1 font-sans text-[13px] text-[#9a958c]">Not linked. Generate a code below.</p>
+                    <p className="m-0 mt-1 font-sans text-[13px] text-[#9a958c]">{t('acct.chat.notLinked')}</p>
                   )}
                 </div>
                 {row ? (
                   <GhostButton onClick={() => onToggleUnlink(app)} disabled={unlinkBusy}>
-                    {unlinking === app ? 'Cancel' : 'Unlink'}
+                    {unlinking === app ? t('common.cancel') : t('acct.unlink')}
                   </GhostButton>
                 ) : null}
               </div>
               {row && unlinking === app ? (
                 <ConfirmPassword
-                  intro="Removes this chat and its phone proof from Flizy. Pending phone claims need that number proven again in chat to claim."
+                  intro={t('acct.chat.unlinkIntro')}
                   value={password}
                   onChange={onPassword}
                   onSubmit={() => onConfirmUnlink(app)}
                   onCancel={() => onToggleUnlink(app)}
                   busy={unlinkBusy}
-                  confirmLabel={`Confirm unlink ${name}`}
-                  busyLabel="Unlinking..."
+                  confirmLabel={t('acct.confirmUnlink', { name })}
+                  busyLabel={t('acct.unlinking')}
                 />
               ) : null}
             </div>
@@ -321,9 +327,16 @@ export function ChatAppsPanel({
         })}
 
         <InfoNote>
-          In chat you can also send{' '}
-          <code className="rounded-[6px] bg-[#1a1810] px-1.5 py-0.5 font-mono text-[12.5px] text-sun">flizy unlink</code> to
-          disconnect that app.
+          {(() => {
+            const [before, after = ''] = t('acct.chat.alsoSend').split('{command}');
+            return (
+              <>
+                {before}
+                <code className="rounded-[6px] bg-[#1a1810] px-1.5 py-0.5 font-mono text-[12.5px] text-sun">flizy unlink</code>
+                {after}
+              </>
+            );
+          })()}
         </InfoNote>
 
         <button
@@ -333,7 +346,7 @@ export function ChatAppsPanel({
           className="btn-sun relative mt-1 flex h-[54px] w-full items-center justify-center overflow-hidden rounded-[12px] font-sans text-[16px] font-semibold disabled:opacity-60"
         >
           <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_120%_at_10%_100%,rgba(255,255,255,0.35),transparent_55%)]" />
-          <span className="relative">{generating ? 'Generating...' : code ? 'Generate a new code' : 'Generate code'}</span>
+          <span className="relative">{t(generating ? 'acct.chat.generating' : code ? 'acct.chat.newCode' : 'acct.chat.generate')}</span>
           <span className="absolute right-5" aria-hidden>
             <ChevronGlyph />
           </span>
@@ -341,7 +354,7 @@ export function ChatAppsPanel({
 
         {askingPassword ? (
           <ConfirmPassword
-            intro="A link code lets a chat app operate this account. Enter your password to create one."
+            intro={t('acct.chat.codeIntro')}
             value={generatePassword}
             onChange={setGeneratePassword}
             onSubmit={() => {
@@ -356,8 +369,8 @@ export function ChatAppsPanel({
               setAskingPassword(false);
             }}
             busy={generating}
-            confirmLabel="Create link code"
-            busyLabel="Generating..."
+            confirmLabel={t('acct.chat.create')}
+            busyLabel={t('acct.chat.generating')}
           />
         ) : null}
 
@@ -365,13 +378,13 @@ export function ChatAppsPanel({
           <div className="grid gap-3 rounded-[16px] border border-[#5a4a1f] bg-[linear-gradient(180deg,rgba(247,208,71,0.07),rgba(247,208,71,0.01))] p-4">
             <div className="flex items-end justify-between gap-3">
               <div>
-                <p className="m-0 font-mono text-[10.5px] font-medium uppercase tracking-[0.22em] text-[#d9c58a]">Your code</p>
+                <p className="m-0 font-mono text-[10.5px] font-medium uppercase tracking-[0.22em] text-[#d9c58a]">{t('acct.chat.yourCode')}</p>
                 <p className="m-0 mt-1 font-mono text-[30px] font-semibold tracking-[0.18em] text-white">{code.code}</p>
               </div>
               <p className="m-0 pb-1.5 text-right font-sans text-[11.5px] text-[#9a958c]">
-                Expires
+                {t('acct.chat.expires')}
                 <br />
-                {new Date(code.expiresAt).toLocaleString()}
+                {new Date(code.expiresAt).toLocaleString(locale === 'en' ? undefined : DATE_LOCALE[locale])}
               </p>
             </div>
             <div className="flex items-center gap-2 rounded-[10px] border border-[#26262a] bg-[#0d0d0e] px-3.5 py-2.5">
@@ -383,7 +396,7 @@ export function ChatAppsPanel({
                   copied ? 'border-sun/70 text-sun' : 'border-[#3a3a3e] text-[#d9d4ca] hover:text-white'
                 }`}
               >
-                {copied ? 'Copied' : 'Copy message'}
+                {copied ? t('acct.copied') : t('acct.chat.copyMessage')}
               </button>
             </div>
             <div className={`grid gap-2.5 ${code.telegramDeepLink ? 'sm:grid-cols-2' : ''}`}>
@@ -395,7 +408,7 @@ export function ChatAppsPanel({
                 className="flex h-[48px] items-center justify-center gap-2.5 rounded-[12px] border border-[#1d4a2a] bg-[#0f1c14] font-sans text-[14px] font-semibold text-white no-underline hover:border-[#2c6a3e]"
               >
                 <img src="/account/tile-whatsapp.webp" alt="" aria-hidden className="h-[22px] w-[22px] rounded-[6px]" />
-                Link WhatsApp
+                {t('acct.chat.linkApp', { name: BRAND_NAME.whatsapp })}
               </a>
               {code.telegramDeepLink ? (
                 <a
@@ -406,14 +419,14 @@ export function ChatAppsPanel({
                   className="flex h-[48px] items-center justify-center gap-2.5 rounded-[12px] border border-[#4a3d1c] bg-[#17140b] font-sans text-[14px] font-semibold text-white no-underline hover:border-[#6a5628]"
                 >
                   <img src="/account/tile-telegram.webp" alt="" aria-hidden className="h-[22px] w-[22px] rounded-[6px]" />
-                  Link Telegram
+                  {t('acct.chat.linkApp', { name: BRAND_NAME.telegram })}
                 </a>
               ) : null}
             </div>
             {awaiting ? (
               <p className="m-0 flex items-center gap-2 font-sans text-[12.5px] text-[#b7b1a8]">
                 <span className="h-[8px] w-[8px] animate-pulse rounded-full bg-sun motion-reduce:animate-none" aria-hidden />
-                Waiting for {BRAND_NAME[awaiting]}. After you start the bot, this page will show connected.
+                {t('acct.chat.waiting', { name: BRAND_NAME[awaiting] })}
               </p>
             ) : null}
           </div>
@@ -476,6 +489,7 @@ export function TrustedPanel({
   removeError: string;
 }) {
   const ids = useId();
+  const { t } = useLocale();
   const [copied, setCopied] = useState<string | null>(null);
   const [addressProblem, setAddressProblem] = useState('');
   const cleanAddress = address.trim();
@@ -502,10 +516,10 @@ export function TrustedPanel({
   return (
     <section className={PREF_CARD}>
       <PrefHero
-        eyebrow="Trusted wallets"
-        title="Add"
-        accent="trusted wallet"
-        text="Only these names can receive chat sends. This adds an extra layer of security to your account."
+        eyebrow={t('acct.trusted.eyebrow')}
+        title={t('acct.trusted.title')}
+        accent={t('acct.trusted.accent')}
+        text={t('acct.trusted.text')}
         art={<HeroArt src="/account/trusted-hero.webp" />}
       />
 
@@ -514,7 +528,7 @@ export function TrustedPanel({
           e.preventDefault();
           // Caught here, before the password is asked for; the server checks again.
           if (!/^0x[0-9a-fA-F]{40}$/.test(cleanAddress)) {
-            setAddressProblem('Use a full wallet address: 0x followed by 40 letters and numbers.');
+            setAddressProblem(t('acct.trusted.badAddress'));
             return;
           }
           setAddressProblem('');
@@ -532,13 +546,11 @@ export function TrustedPanel({
            * message put there. Name where it came from and ask them to
            * check it, here and again in the sheet.
            */
-          <InfoNote tone="gold">
-            This address came from a request in your chat app. Check it matches who you meant to pay before saving.
-          </InfoNote>
+          <InfoNote tone="gold">{t('acct.trusted.fromChat')}</InfoNote>
         ) : null}
 
         <div className="grid gap-2">
-          <FieldLabel htmlFor={`${ids}-name`}>Name</FieldLabel>
+          <FieldLabel htmlFor={`${ids}-name`}>{t('acct.trusted.name')}</FieldLabel>
           <label className={FIELD}>
             <span className="text-[#b7b1a8]">
               <PersonGlyph />
@@ -546,7 +558,7 @@ export function TrustedPanel({
             <input
               id={`${ids}-name`}
               className={FIELD_INPUT}
-              placeholder="e.g. nald, mum, junior"
+              placeholder={t('acct.trusted.namePh')}
               value={name}
               onChange={(e) => onName(e.target.value)}
               required
@@ -555,7 +567,7 @@ export function TrustedPanel({
         </div>
 
         <div className="grid gap-2">
-          <FieldLabel htmlFor={`${ids}-address`}>Wallet address</FieldLabel>
+          <FieldLabel htmlFor={`${ids}-address`}>{t('acct.trusted.address')}</FieldLabel>
           <label className={FIELD}>
             <span className="text-[#b7b1a8]">
               <LinkGlyph />
@@ -581,7 +593,7 @@ export function TrustedPanel({
               onClick={() => void paste()}
               className="h-[32px] shrink-0 rounded-[8px] border border-[#3a3a3e] px-3 font-sans text-[12.5px] text-[#d9d4ca] hover:text-white"
             >
-              Paste
+              {t('acct.trusted.paste')}
             </button>
           </label>
           {addressProblem ? (
@@ -596,7 +608,7 @@ export function TrustedPanel({
           aria-haspopup="dialog"
           className="btn-sun h-[52px] w-full rounded-[12px] font-sans text-[16px] font-semibold"
         >
-          Save trusted wallet
+          {t('acct.trusted.save')}
         </button>
       </form>
 
@@ -604,7 +616,7 @@ export function TrustedPanel({
 
       <div className="grid gap-3 px-4 pb-5 pt-5">
         <div className="flex items-center justify-between">
-          <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-[#d9d4ca]">Saved wallets</p>
+          <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-[#d9d4ca]">{t('acct.trusted.savedTitle')}</p>
           <span className="inline-flex h-[30px] min-w-[36px] items-center justify-center rounded-[8px] border border-[#5a4a1f] px-2.5 font-mono text-[13px] text-sun">
             {saved.length}
           </span>
@@ -612,14 +624,14 @@ export function TrustedPanel({
 
         {saved.length === 0 ? (
           <p className="m-0 rounded-[14px] border border-dashed border-[#2e2e33] px-4 py-5 text-center font-sans text-[13px] text-[#9a958c]">
-            None yet. Save a wallet above and chat can send to it by name.
+            {t('acct.trusted.none')}
           </p>
         ) : (
-          saved.map((t) => {
-            const label = t.label || 'unnamed';
+          saved.map((wallet) => {
+            const label = wallet.label || t('acct.trusted.unnamed');
             return (
               <div
-                key={t.address}
+                key={wallet.address}
                 className="flex gap-3.5 rounded-[16px] border border-[#4a3d1c] bg-[radial-gradient(120%_140%_at_100%_0%,rgba(247,208,71,0.08),rgba(15,15,16,0)_60%),#12100b] p-4"
               >
                 <span
@@ -630,26 +642,26 @@ export function TrustedPanel({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="m-0 truncate font-sans text-[16px] font-semibold text-white">{label}</p>
-                  <p className="m-0 mt-0.5 break-all font-mono text-[12px] leading-[1.5] text-[#b7b1a8]">{t.address}</p>
+                  <p className="m-0 mt-0.5 break-all font-mono text-[12px] leading-[1.5] text-[#b7b1a8]">{wallet.address}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => void copy(t.address)}
+                      onClick={() => void copy(wallet.address)}
                       className={`inline-flex h-[38px] items-center gap-2 rounded-[10px] border px-3.5 font-sans text-[13px] ${
-                        copied === t.address ? 'border-sun/70 text-sun' : 'border-[#3a3a3e] text-white hover:border-[#5a5a60]'
+                        copied === wallet.address ? 'border-sun/70 text-sun' : 'border-[#3a3a3e] text-white hover:border-[#5a5a60]'
                       }`}
                     >
                       <CopyGlyph />
-                      {copied === t.address ? 'Copied' : 'Copy address'}
+                      {copied === wallet.address ? t('acct.copied') : t('acct.trusted.copyAddress')}
                     </button>
                     <button
                       type="button"
-                      onClick={() => onRemove(t.address)}
+                      onClick={() => onRemove(wallet.address)}
                       aria-haspopup="dialog"
                       className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-[#7a2a36] px-3.5 font-sans text-[13px] text-[#f87171] hover:border-[#a33a48]"
                     >
                       <TrashGlyph />
-                      Delete
+                      {t('acct.trusted.delete')}
                     </button>
                   </div>
                 </div>
@@ -675,7 +687,7 @@ export function TrustedPanel({
       {removing ? (
         <WalletPasswordSheet
           mode="delete"
-          wallet={saved.find((t) => t.address === removing) ?? { address: removing, label: '' }}
+          wallet={saved.find((w) => w.address === removing) ?? { address: removing, label: '' }}
           busy={removeBusy}
           error={removeError}
           onCancel={onCancelRemove}
@@ -704,8 +716,8 @@ export function PasswordSheet({
   error,
   onCancel,
   onConfirm,
-  passwordLabel = 'Account password',
-  passwordPlaceholder = 'Confirm it is you',
+  passwordLabel,
+  passwordPlaceholder,
   focusPassword = true,
 }: {
   tone: 'gold' | 'danger';
@@ -721,11 +733,16 @@ export function PasswordSheet({
   error: string;
   onCancel: () => void;
   onConfirm: (password: string) => void;
+  /** Defaults to "Account password". */
   passwordLabel?: string;
+  /** Defaults to "Confirm it is you". */
   passwordPlaceholder?: string;
   /** False when the content above has the field to start in. */
   focusPassword?: boolean;
 }) {
+  const { t } = useLocale();
+  const fieldLabel = passwordLabel ?? t('acct.password');
+  const fieldPlaceholder = passwordPlaceholder ?? t('acct.confirmItsYou');
   const [password, setPassword] = useState('');
   const titleId = useId();
   const gold = tone === 'gold';
@@ -777,8 +794,8 @@ export function PasswordSheet({
             if (password && !busy) onConfirm(password);
           }}
         >
-          <FieldLabel>{passwordLabel}</FieldLabel>
-          <SecretInput value={password} onChange={setPassword} placeholder={passwordPlaceholder} label={passwordLabel} autoFocus={focusPassword} />
+          <FieldLabel>{fieldLabel}</FieldLabel>
+          <SecretInput value={password} onChange={setPassword} placeholder={fieldPlaceholder} label={fieldLabel} autoFocus={focusPassword} />
           {error ? (
             <p role="alert" className="m-0 rounded-[10px] border border-[#6b2430] bg-[#1a0f11] px-3 py-2 font-sans text-[13px] text-[#f87171]">
               {error}
@@ -786,7 +803,7 @@ export function PasswordSheet({
           ) : null}
           <div className="mt-1 grid grid-cols-2 gap-2.5">
             <GhostButton onClick={onCancel} disabled={busy} className="h-[50px] w-full">
-              Cancel
+              {t('common.cancel')}
             </GhostButton>
             <button
               type="submit"
@@ -824,32 +841,35 @@ function WalletPasswordSheet({
   onCancel: () => void;
   onConfirm: (password: string) => void;
 }) {
+  const { t } = useLocale();
   const saving = mode === 'save';
-  const label = <span className="font-semibold text-white">{wallet.label || 'unnamed'}</span>;
+  const label = <span className="font-semibold text-white">{wallet.label || t('acct.trusted.unnamed')}</span>;
+  /** The sentence with the wallet's name dropped in, bold. */
+  const [before, after = ''] = t(saving ? 'acct.trusted.willSend' : 'acct.trusted.noLonger').split('{name}');
   return (
     <PasswordSheet
       tone={saving ? 'gold' : 'danger'}
       icon={saving ? <ShieldGlyph /> : <TrashGlyph />}
-      title={saving ? 'Save trusted wallet' : 'Delete trusted wallet'}
+      title={t(saving ? 'acct.trusted.save' : 'acct.trusted.deleteTitle')}
       text={
-        saving ? (
-          <>Chat will be able to send to {label} at this address.</>
-        ) : (
-          <>Chat will no longer send to {label}. You can add it again later.</>
-        )
+        <>
+          {before}
+          {label}
+          {after}
+        </>
       }
-      confirmLabel={saving ? 'Save' : 'Delete'}
-      busyLabel={saving ? 'Saving...' : 'Deleting...'}
+      confirmLabel={t(saving ? 'acct.trusted.saveShort' : 'acct.trusted.delete')}
+      busyLabel={t(saving ? 'acct.trusted.saving' : 'acct.trusted.deleting')}
       busy={busy}
       error={error}
       onCancel={onCancel}
       onConfirm={onConfirm}
     >
       {saving && fromChat ? (
-        <InfoNote tone="gold">This address came from a request in your chat app. Check it matches who you meant to pay before saving.</InfoNote>
+        <InfoNote tone="gold">{t('acct.trusted.fromChat')}</InfoNote>
       ) : null}
       <div className="rounded-[12px] border border-[#26262a] bg-[#0b0b0c] px-3.5 py-3">
-        <p className="m-0 font-mono text-[10.5px] font-medium uppercase tracking-[0.22em] text-[#9a958c]">Wallet</p>
+        <p className="m-0 font-mono text-[10.5px] font-medium uppercase tracking-[0.22em] text-[#9a958c]">{t('acct.trusted.wallet')}</p>
         <p className="m-0 mt-1 break-all font-mono text-[12.5px] leading-[1.5] text-[#e9e4da]">{wallet.address}</p>
       </div>
     </PasswordSheet>
