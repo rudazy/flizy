@@ -1,0 +1,146 @@
+# Continuous integration: the Node test suite, the web typecheck and build, and
+# the Foundry contract tests, on every push to main and every pull request.
+#
+# It needs no secrets and reaches no database or live RPC:
+#   - The Node suite runs against the repo's own test doubles. lib/runtime.js
+#     refuses to load without five variables, so they are set to values that are
+#     plainly not real: loopback URLs where nothing listens, a dummy key, the
+#     private key 0x...01, and the published test vector secret from
+#     test/helpers/derivationVector.js.
+#   - The web build runs `next build` directly, not `npm run build`: the prebuild
+#     schema gate (web/scripts/verify-schema.mjs) checks the production database
+#     and has no bypass by design, so it stays a deploy-time gate on Vercel. The
+#     manifest it checks against is pinned by the Node suite
+#     (test/schemaRequirements.test.js).
+#
+# Third-party actions are pinned to full commit SHAs (the release tag is noted
+# beside each). The token can only read the repository.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FOUNDRY_VERSION: v1.7.1
+  # OpenZeppelin Contracts v5.1.0. contracts/lib is gitignored, so CI fetches it
+  # and checks the exact commit, so a moved tag cannot change the code.
+  OZ_TAG: v5.1.0
+  OZ_COMMIT: 69c8def5f222ff96f2b5beff05dfba996368aa79
+
+jobs:
+  node-tests:
+    name: Node test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # test/mintExternal.test.js reads compiled contracts from contracts/out and
+      # skips without them, so they are built first.
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: ${{ env.FOUNDRY_VERSION }}
+          cache: false
+
+      - name: Fetch OpenZeppelin Contracts
+        working-directory: contracts
+        run: |
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$OZ_TAG" https://github.com/OpenZeppelin/openzeppelin-contracts.git lib/openzeppelin-contracts
+          test "$(git -C lib/openzeppelin-contracts rev-parse HEAD)" = "$OZ_COMMIT"
+
+      - name: Build contracts
+        working-directory: contracts
+        run: forge build
+
+      - name: Install dependencies
+        # whatsapp-web.js pulls in puppeteer, whose browser no test launches.
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Run the test suite
+        env:
+          SUPABASE_URL: http://127.0.0.1:54321
+          SUPABASE_KEY: ci-not-a-real-key
+          GIWA_RPC: http://127.0.0.1:8545
+          PRIVATE_KEY: '0x0000000000000000000000000000000000000000000000000000000000000001'
+          WALLET_DERIVATION_SECRET: flizy-test-vector-secret-do-not-use-in-production-0123456789
+        run: node --test "test/*.test.js"
+
+  web:
+    name: Web typecheck and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npx tsc -p tsconfig.json --noEmit
+
+      - name: Build
+        # next build without the prebuild database gate; see the note at the top.
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npx next build
+
+  contracts:
+    name: Foundry contract tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: ${{ env.FOUNDRY_VERSION }}
+          cache: false
+
+      - name: Fetch OpenZeppelin Contracts
+        run: |
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$OZ_TAG" https://github.com/OpenZeppelin/openzeppelin-contracts.git lib/openzeppelin-contracts
+          test "$(git -C lib/openzeppelin-contracts rev-parse HEAD)" = "$OZ_COMMIT"
+
+      - name: Build
+        run: forge build
+
+      - name: Test
+        run: forge test -vv
