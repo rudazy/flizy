@@ -132,6 +132,7 @@ Account, Developers, where its keys, payout limits and webhooks live.
 | **Checkouts** | `POST /api/v1/payments` returns a `flizy.app/checkout/<id>` link. The customer pays from any wallet, from their Flizy wallet signed in, or in chat; the money goes straight to the platform's wallet and Flizy never holds it | Live |
 | **Payouts** | `POST /api/v1/payouts` pays a Flizy user, a wallet, or a phone, email or platform identity as a claim. Payouts run through the same engine as a chat send, from the platform's own wallet, inside daily limits the platform sets and an allowance it signed with its passkey | Built; on once the platform signs its allowance |
 | **Webhooks** | Up to five signed https endpoints per platform, with an email notice for payouts above a set size | Live |
+| **Docs** | Guides and an API reference at [flizy.app/developers](https://flizy.app/developers), with the OpenAPI document at `/developers/openapi.json`. Written in `docs-site/` (Mintlify MDX); `node scripts/generate-dev-docs.js` copies them into the site after an edit | Live |
 
 ### Trading and tokens
 

@@ -337,6 +337,9 @@ export function AccountDevelopers() {
               Create your platform to get API keys. Payments are paid into your Flizy wallet and payouts are sent from it. Test
               keys run on GIWA Sepolia.
             </p>
+            <p className="m-0">
+              <a href="/developers" className="font-sans text-[13px] text-[#cfcfcf] underline decoration-[#3a3833] underline-offset-2 hover:text-white">Read the API docs</a>
+            </p>
             {none.canCreate ? (
               <>
                 <input
@@ -402,6 +405,9 @@ export function AccountDevelopers() {
           <Row name="Claim expiry" value={`${platform.claimExpiryDays} days (up to ${platform.claimExpiryMaxDays})`} />
           <Row name="API payouts" value={data.payoutsEnabled ? 'On' : 'Off'} />
         </dl>
+        <p className="m-0 -mt-2 px-5 pb-5">
+          <a href="/developers" className="font-sans text-[13px] text-[#cfcfcf] underline decoration-[#3a3833] underline-offset-2 hover:text-white">Read the API docs</a>
+        </p>
       </section>
 
       {secret ? (

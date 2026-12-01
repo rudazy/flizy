@@ -28,6 +28,27 @@ testnet with source-verified contracts.
 - https://faucet.giwa.io : Official GIWA testnet faucet — paste Flizy wallet address to receive test ETH
 - https://x.com/Flizyapp : Official X account
 
+## Flizy Pay API
+
+For developers building on Flizy: pay out to people and collect payments from your own app,
+site or bot. Any Flizy account creates its platform and keys under Account, Developers.
+
+- https://flizy.app/developers : What the API does, and where to start
+- https://flizy.app/developers/quickstart : Check a key, send a first payout, create a first checkout
+- https://flizy.app/developers/testnet : GIWA Sepolia, test assets and the platform wallet
+- https://flizy.app/developers/authentication : Keys, permissions and IP allowlists
+- https://flizy.app/developers/idempotency : Idempotency-Key and safe retries
+- https://flizy.app/developers/errors : Every error code, and why a payout failed
+- https://flizy.app/developers/rate-limits : Rate limit and payout caps
+- https://flizy.app/developers/guides/payouts : Payouts, claims, states, fees and who pays them (fee_payer)
+- https://flizy.app/developers/guides/checkouts : Checkouts, the hosted page, fees, partial and late payments
+- https://flizy.app/developers/guides/webhooks : Signed webhook events and how to verify them
+- https://flizy.app/developers/reference : Every endpoint, parameter, answer and object
+- https://flizy.app/developers/openapi.json : The OpenAPI 3.1 document
+
+Read /developers/quickstart to start an integration, /developers/reference for exact
+request and response shapes, and /developers/openapi.json to generate a client.
+
 ## Contact
 
 - support@flizy.app : Account help, and email about your account.

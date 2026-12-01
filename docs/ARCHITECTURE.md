@@ -507,6 +507,11 @@ server action may move money around Policy.
   only the SHA-256 of a key is stored. The site grants `read` and `collect`; `payout` is
   granted by the operator. Each authenticated call is logged in `api_requests`, which is also
   the per-key rate counter (`web/lib/apiAuth.ts`).
+- **Docs.** `/developers` serves the guides and the API reference. They are written once in
+  `docs-site/` (Mintlify MDX, `docs.json`, `openapi.json`) and copied into
+  `web/lib/generated/devDocs.json` by `scripts/generate-dev-docs.js`; `web/lib/devDocs.ts`
+  reads only the syntax those pages use and fails the build on anything else, and the reference
+  is generated from the OpenAPI document. `test/devDocs.test.js` fails when the copy is stale.
 - **Idempotency.** Every POST carries an `Idempotency-Key`. The first request is recorded
   before work starts; a repeat returns the first answer, a different request under the same
   key is refused, and the database's primary key decides a race (`web/lib/apiIdempotency.ts`).

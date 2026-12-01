@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { DOCS_PAGES, REFERENCE } from '../lib/devDocsContent';
 
 function siteOrigin(): string {
   const raw = process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || 'https://flizy.app';
@@ -36,6 +37,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly',
       priority: 0.9,
     },
+    // The Flizy Pay API docs (docs-site/, through web/lib/devDocsContent.ts).
+    ...[...DOCS_PAGES.map((p) => p.path), REFERENCE.path].map((path) => ({
+      url: `${base}${path}`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: path === '/developers' ? 0.8 : 0.6,
+    })),
     {
       url: `${base}/terms`,
       lastModified: now,

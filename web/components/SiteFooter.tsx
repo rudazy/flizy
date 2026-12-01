@@ -71,6 +71,9 @@ export function SiteFooter({ telegramUrl = null, whatsappUrl = null }: { telegra
             <Link href="/docs" className={TEXT_LINK}>
               Docs
             </Link>
+            <Link href="/developers" className={TEXT_LINK}>
+              Developers
+            </Link>
             <Link href="/terms" className={TEXT_LINK}>
               Terms
             </Link>
