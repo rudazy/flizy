@@ -381,10 +381,12 @@ when the permission cannot take it. It is never sent on the owner key.
   row (`lib/swapFee.js`, mirror `web/lib/swapFee.ts`), priced like any fee (a listed token from its
   own ETH pool). A fee in a token Flizy does not list is left out: its price comes from a pool its
   creator controls. Ammora swaps and swaps from an outside wallet are not recorded.
-- **API payouts.** The platform pays the fee on each payout, on top, in the payout's asset, in the
-  same redeem as the payout through its allowance (`lib/api/payoutFee.js`,
-  `lib/api/allowanceSend.js`); the recipient always gets the full amount, so a payout whose
-  allowance or balance cannot cover both fails rather than paying less. Per platform, set only by
+- **API payouts.** Each payout carries a fee in its asset, paid in the same redeem as the payout
+  through the platform's allowance (`lib/api/payoutFee.js`, `lib/api/allowanceSend.js`). The
+  payout's `fee_payer` (`api_transactions.fee_payer`) says who pays: `recipient`, the API
+  default, out of the amount (the person gets the amount less the fee; one not above the fee
+  fails `amount_below_fee`), or `platform`, on top (the person gets the full amount). A payout
+  whose allowance or balance cannot cover what it sends fails rather than paying less. Per platform, set only by
   Flizy with `scripts/api-platform.mjs payout-fee` (`api_platforms.payout_fee_mode`): `tier` (the
   person-to-person tiers, the default), `bps` (`fee_bps` of each payout) or `none`. The fee is
   stored on the payout (`api_transactions.fee_amount`), recorded as kind `api_payout`, and shown

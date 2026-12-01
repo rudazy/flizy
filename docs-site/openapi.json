@@ -223,6 +223,7 @@
                   "invalid_recipient",
                   "invalid_reference",
                   "invalid_metadata",
+                  "invalid_fee_payer",
                   "invalid_claim_expiry",
                   "invalid_expiry",
                   "invalid_return_url",
@@ -254,7 +255,7 @@
         "properties": {
           "object": { "type": "string", "const": "platform" },
           "name": { "type": "string", "description": "Your platform's name as Flizy shows it to people." },
-          "wallet": { "type": "string", "description": "Your platform's approved wallet: payouts are paid from it and payments are paid to it." },
+          "wallet": { "type": "string", "description": "Your platform's wallet, your Flizy wallet: payouts are paid from it and payments are paid to it." },
           "key": {
             "type": "object",
             "properties": {
@@ -288,7 +289,8 @@
           "recipient": { "$ref": "#/components/schemas/Recipient" },
           "reference": { "type": "string", "maxLength": 120, "description": "Your own reference, shown back on the payout. No control characters." },
           "metadata": { "type": "object", "description": "Your own data, at most 2048 bytes of JSON, shown back on the payout." },
-          "claim_expiry_days": { "type": "integer", "minimum": 1, "maximum": 365, "description": "Claims only (phone, email and platform ids): how many days the person has to claim, up to your platform's maximum. Defaults to your platform's setting." }
+          "claim_expiry_days": { "type": "integer", "minimum": 1, "maximum": 365, "description": "Claims only (phone, email and platform ids): how many days the person has to claim, up to your platform's maximum. Defaults to your platform's setting." },
+          "fee_payer": { "type": "string", "enum": ["recipient", "platform"], "default": "recipient", "description": "Who pays the payout fee. `recipient`: out of the amount, so the person gets the amount less the fee. `platform`: on top, so the person gets the full amount and your wallet sends the amount plus the fee." }
         }
       },
       "Payout": {
@@ -316,6 +318,7 @@
               "asset_not_enabled",
               "over_max_payout",
               "over_daily_max",
+              "amount_below_fee",
               "invalid_recipient",
               "recipient_is_platform",
               "recipient_not_payable",
@@ -334,12 +337,15 @@
           },
           "fee": {
             "type": ["object", "null"],
-            "description": "What your platform pays Flizy for this payout, on top, in the payout's asset. The recipient always gets the full amount. Null when there is none.",
+            "description": "The fee on this payout, in its asset, paid by `fee_payer`. Null when there is none.",
             "properties": {
               "amount": { "type": "string", "example": "0.02" },
               "asset": { "$ref": "#/components/schemas/Asset" }
             }
           },
+          "fee_payer": { "type": "string", "enum": ["recipient", "platform"], "description": "Who pays the fee: `recipient` out of the amount, or `platform` on top." },
+          "net_amount": { "type": ["string", "null"], "example": "12.48", "description": "What the person receives. Null until the payout is sent, which is when its fee is fixed, and for a failed payout." },
+          "gross_amount": { "type": ["string", "null"], "example": "12.5", "description": "What leaves your wallet: the amount, plus the fee when you pay it. Null until the payout is sent, and for a failed payout." },
           "claim": {
             "type": ["object", "null"],
             "description": "Claims only (phone, email and platform ids); null for a username or address.",
@@ -366,6 +372,9 @@
           "tx_hash": null,
           "error_code": null,
           "fee": null,
+          "fee_payer": "recipient",
+          "net_amount": null,
+          "gross_amount": null,
           "claim": null,
           "created_at": "2026-11-09T12:00:00.000Z",
           "updated_at": "2026-11-09T12:00:00.000Z"

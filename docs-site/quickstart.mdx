@@ -3,7 +3,7 @@ title: "Quickstart"
 description: "From a new key to a first payout and a first checkout."
 ---
 
-You need a platform set up by Flizy and a test key from the Developers page of your Flizy account (Account, Developers). Keep the key on your server: it is shown once, and anyone holding it can act as your platform.
+You need a platform and a test key, both created on the Developers page of your Flizy account (Account, Developers). Keep the key on your server: it is shown once, and anyone holding it can act as your platform.
 
 <Steps>
   <Step title="Check your key">
@@ -37,7 +37,7 @@ You need a platform set up by Flizy and a test key from the Developers page of y
   </Step>
 
   <Step title="Send a payout">
-    Needs a key with the `payout` permission, which Flizy grants per key, and a payout allowance signed on the Developers page. Every create carries an `Idempotency-Key`, so a retry never pays twice.
+    Needs a key with the `payout` permission, limits for the asset and a payout allowance signed on the Developers page. By default the person pays the fee out of the amount; send `"fee_payer": "platform"` to pay it yourself. Every create carries an `Idempotency-Key`, so a retry never pays twice.
 
     <CodeGroup>
     ```bash curl

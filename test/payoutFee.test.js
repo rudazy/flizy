@@ -13,6 +13,10 @@
  * nothing went out, including a revert the reconciler finds; the page and the
  * script say and set the mode; and (part 2) each payout's API view and its
  * confirmed and claim_pending webhooks show the fee, as the guides say.
+ * Who pays it (fee_payer): the recipient by default, out of the amount, so the
+ * plan, the hold and the person's notice carry the amount less the fee while
+ * every limit holds the amount; or the platform, on top; a fee the amount
+ * cannot carry fails; the view and webhooks show gross and net.
  *
  * Run: node --test test/payoutFee.test.js
  */
@@ -139,6 +143,31 @@ describe('the payout fee', () => {
     assert.deepEqual(await ask({ payout_fee_mode: 'bps', fee_bps: 1 }, { asset: 'TUSD', amountUnits: 0n }), { ok: true, fee: null });
   });
 
+  it('paid by the recipient: out of the amount, so the total is the amount and the person gets the rest', async () => {
+    const out = await ask({ payout_fee_mode: 'bps', fee_bps: 50 }, { asset: 'TUSD', amountUnits: 100_000_000n, payer: 'recipient' });
+    assert.deepEqual(
+      [out.fee.feeUnits, out.fee.sendUnits, out.fee.totalUnits, out.fee.sendHuman, out.fee.totalHuman, out.fee.requestedHuman, out.fee.feeFromAmount],
+      ['500000', '99500000', '100000000', '99.5', '100.0', '100.0', true]
+    );
+  });
+
+  it('paid by the recipient, a fee the amount cannot carry: refused for good, not retried', async () => {
+    const tier = await ask({ payout_fee_mode: 'tier' });
+    const fee = BigInt(tier.fee.feeUnits);
+    assert.deepEqual(await ask({ payout_fee_mode: 'tier' }, { amountUnits: fee, payer: 'recipient' }), { ok: false, code: 'amount_below_fee' });
+    assert.equal((await ask({ payout_fee_mode: 'tier' }, { amountUnits: fee + 1n, payer: 'recipient' })).fee.sendUnits, '1');
+    // Paid by the platform, the same amount is fine: the fee goes on top.
+    assert.equal((await ask({ payout_fee_mode: 'tier' }, { amountUnits: fee, payer: 'platform' })).fee.sendUnits, String(fee));
+  });
+
+  it('a payer it does not know, or none: charged to the platform, the older rule', async () => {
+    for (const payer of [undefined, null, 'other']) {
+      const out = await ask({ payout_fee_mode: 'tier' }, { payer });
+      assert.deepEqual([out.fee.sendUnits, out.fee.feeFromAmount], [String(10n ** 16n), false], String(payer));
+    }
+    assert.deepEqual(PF.FEE_PAYERS, ['recipient', 'platform']);
+  });
+
   it('settings or a quote that cannot be read: not worked out, so the payout waits', async () => {
     assert.deepEqual(await ask({ payout_fee_mode: 'tier' }, { env: { FEES_ENABLED: 'true' } }), { ok: false, reason: 'fee settings unreadable' });
     const noFeeData = { getFeeData: async () => { throw new Error('rpc down'); } };
@@ -241,7 +270,7 @@ describe('the worker', () => {
   it('the confirmed and claim_pending webhooks carry the fee, as the API shows it; none says null', async () => {
     setup();
     await worker.processPayout({ ...row() });
-    assert.deepEqual(details.at(-1), ['confirmed', { tx_hash: HASH, fee: { amount: ethers.formatEther(ETH_FEE), asset: 'ETH' } }]);
+    assert.deepEqual(details.at(-1), ['confirmed', { tx_hash: HASH, fee: { amount: ethers.formatEther(ETH_FEE), asset: 'ETH' }, fee_payer: 'platform', net_amount: '0.01' }]);
     setup({}, { recipient_kind: 'phone', recipient_ref: '+2348012345678' });
     await worker.processPayout({ ...row() });
     assert.deepEqual(details.at(-1)[1].fee, { amount: ethers.formatEther(ETH_FEE), asset: 'ETH' });
@@ -260,7 +289,7 @@ describe('the worker', () => {
     setup({}, { state: 'submitted', tx_hash: HASH, fee_amount: '500', updated_at: old });
     worker = W.makeWorker({ supabase: { from: (t) => fake.client.from(t), rpc: async (n, a) => { details.push([a.p_to_state, a.p_detail]); row().state = a.p_to_state; return { data: 'evt', error: null }; } }, provider: { ...provider, getTransactionReceipt: async () => ({ status: 1 }) }, chain, env, log: quiet });
     await worker.reconcile();
-    assert.deepEqual(details.at(-1), ['confirmed', { tx_hash: HASH, fee: { amount: ethers.formatEther(500n), asset: 'ETH' } }]);
+    assert.deepEqual(details.at(-1), ['confirmed', { tx_hash: HASH, fee: { amount: ethers.formatEther(500n), asset: 'ETH' }, fee_payer: 'platform', net_amount: '0.01' }]);
     assert.equal(row().fee_amount, '500');
   });
 
@@ -273,13 +302,60 @@ describe('the worker', () => {
     } finally {
       claimRow = null;
     }
-    assert.deepEqual(details.at(-1), ['confirmed', { claim_tx_hash: HASH, fee: { amount: ethers.formatEther(500n), asset: 'ETH' } }]);
+    assert.deepEqual(details.at(-1), ['confirmed', { claim_tx_hash: HASH, fee: { amount: ethers.formatEther(500n), asset: 'ETH' }, fee_payer: 'platform', net_amount: '0.01' }]);
+    // Paid by the recipient: what they received is the amount less the fee.
+    setup({}, { state: 'claim_pending', claim_id: 'cl-1', fee_amount: '500', fee_payer: 'recipient', recipient_kind: 'phone', updated_at: old });
+    claimRow = { id: 'cl-1', status: 'claimed', api_transaction_id: 'po-1', claim_tx_hash: HASH };
+    try {
+      await worker.watchClaims();
+    } finally {
+      claimRow = null;
+    }
+    assert.deepEqual(details.at(-1)[1], { claim_tx_hash: HASH, fee: { amount: ethers.formatEther(500n), asset: 'ETH' }, fee_payer: 'recipient', net_amount: ethers.formatEther(10n ** 16n - 500n) });
   });
 
   it('the reads that report a fee ask for it', () => {
     const worker = read('lib/api/payoutWorker.js');
-    assert.ok(worker.includes(".select('id, state, tx_hash, recipient_kind, asset, fee_amount')"));
-    assert.ok(worker.includes(".select('id, state, platform_id, claim_id, cancel_requested_at, refund_tx_hash, updated_at, asset, fee_amount')"));
+    assert.ok(worker.includes(".select('id, state, tx_hash, recipient_kind, asset, amount, fee_amount, fee_payer')"));
+    assert.ok(worker.includes(".select('id, state, platform_id, claim_id, cancel_requested_at, refund_tx_hash, updated_at, asset, amount, fee_amount, fee_payer')"));
+  });
+
+  it('paid by the recipient, direct: the plan sends the amount less the fee, the limits hold the amount, the person is told what arrived', async () => {
+    setup({}, { fee_payer: 'recipient' });
+    const told = [];
+    worker = W.makeWorker({
+      supabase: { from: (t) => fake.client.from(t), rpc: async (n, a) => { details.push([a.p_to_state, a.p_detail]); row().state = a.p_to_state; return { data: 'evt', error: null }; } },
+      provider,
+      chain,
+      notifyAccount: async (id, text) => told.push(text),
+      requestPaymentNotice: async () => 'sent',
+      env,
+      log: quiet,
+    });
+    row().state = 'queued';
+    assert.equal(await worker.processPayout({ ...row() }), 'confirmed');
+    const net = ethers.formatEther(10n ** 16n - ETH_FEE);
+    const plan = seen.executor[0].plan;
+    assert.deepEqual([plan.input.amount, plan.fee.feeFromAmount, plan.fee.totalUnits], [net, true, String(10n ** 16n)]);
+    assert.equal(seen.plans[0], plan, 'the funds check saw the net amount and the fee');
+    assert.deepEqual(seen.daily, ['0.01'], 'the account limit holds the amount, not more');
+    assert.equal(row().fee_amount, String(ETH_FEE));
+    assert.deepEqual(details.at(-1)[1], { tx_hash: HASH, fee: { amount: ethers.formatEther(ETH_FEE), asset: 'ETH' }, fee_payer: 'recipient', net_amount: net });
+    assert.ok(told.some((text) => text.includes(net)), 'the person is told what arrived');
+  });
+
+  it('paid by the recipient, a claim: the hold is the amount less the fee', async () => {
+    setup({}, { fee_payer: 'recipient', recipient_kind: 'phone', recipient_ref: '+2348012345678' });
+    assert.equal(await worker.processPayout({ ...row() }), 'claim_pending');
+    assert.equal(seen.claims[0].amountEth, ethers.formatEther(10n ** 16n - ETH_FEE));
+    assert.equal(seen.claims[0].fee.units, ETH_FEE);
+    assert.equal(details.at(-1)[1].fee_payer, 'recipient');
+  });
+
+  it('paid by the recipient, an amount not above the fee: fails, nothing sent, no fee recorded', async () => {
+    setup({}, { fee_payer: 'recipient', amount: String(ETH_FEE) });
+    assert.equal(await worker.processPayout({ ...row() }), 'failed');
+    assert.deepEqual([row().error_code, row().fee_amount ?? null, seen.executor.length], ['amount_below_fee', null, 0]);
   });
 
   it('a fee that cannot be worked out: handed back, nothing sent', async () => {
@@ -294,9 +370,10 @@ describe('what the platform sees and how Flizy sets it', () => {
   it('the Developers page says what each payout costs, or that there is none', () => {
     const cfg = fees.feeConfig(ON);
     assert.ok(cfg);
-    assert.equal(PT.payoutFeeText('tier', 0, ON), '$0.02 per payout up to $100.00, plus $0.01 per started $100.00, paid by you');
-    assert.equal(PT.payoutFeeText('bps', 50, ON), '0.5% of each payout, paid by you');
-    assert.equal(PT.payoutFeeText('bps', 100, ON), '1% of each payout, paid by you');
+    const by = ', paid by the recipient unless you choose to pay it';
+    assert.equal(PT.payoutFeeText('tier', 0, ON), '$0.02 per payout up to $100.00, plus $0.01 per started $100.00' + by);
+    assert.equal(PT.payoutFeeText('bps', 50, ON), '0.5% of each payout' + by);
+    assert.equal(PT.payoutFeeText('bps', 100, ON), '1% of each payout' + by);
     assert.equal(PT.payoutFeeText('none', 0, ON), 'None');
     assert.equal(PT.payoutFeeText('tier', 0, {}), 'None while Flizy fees are off');
     assert.match(read('web/components/AccountDevelopers.tsx'), /<Row name="Payout fee" value=\{platform\.payoutFee\} \/>/);
@@ -320,6 +397,49 @@ describe('what the API shows a platform', () => {
     assert.deepEqual(AP.payoutView({ ...base, asset: 'ETH', amount: '1', fee_amount: String(ETH_FEE) }).fee, { amount: ethers.formatEther(ETH_FEE), asset: 'ETH' });
     for (const fee_amount of [null, undefined, '', 'x']) assert.equal(AP.payoutView({ ...base, fee_amount }).fee, null, String(fee_amount));
     assert.match(AP.PAYOUT_COLUMNS, /\bfee_amount\b/);
+  });
+
+  it('gross and net, by who pays: null until the payout is sent, and for one that failed', () => {
+    const fee = { fee_amount: '20000' };
+    const show = (over) => {
+      const v = AP.payoutView({ ...base, ...fee, ...over });
+      return [v.fee_payer, v.net_amount, v.gross_amount];
+    };
+    assert.deepEqual(show({ fee_payer: 'recipient' }), ['recipient', '24.98', '25']);
+    assert.deepEqual(show({ fee_payer: 'platform' }), ['platform', '25', '25.02']);
+    // A row from before the column: charged to the platform.
+    assert.deepEqual(show({ fee_payer: undefined }), ['platform', '25', '25.02']);
+    assert.deepEqual(show({ fee_payer: 'recipient', fee_amount: null }), ['recipient', '25', '25']);
+    for (const state of ['accepted', 'queued', 'failed']) assert.deepEqual(show({ fee_payer: 'recipient', state, fee_amount: null }), ['recipient', null, null], state);
+    for (const state of ['submitted', 'claim_pending', 'expired', 'refund_pending', 'refunded']) assert.equal(show({ fee_payer: 'recipient', state })[1], '24.98', state);
+    assert.match(AP.PAYOUT_COLUMNS, /\bfee_payer\b/);
+  });
+
+  it('the request names who pays: the recipient unless it says platform; anything else is refused', () => {
+    const req = (over) => ({ amount: '1', asset: 'tUSD', recipient: { type: 'username', value: 'ada' }, ...over });
+    assert.equal(AP.parsePayoutRequest(req({})).feePayer, 'recipient');
+    assert.equal(AP.parsePayoutRequest(req({ fee_payer: 'recipient' })).feePayer, 'recipient');
+    assert.equal(AP.parsePayoutRequest(req({ fee_payer: 'platform' })).feePayer, 'platform');
+    for (const fee_payer of ['Platform', 'sender', 1, true, {}]) {
+      assert.throws(() => AP.parsePayoutRequest(req({ fee_payer })), (e) => e.code === 'invalid_fee_payer', String(fee_payer));
+    }
+    assert.deepEqual(AP.FEE_PAYERS, PF.FEE_PAYERS);
+  });
+
+  it('the route always writes who pays, so the column default (the older platform) never decides it', () => {
+    const route = read('web/app/api/v1/payouts/route.ts');
+    assert.match(route, /fee_payer: parsed\.feePayer,\n/);
+    assert.match(route, /request: \{ asset: parsed\.symbol, amount: parsed\.amount\.toString\(\), recipient_type: parsed\.recipient\.type, fee_payer: parsed\.feePayer \}/);
+    const sql = read('supabase/migrations/20261202120000_api_fee_payer.sql');
+    assert.match(sql, /update public\.api_transactions set fee_payer = 'platform' where fee_payer is null;/);
+    assert.match(sql, /alter column fee_payer set default 'platform';/);
+    assert.match(sql, /check \(fee_payer in \('recipient', 'platform'\)\)/);
+  });
+
+  it('a large payout is sent to the owner the way key notices are: verified email, else chat', () => {
+    const route = read('web/app/api/v1/payouts/route.ts');
+    assert.match(route, /await keyNoticeSender\(db\)\(plat\.account_id, largePayoutMail\(/);
+    assert.doesNotMatch(route, /mailOwner/);
   });
 
   it('the guides say it, at the rate the fee settings default to', () => {

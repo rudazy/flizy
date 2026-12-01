@@ -11,7 +11,7 @@ Each key may make **120 calls a minute**. Over that, calls get `429` with code `
 
 ## Payout caps
 
-Separate from the rate limit, Flizy sets for each asset your platform may pay out:
+Separate from the rate limit, you set on the Developers page, for each asset your platform pays out:
 
 - **The most one payout may move.** Over it, the create is refused with `400` `over_max_payout`.
 - **The most per day.** Payouts spend only through the allowance you sign with your passkey, for that daily amount, and the chain enforces it. A payout over what is left today fails with `error_code` `allowance_exceeded` (or `over_daily_max`), and nothing is sent another way.

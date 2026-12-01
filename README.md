@@ -230,7 +230,7 @@ person confirms, and the rates are server configuration, not hidden in code path
 | --- | --- | --- |
 | **Person-to-person payments** | $0.02 up to $100, plus $0.01 for every started $100 above that, in the asset sent | The sender, on top of the amount. On a busy network the fee covers gas, and Flizy absorbs the difference up to a daily cap |
 | **Merchant fee** | 0.5% of the price, at least $0.01 | The business, out of what it receives. The customer pays the price only |
-| **API payouts** | The person-to-person fee on each payout | The platform, on top |
+| **API payouts** | The person-to-person fee on each payout | The recipient, out of the amount, unless the platform chooses to pay it on top (`fee_payer`) |
 | **Swap protocol fee** | 0.30% by default, capped at 1% in contract | The trader, on top of the pool fee (`FlizyFeeRouter`) |
 
 On testnet the fees are charged in test assets, and the rewards they earn are points with no

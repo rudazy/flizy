@@ -17,7 +17,7 @@ import { apiError, apiJson, authenticateApiRequest, logApiRequest, payoutsEnable
 import { abandonIdempotent, beginIdempotent, finishIdempotent, requestHash } from '../../../../lib/apiIdempotency.ts';
 import { PAYOUT_COLUMNS, PayoutRequestError, largePayoutMail, parsePayoutRequest, payoutView, type PayoutRow } from '../../../../lib/apiPayouts.ts';
 import { displaySafeLabel } from '../../../../lib/sanitize.ts';
-import { mailOwner } from '../../../../lib/securityNotice';
+import { keyNoticeSender } from '../../../../lib/keyNoticeSender';
 import { siteOrigin } from '../../../../lib/siteOrigin';
 
 export const dynamic = 'force-dynamic';
@@ -93,11 +93,13 @@ export async function POST(req: Request) {
         state: 'accepted',
         idempotency_key: idemKey,
         reference: parsed.reference,
-        request: { asset: parsed.symbol, amount: parsed.amount.toString(), recipient_type: parsed.recipient.type },
+        request: { asset: parsed.symbol, amount: parsed.amount.toString(), recipient_type: parsed.recipient.type, fee_payer: parsed.feePayer },
         recipient_kind: parsed.recipient.type,
         recipient_ref: parsed.recipient.value,
         amount: parsed.amount.toString(),
         asset: parsed.symbol,
+        // Always written: the column's default is the older 'platform'.
+        fee_payer: parsed.feePayer,
         metadata: parsed.metadata,
         claim_expiry_days: parsed.claimExpiryDays,
       })
@@ -115,12 +117,13 @@ export async function POST(req: Request) {
     }
     const body = payoutView(row as PayoutRow);
     await finishIdempotent(db, caller.keyId, idemKey, 202, body);
-    // A large payout is mailed to the owner as it is accepted. A failed mail
-    // never changes the answer: the payout is already recorded.
+    // A large payout is sent to the owner as it is accepted, by verified email
+    // or linked chat. A failed notice never changes the answer: the payout is
+    // already recorded.
     if (limits.notice_at && parsed.amount >= BigInt(limits.notice_at)) {
       try {
         const { data: plat } = await db.from('api_platforms').select('account_id, display_name').eq('id', caller.platformId).maybeSingle();
-        if (plat) await mailOwner(db, plat.account_id, largePayoutMail(body, displaySafeLabel(plat.display_name, 60), siteOrigin()));
+        if (plat) await keyNoticeSender(db)(plat.account_id, largePayoutMail(body, displaySafeLabel(plat.display_name, 60), siteOrigin()));
       } catch {
         // Best effort, as for key notices.
       }

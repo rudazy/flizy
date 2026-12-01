@@ -30,6 +30,7 @@ Branch on `code`; it is stable. `message` is for people and may change.
 | 400 | `invalid_recipient` | `recipient` is missing, of an unknown type, or its value is not valid for the type. |
 | 400 | `invalid_reference` | `reference` is not text of at most 120 characters. |
 | 400 | `invalid_metadata` | `metadata` is not an object of at most 2048 bytes of JSON. |
+| 400 | `invalid_fee_payer` | `fee_payer` is not `recipient` or `platform`. |
 | 400 | `invalid_claim_expiry` | `claim_expiry_days` is set on a direct payout, or is outside 1 to your platform's maximum. |
 | 400 | `invalid_expiry` | `expires_in_minutes` is not a whole number from 5 to 10080. |
 | 400 | `invalid_return_url` | `return_url` is not https on a site registered on the Developers page. |
@@ -65,13 +66,14 @@ A payout that was accepted and then could not be sent ends in `failed`, with `er
 | `asset_not_enabled` | Payouts in this asset were turned off for your platform before it was sent. |
 | `over_max_payout` | Over the most one payout may move, as set when it was sent. |
 | `over_daily_max` | Over what your platform may pay out today in this asset. |
+| `amount_below_fee` | The recipient pays the fee, and the amount is not more than it. |
 | `invalid_recipient` | The recipient could not be used. |
 | `recipient_is_platform` | The recipient is your platform itself. |
 | `recipient_not_payable` | The username does not exist or has no wallet yet. |
 | `policy_denied` | Flizy's payment policy refused it. |
 | `wallet_mismatch` | Your platform's wallet changed. Contact Flizy. |
 | `insufficient_available_balance` | Your wallet holds enough, but part of it is set aside in Savings. |
-| `insufficient_funds` | Your wallet does not hold the amount plus the gas reserve. |
+| `insufficient_funds` | Your wallet does not hold what the payout sends plus the gas reserve. |
 | `account_daily_limit` | Over your Flizy account's own daily ETH limit. |
 | `no_allowance` | There is no live payout allowance for this asset. Sign one on the Developers page. |
 | `allowance_exceeded` | Over what is left of today's allowance. |

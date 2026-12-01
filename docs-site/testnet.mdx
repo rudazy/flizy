@@ -17,8 +17,8 @@ In requests the asset is accepted in any case (`tusd`, `TUSD`); answers always u
 
 ## Wallets
 
-- **Your platform's wallet** is the one Flizy approved for your platform (`wallet` on `GET /me`). Payouts are paid from it and checkout payments are paid to it.
-- Before a payout is sent, the wallet must hold the amount plus a small ETH reserve for gas. A payout it cannot cover fails with `error_code` `insufficient_funds`, and nothing is sent.
+- **Your platform's wallet** is your Flizy wallet (`wallet` on `GET /me`). Payouts are paid from it and checkout payments are paid to it.
+- Before a payout is sent, the wallet must hold what it sends (the amount, plus the fee when you pay it) and a small ETH reserve for gas. A payout it cannot cover fails with `error_code` `insufficient_funds`, and nothing is sent.
 - Money you set aside in Savings in your Flizy account is not spent by payouts: a payout that would dip into it fails with `insufficient_available_balance`.
 
 ## Fund your test wallet

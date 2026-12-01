@@ -7,10 +7,10 @@ A payout moves an amount of one asset from your platform's wallet to one person.
 
 ## Before your first payout
 
-1. **A key with `payout`.** Flizy grants it per key after review.
-2. **Assets enabled.** Flizy enables each asset for your platform, with the most one payout may move and the most per day.
+1. **A key with `payout`.** Choose it when you create the key on the Developers page.
+2. **Assets enabled.** On the Developers page, set for each asset you pay out in the most one payout may move and the most per day.
 3. **A payout allowance.** On the Developers page, sign the allowance with your account's passkey. It lets Flizy's relayer spend up to the daily maximum of each enabled asset from your wallet, for 30 days, and the chain enforces it. Payouts are only ever sent through it. Sign it again before it ends.
-4. **Funds.** Your wallet must hold the amounts, the payout fees and a small ETH reserve for gas.
+4. **Funds.** Your wallet must hold the amounts, any payout fees you pay and a small ETH reserve for gas.
 
 `GET /me` answers `payouts_enabled: true` once payouts are switched on and the key has `payout`.
 
@@ -30,9 +30,20 @@ Every valid request gets the same `202`, whoever the recipient is. Whether a use
 
 ## Fees
 
-Your platform pays a small fee on each payout, on top, in the payout's asset. The person always gets the full amount. The Developers page shows your rate; by default it is $0.02 per payout up to $100, plus $0.01 for each started $100 above that.
+Each payout carries a small fee in the payout's asset. The Developers page shows your rate; by default it is $0.02 per payout up to $100, plus $0.01 for each started $100 above that.
 
-The fee goes in the same transaction as the payout and counts against your allowance with it. If what is left of the allowance or your balance cannot cover both, the payout fails rather than paying less. Each payout shows its fee in `fee` (`{ "amount": "0.02", "asset": "tUSD" }`, or null when there is none). The fee on a claim is kept if the claim is refunded.
+`fee_payer` on the create says who pays it:
+
+| `fee_payer` | The person gets | Your wallet sends |
+|---|---|---|
+| `recipient` (the default) | `amount` less the fee | `amount` |
+| `platform` | `amount` | `amount` plus the fee |
+
+So a 10 tUSD payout with a $0.02 fee pays the person 9.98 tUSD by default, or 10 tUSD with `"fee_payer": "platform"`, which costs your wallet 10.02 tUSD. A payout the recipient pays for must be more than the fee: one that is not fails with `amount_below_fee`.
+
+The fee goes in the same transaction as the payout and counts against your allowance with it. If what is left of the allowance or your balance cannot cover what your wallet sends, the payout fails rather than paying less. Your limits count `amount`, whoever pays the fee.
+
+Each payout shows `fee` (`{ "amount": "0.02", "asset": "tUSD" }`, or null when there is none), `fee_payer`, `net_amount` (what the person receives) and `gross_amount` (what leaves your wallet). The two amounts are null until the payout is sent, which is when its fee is fixed, and for a payout that failed. The fee on a claim is kept if the claim is refunded; the refund returns what was held, `net_amount`.
 
 ## States
 

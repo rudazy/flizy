@@ -41,9 +41,19 @@ export const CLAIM_TYPES = ['phone', 'email', 'telegram', 'discord', 'github'] a
 type ClaimType = (typeof CLAIM_TYPES)[number];
 type RecipientType = 'username' | 'address' | ClaimType;
 
+/**
+ * Who pays a payout's fee. 'recipient', the default: it comes out of the
+ * amount, so the person gets the amount less the fee. 'platform': it goes on
+ * top, so the person gets the full amount. Same list as
+ * lib/api/payoutFee.js FEE_PAYERS.
+ */
+export const FEE_PAYERS = ['recipient', 'platform'] as const;
+export type FeePayer = (typeof FEE_PAYERS)[number];
+
 type PayoutRequest = {
   symbol: PayoutSymbol;
   amount: bigint;
+  feePayer: FeePayer;
   recipient: { type: RecipientType; value: string };
   reference: string | null;
   metadata: Record<string, unknown> | null;
@@ -113,7 +123,7 @@ export function parseRecipient(raw: unknown): PayoutRequest['recipient'] {
 export function parsePayoutRequest(body: unknown): PayoutRequest {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new PayoutRequestError('invalid_request', 'The body must be a JSON object.');
   const b = body as Record<string, unknown>;
-  const unknown = Object.keys(b).filter((k) => !['amount', 'asset', 'recipient', 'reference', 'metadata', 'claim_expiry_days'].includes(k));
+  const unknown = Object.keys(b).filter((k) => !['amount', 'asset', 'recipient', 'reference', 'metadata', 'claim_expiry_days', 'fee_payer'].includes(k));
   if (unknown.length) throw new PayoutRequestError('invalid_request', `Unknown field: ${unknown[0].slice(0, 40)}.`);
   const symbol = payoutSymbol(b.asset);
   if (!symbol) throw new PayoutRequestError('invalid_asset', 'asset must be ETH, FLZ or tUSD.');
@@ -122,6 +132,13 @@ export function parsePayoutRequest(body: unknown): PayoutRequest {
     throw new PayoutRequestError('invalid_amount', `amount must be a positive decimal string with at most ${PAYOUT_ASSETS[symbol].decimals} places.`);
   }
   const recipient = parseRecipient(b.recipient);
+  let feePayer: FeePayer = 'recipient';
+  if (b.fee_payer != null) {
+    if (!(FEE_PAYERS as readonly unknown[]).includes(b.fee_payer)) {
+      throw new PayoutRequestError('invalid_fee_payer', 'fee_payer must be recipient or platform.');
+    }
+    feePayer = b.fee_payer as FeePayer;
+  }
   let reference: string | null = null;
   if (b.reference != null) {
     if (typeof b.reference !== 'string' || b.reference.length > REFERENCE_MAX || /[\u0000-\u001f\u007f]/.test(b.reference)) {
@@ -149,7 +166,7 @@ export function parsePayoutRequest(body: unknown): PayoutRequest {
     }
     claimExpiryDays = b.claim_expiry_days as number;
   }
-  return { symbol, amount, recipient, reference, metadata, claimExpiryDays };
+  return { symbol, amount, feePayer, recipient, reference, metadata, claimExpiryDays };
 }
 
 export type PayoutRow = {
@@ -167,14 +184,16 @@ export type PayoutRow = {
   claim_expires_at: string | null;
   refund_tx_hash: string | null;
   cancel_requested_at: string | null;
-  /** The fee the platform pays on this payout, in base units (lib/api/payoutFee.js); null for none. */
+  /** The fee on this payout, in base units (lib/api/payoutFee.js); null for none. */
   fee_amount?: string | null;
+  /** Who pays it. A row from before the column was charged to the platform. */
+  fee_payer?: string | null;
   created_at: string;
   updated_at: string;
 };
 
 export const PAYOUT_COLUMNS =
-  'id, state, amount, asset, recipient_kind, recipient_ref, reference, metadata, tx_hash, error_code, claim_url, claim_expires_at, refund_tx_hash, cancel_requested_at, fee_amount, created_at, updated_at';
+  'id, state, amount, asset, recipient_kind, recipient_ref, reference, metadata, tx_hash, error_code, claim_url, claim_expires_at, refund_tx_hash, cancel_requested_at, fee_amount, fee_payer, created_at, updated_at';
 
 /** "10.5" for 10.5, "20" for 20.0: formatUnits always keeps a decimal point. */
 export function plainAmount(units: bigint, decimals: number): string {
@@ -216,13 +235,26 @@ export function largePayoutMail(
  * reached its destination (confirmed) or came back (refunded). A claim payout
  * also shows its link, for the platform to deliver to its user, and when it
  * expires; the link appears once the hold is confirmed (claim_pending).
- * `fee` is what the platform pays on top for this payout, in its asset; the
- * recipient always gets the full amount. null when there is none.
+ * `fee` is the fee on this payout, in its asset, or null when there is none.
+ * `fee_payer` says who pays it: 'recipient' (out of the amount) or 'platform'
+ * (on top). `net_amount` is what the person receives and `gross_amount` what
+ * leaves the platform's wallet; both are null until the payout is sent, which
+ * is when its fee is fixed, and for a payout that failed, which moved nothing.
  */
 export function payoutView(row: PayoutRow) {
   const asset = PAYOUT_ASSETS[row.asset as PayoutSymbol];
   const isClaim = (CLAIM_TYPES as readonly string[]).includes(row.recipient_kind);
   const feeUnits = row.fee_amount && /^[0-9]+$/.test(row.fee_amount) ? BigInt(row.fee_amount) : null;
+  const feePayer: FeePayer = row.fee_payer === 'recipient' ? 'recipient' : 'platform';
+  const amountUnits = /^[0-9]+$/.test(row.amount) ? BigInt(row.amount) : null;
+  const sent = !['accepted', 'queued', 'failed'].includes(row.state);
+  const fee = feeUnits ?? 0n;
+  const settled =
+    asset && sent && amountUnits !== null
+      ? feePayer === 'recipient'
+        ? { net: amountUnits - fee, gross: amountUnits }
+        : { net: amountUnits, gross: amountUnits + fee }
+      : null;
   return {
     id: row.id,
     object: 'payout',
@@ -236,6 +268,9 @@ export function payoutView(row: PayoutRow) {
     tx_hash: row.tx_hash,
     error_code: row.error_code,
     fee: feeUnits !== null && asset ? { amount: plainAmount(feeUnits, asset.decimals), asset: asset.label } : null,
+    fee_payer: feePayer,
+    net_amount: settled && asset ? plainAmount(settled.net, asset.decimals) : null,
+    gross_amount: settled && asset ? plainAmount(settled.gross, asset.decimals) : null,
     claim: isClaim
       ? {
           url: row.claim_url,

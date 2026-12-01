@@ -1,9 +1,9 @@
 /**
  * A security notice to the owner of an account: an API key created, revoked or
- * given new permissions. It goes to the account's email when that email is
- * verified, and otherwise to every chat app the account linked. An unverified
- * address is never used: it may not be the owner's, and the notice names the
- * key.
+ * given new permissions, or a large API payout accepted. It goes to the
+ * account's email when that email is verified, and otherwise to every chat app
+ * the account linked. An unverified address is never used: it may not be the
+ * owner's, and the notice names the key or the payout.
  *
  * Returns true when the notice went out, and also when the owner has no way to
  * be reached (no verified email, no linked chat): there is nothing to retry, so
@@ -14,6 +14,8 @@
  * drive this without any of them.
  */
 
+import type { MailSender } from './sendMail.ts';
+
 type DbError = { message?: string } | null;
 type Query = {
   select(cols: string): Query;
@@ -21,7 +23,8 @@ type Query = {
   maybeSingle(): PromiseLike<{ data: unknown; error: DbError }>;
 };
 export type NoticeDb = { from: (table: string) => unknown };
-export type NoticeBody = { subject: string; text: string };
+/** sender: which address it is mailed from; a chat message ignores it. */
+export type NoticeBody = { subject: string; text: string; sender?: MailSender };
 
 export type NoticeSenders = {
   /** Mails the account's email; true when it was sent. */

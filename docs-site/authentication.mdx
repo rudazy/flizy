@@ -25,7 +25,7 @@ A key is `fz_test_` (or `fz_live_`) followed by 43 random characters. You create
 | `collect` | Creating payments (checkouts) |
 | `payout` | Creating and cancelling payouts |
 
-You choose `read` and `collect` when you create a key. `payout` is granted per key by Flizy after review, so no one who gets into your Flizy account can give themselves the power to send money.
+You choose a key's permissions when you create it: `read`, `collect` and `payout`. Creating, rotating and revoking a key take your account password, and every key change is sent to you. A `payout` key can only spend through the allowance you sign with your passkey, up to the limits you set.
 
 A key without the permission a call needs gets `403` with code `permission_denied`.
 
@@ -39,4 +39,4 @@ Every failure to prove who is calling gets the same `401` with code `unauthorize
 
 ## Large payouts
 
-When a payout at or above your platform's notice amount is accepted, Flizy emails your account's owner. If it was not you, revoke the key on the Developers page and change your password.
+Key changes, and a payout at or above your platform's notice amount, are sent to your account's verified email, or to your linked chat apps when it has none. If it was not you, revoke the key on the Developers page and change your password.
