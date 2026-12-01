@@ -5,6 +5,9 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { POPULAR_PLACES, matchHelp, matchPlaces, type SearchResult, type SearchResultKind } from '../lib/searchIndex';
 import { useFeatures } from './FeaturesProvider';
+import { useLocale } from './LocaleProvider';
+import { localResult, matchLocalPlaces } from '../lib/i18n/chromeWords';
+import type { MessageKey } from '../lib/i18n/messages';
 import {
   ArrowRightIcon,
   CloseIcon,
@@ -28,14 +31,14 @@ const RECENT_KEY = 'flizy.search.recent';
 const RECENT_MAX = 6;
 const DEBOUNCE_MS = 200;
 
-const GROUP_ORDER: Array<{ kind: SearchResultKind; label: string }> = [
-  { kind: 'place', label: 'Places' },
-  { kind: 'token', label: 'Tokens' },
-  { kind: 'project', label: 'Projects' },
-  { kind: 'task', label: 'Tasks' },
-  { kind: 'nft', label: 'NFTs' },
-  { kind: 'person', label: 'People' },
-  { kind: 'help', label: 'Help' },
+const GROUP_ORDER: Array<{ kind: SearchResultKind; label: MessageKey }> = [
+  { kind: 'place', label: 'search.group.place' },
+  { kind: 'token', label: 'search.group.token' },
+  { kind: 'project', label: 'search.group.project' },
+  { kind: 'task', label: 'search.group.task' },
+  { kind: 'nft', label: 'search.group.nft' },
+  { kind: 'person', label: 'search.group.person' },
+  { kind: 'help', label: 'search.group.help' },
 ];
 
 type Remote = { tokens: SearchResult[]; projects: SearchResult[]; tasks: SearchResult[]; nfts: SearchResult[]; people: SearchResult[] };
@@ -85,6 +88,7 @@ function writeRecent(list: string[]) {
 /** The search button for a header, and the panel it opens. */
 export function SearchButton({ className, iconSize = 17, shortcut = true }: { className: string; iconSize?: number; shortcut?: boolean }) {
   const [open, setOpen] = useState(false);
+  const { t } = useLocale();
 
   useEffect(() => {
     if (!shortcut) return;
@@ -105,7 +109,7 @@ export function SearchButton({ className, iconSize = 17, shortcut = true }: { cl
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={className} aria-label="Search Flizy" aria-haspopup="dialog">
+      <button type="button" onClick={() => setOpen(true)} className={className} aria-label={t('search.aria')} aria-haspopup="dialog">
         <SearchIcon size={iconSize} />
       </button>
       {open ? <SearchPanel onClose={() => setOpen(false)} /> : null}
@@ -116,6 +120,7 @@ export function SearchButton({ className, iconSize = 17, shortcut = true }: { cl
 function SearchPanel({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const titleId = useId();
+  const { t } = useLocale();
   const inputRef = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
   const [remote, setRemote] = useState<Remote | null>(null);
@@ -169,12 +174,17 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 
   const features = useFeatures();
   const results = useMemo(() => {
-    const local = [...matchPlaces(q, 6, features), ...matchHelp(q)];
+    // English names and keywords first, then any place whose name in the
+    // reader's language matches, without listing a place twice.
+    const english = matchPlaces(q, 6, features);
+    const extra = matchLocalPlaces(q, t, features).filter((r) => !english.some((e) => e.href === r.href));
+    const local = [...english, ...extra].slice(0, 6).map((r) => localResult(r, t));
     const live = remote ? [...remote.tokens, ...remote.projects, ...remote.tasks, ...remote.nfts, ...remote.people] : [];
-    const all = [...local, ...live];
+    const all = [...local, ...matchHelp(q), ...live];
     // One list in group order, which is also the order the arrow keys walk.
     return GROUP_ORDER.flatMap((g) => all.filter((r) => r.kind === g.kind));
-  }, [q, remote, features]);
+  }, [q, remote, features, t]);
+  const popular = useMemo(() => POPULAR_PLACES.map((r) => localResult(r, t)), [t]);
 
   useEffect(() => setActive(0), [results.length, q]);
 
@@ -221,7 +231,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
         className="mx-auto flex h-full w-full flex-col bg-[#0d0d0d] sm:h-auto sm:max-h-[78vh] sm:max-w-[640px] sm:rounded-[16px] sm:border sm:border-[#2a2a2a] sm:shadow-[0_30px_80px_rgba(0,0,0,0.6)]"
       >
         <h2 id={titleId} className="sr-only">
-          Search Flizy
+          {t('search.aria')}
         </h2>
         <div className="flex items-center gap-3 border-b border-[#222] px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] sm:pt-3.5">
           <SearchIcon size={19} className="shrink-0 text-sun" />
@@ -229,8 +239,8 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
             ref={inputRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search pages, tokens, projects, tasks, @username"
-            aria-label="Search Flizy"
+            placeholder={t('search.ph')}
+            aria-label={t('search.aria')}
             aria-controls="site-search-results"
             maxLength={64}
             autoComplete="off"
@@ -239,22 +249,22 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
             className="h-11 min-w-0 flex-1 bg-transparent font-sans text-base text-[#f5f5f5] outline-none placeholder:text-[#7a7a7a]"
           />
           {q ? (
-            <button type="button" onClick={() => setQ('')} className="hit-y-44 text-[#8f8f8f] hover:text-white" aria-label="Clear search">
+            <button type="button" onClick={() => setQ('')} className="hit-y-44 text-[#8f8f8f] hover:text-white" aria-label={t('search.clear')}>
               <CloseIcon size={16} />
             </button>
           ) : null}
           <button type="button" onClick={onClose} className="hit-y-44 shrink-0 font-sans text-sm text-[#bdbdbd] hover:text-white sm:hidden">
-            Cancel
+            {t('common.cancel')}
           </button>
           <kbd className="hidden rounded-[5px] border border-[#333] px-1.5 py-0.5 font-mono text-[11px] text-[#8f8f8f] sm:inline">Esc</kbd>
         </div>
 
-        <div id="site-search-results" className="min-h-0 flex-1 overflow-y-auto px-2 py-2" role="listbox" aria-label="Results">
+        <div id="site-search-results" className="min-h-0 flex-1 overflow-y-auto px-2 py-2" role="listbox" aria-label={t('search.results')}>
           {!query ? (
             <>
               {recent.length ? (
                 <Section
-                  label="Recent"
+                  label={t('search.recent')}
                   action={
                     <button
                       type="button"
@@ -264,7 +274,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
                       }}
                       className="font-sans text-xs text-[#8f8f8f] hover:text-white"
                     >
-                      Clear
+                      {t('search.clearRecent')}
                     </button>
                   }
                 >
@@ -283,8 +293,8 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
                   </div>
                 </Section>
               ) : null}
-              <Section label="Popular">
-                {POPULAR_PLACES.map((r) => (
+              <Section label={t('search.popular')}>
+                {popular.map((r) => (
                   <Row key={r.href} result={r} query="" active={false} onPick={() => go(r)} onHover={() => undefined} />
                 ))}
               </Section>
@@ -295,7 +305,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
                 const rows = results.filter((r) => r.kind === g.kind);
                 if (!rows.length) return null;
                 return (
-                  <Section key={g.kind} label={g.label}>
+                  <Section key={g.kind} label={t(g.label)}>
                     {rows.map((r) => {
                       index += 1;
                       const mine = index;
@@ -313,15 +323,15 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
                   </Section>
                 );
               })}
-              {loading ? <p className="m-0 px-3 py-2 font-sans text-xs text-[#8f8f8f]">Searching tokens, projects, tasks and NFTs...</p> : null}
+              {loading ? <p className="m-0 px-3 py-2 font-sans text-xs text-[#8f8f8f]">{t('search.searching')}</p> : null}
               {error ? <p className="m-0 px-3 py-2 font-sans text-xs text-[#e0b070]">{error}</p> : null}
               {!loading && !results.length ? (
                 <div className="px-3 py-6">
-                  <p className="m-0 font-sans text-sm text-[#e6e6e6]">Nothing found for &ldquo;{query}&rdquo;.</p>
-                  <p className="m-0 mt-1 font-sans text-xs text-[#8f8f8f]">Try a page name like Fund or PIN, a token, a project, a task number like #142, or an exact @username.</p>
+                  <p className="m-0 font-sans text-sm text-[#e6e6e6]">{t('search.nothing', { query })}</p>
+                  <p className="m-0 mt-1 font-sans text-xs text-[#8f8f8f]">{t('search.try')}</p>
                   <div className="mt-4">
-                    <Section label="Popular">
-                      {POPULAR_PLACES.map((r) => (
+                    <Section label={t('search.popular')}>
+                      {popular.map((r) => (
                         <Row key={r.href} result={r} query="" active={false} onPick={() => go(r)} onHover={() => undefined} />
                       ))}
                     </Section>
@@ -332,9 +342,9 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <div className="hidden items-center gap-4 border-t border-[#222] px-4 py-2.5 font-mono text-[11px] text-[#7a7a7a] sm:flex">
-          <span>↑ ↓ to move</span>
-          <span>Enter to open</span>
-          <span>/ or Ctrl K to search</span>
+          <span>↑ ↓ {t('search.keyMove')}</span>
+          <span>{t('search.keyOpen')}</span>
+          <span>{t('search.keySearch')}</span>
         </div>
       </div>
     </div>,

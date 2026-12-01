@@ -76,7 +76,8 @@ describe('every dev code reaches the screen', () => {
         const page = fs.readFileSync(path.join(__dirname, '..', REDIRECTED[route]), 'utf8');
         assert.match(page, /params\.get\('dev'\)/);
         assert.match(page, /setDevCode\(/);
-        assert.match(page, /Your code is \{devCode\}/);
+        // The login page words it through the catalog (login.devCode).
+        assert.match(page, /Your code is \{devCode\}|t\('login\.devCode', \{ code: devCode \}\)/);
       });
       continue;
     }

@@ -7,6 +7,7 @@ import { PeopleIcon, RefreshIcon } from './ExploreIcons';
 import { NoticeBell } from './NoticeBell';
 import { ProfileLink } from './ProfileLink';
 import { SearchButton } from './SiteSearch';
+import { useLocale } from './LocaleProvider';
 
 type AppTopBarProps = {
   title: string;
@@ -30,6 +31,7 @@ export function AppTopBar({
   people = false,
 }: AppTopBarProps) {
   const { data } = useDashboard();
+  const { t } = useLocale();
   // Who is signed in, by @username, else the display name. Never the email: it
   // is personal, and this line is on every page and in every screenshot.
   const username = data?.account.username;
@@ -50,7 +52,7 @@ export function AppTopBar({
             <Link
               href="/dashboard"
               className="hit-44 flex h-[33px] w-[33px] shrink-0 items-center justify-center rounded-[7px] border border-[#292a2f] bg-[#111010] font-sans text-[18px] font-bold text-sun no-underline"
-              aria-label="Flizy home"
+              aria-label={t('head.home')}
             >
               F
             </Link>
@@ -94,7 +96,7 @@ export function AppTopBar({
             ) : null}
             <SearchButton className={ICON_BUTTON} />
             {people ? (
-              <Link href="/people" aria-label="Find people" className={`${ICON_BUTTON} no-underline`}>
+              <Link href="/people" aria-label={t('head.findPeople')} className={`${ICON_BUTTON} no-underline`}>
                 <PeopleIcon size={16} />
               </Link>
             ) : null}

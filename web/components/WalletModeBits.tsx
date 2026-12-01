@@ -16,6 +16,7 @@ import { shortAddress } from '../lib/walletChain';
  */
 export function useWalletDoor(next?: string | null) {
   const wallet = useExternalWallet();
+  const { t } = useLocale();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -28,9 +29,7 @@ export function useWalletDoor(next?: string | null) {
       const address = wallet.address ?? (await wallet.connect());
       if (!address) {
         setError(
-          wallet.via === 'browser'
-            ? 'No wallet found in this browser. Open Flizy in your wallet app, or install a wallet extension.'
-            : 'No wallet was connected.'
+          t(wallet.via === 'browser' ? 'login.noWalletBrowser' : 'login.noWallet')
         );
         return;
       }

@@ -272,7 +272,7 @@ export default function DashboardHomePage() {
 
   return (
     <AppPage>
-      <AppTopBar title="Home" actionLabel="Refresh" onAction={refreshAll} actionBusy={refreshing} />
+      <AppTopBar title={t('nav.home')} actionLabel={t('common.refresh')} onAction={refreshAll} actionBusy={refreshing} />
 
       {welcome ? (
         <div className="alert alert-ok text-sm">

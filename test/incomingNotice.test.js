@@ -116,7 +116,7 @@ describe('incoming payment wiring', () => {
     assert.match(route, /status: 429/);
     assert.doesNotMatch(route, /account_id/);
     const bell = read('web/components/NoticeBell.tsx');
-    assert.match(bell, /No payments yet\./);
+    assert.match(bell, /t\('bell\.empty'\)/);
     assert.doesNotMatch(bell, /comingSoon\(/);
     for (const rel of ['web/components/AppTopBar.tsx', 'web/components/TokenDetail.tsx']) {
       const src = read(rel);

@@ -62,7 +62,7 @@ describe('translated screens text', () => {
     /^\s+[A-Z][a-z]+(?: [A-Za-z@{}'.]+)+[.!?]?$|^\s+[A-Z][a-z]{2,}$|^\s+[A-Z][a-z]+(?: [a-z]+)+ <[A-Z]|>\s*[A-Z][a-z]+ [a-z][^<{]*<|(?:aria-label|title|placeholder|label)="[A-Za-z]|'[A-Z][a-z]+ [a-z]+[^']*\.'/;
   // Brand and network names and PIN (the same word in Indonesian), the bot command, the bot's own
   // English lines the screens match on, and tab metadata (a link preview reads English).
-  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|': 'copy\.paste\.|="(PIN|WhatsApp|Telegram|X \(Twitter\)|https:\/\/|email@example\.com)"|pageMetadata\(|^\s+(Telegram|WhatsApp|Sepolia)$/;
+  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|': 'copy\.paste\.|="(PIN|WhatsApp|Telegram|X \(Twitter\)|https:\/\/|email@example\.com|you@example\.com)"|pageMetadata\(|^\s+(Telegram|WhatsApp|Sepolia)$/;
   const FILES = [
     'app/checkout/[id]/page.tsx',
     'components/CheckoutPay.tsx',
@@ -119,6 +119,11 @@ describe('translated screens text', () => {
     'components/AccountProfile.tsx',
     'components/OwnWalletPanel.tsx',
     'components/AccountClosureSheet.tsx',
+    'components/AppTopBar.tsx',
+    'components/NoticeBell.tsx',
+    'components/SiteSearch.tsx',
+    'components/PasswordField.tsx',
+    'app/login/LoginForm.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {
@@ -323,6 +328,41 @@ describe('Password policy errors match lib/passwordPolicy.ts', () => {
     assert.ok(errors.length >= 5, 'the policy no longer returns the errors this test expects');
     assert.deepEqual(Object.keys(W.PASSWORD_ERROR_KEYS).sort(), [...new Set(errors)].sort());
     for (const [english, key] of Object.entries(W.PASSWORD_ERROR_KEYS)) assert.equal(M.en[key], english);
+  });
+});
+
+describe('Search places and Google sign-in words match lib/', () => {
+  let M;
+  let W;
+  let S;
+  before(async () => {
+    M = await import(pathToFileURL(path.join(I18N, 'messages.ts')).href);
+    W = await import(pathToFileURL(path.join(I18N, 'chromeWords.ts')).href);
+    S = await import(pathToFileURL(path.join(__dirname, '..', 'web', 'lib', 'searchIndex.ts')).href);
+  });
+
+  it('names every search place, in the same English', () => {
+    assert.deepEqual(Object.keys(W.PLACE_KEYS).sort(), S.PLACES.map((p) => p.title).sort());
+    for (const p of S.PLACES) {
+      assert.equal(M.en[W.PLACE_KEYS[p.title].title], p.title, p.title);
+      assert.equal(M.en[W.PLACE_KEYS[p.title].subtitle], p.subtitle, p.title);
+    }
+  });
+
+  it('finds a place by its Indonesian name, and keeps paused places out', () => {
+    const id = (key, vars) => M.t('id', key, vars);
+    assert.deepEqual(W.matchLocalPlaces('dompet', id).map((r) => r.href), ['/dashboard/wallet']);
+    assert.ok(W.matchLocalPlaces('kea', id).some((r) => r.href === '/dashboard/account?s=security'));
+    assert.deepEqual(W.matchLocalPlaces('buat tugas', id), []);
+    assert.equal(W.localResult(S.POPULAR_PLACES[0], id).title, M.id['place.pay']);
+  });
+
+  it('words every Google sign-in error lib/googleLoginCopy.ts has, in the same English', async () => {
+    const G = await import(pathToFileURL(path.join(__dirname, '..', 'web', 'lib', 'googleLoginCopy.ts')).href);
+    const source = require('fs').readFileSync(path.join(__dirname, '..', 'web', 'lib', 'googleLoginCopy.ts'), 'utf8');
+    const codes = [...source.matchAll(/^\s+([a-z_]+): '/gm)].map((m) => m[1]);
+    assert.deepEqual(Object.keys(W.GOOGLE_ERROR_KEYS).sort(), codes.sort());
+    for (const code of codes) assert.equal(M.en[W.GOOGLE_ERROR_KEYS[code]], G.googleLoginError(code), code);
   });
 });
 

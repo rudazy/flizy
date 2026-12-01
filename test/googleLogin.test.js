@@ -125,7 +125,7 @@ describe('the Google routes and the button', () => {
     const login = read('web/app/login/LoginForm.tsx');
     assert.match(login, /\/api\/auth\/google\/start/);
     assert.doesNotMatch(login, /showSoon\('Continue with Google'\)/);
-    assert.match(login, /showSoon\('Continue with a passkey'\)/);
+    assert.match(login, /showSoon\(t\('login\.passkey'\)\)/);
     const signup = read('web/app/signup/SignupForm.tsx');
     assert.match(signup, /\/api\/auth\/google\/start/);
     assert.doesNotMatch(signup, /showSoon\('Continue with Google'\)/);

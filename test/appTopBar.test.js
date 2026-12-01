@@ -30,7 +30,7 @@ describe('people button', () => {
 
   it('sits between search and notifications, as an icon with a name for screen readers', () => {
     const search = BAR.indexOf('<SearchButton ');
-    const people = BAR.indexOf('<Link href="/people" aria-label="Find people"');
+    const people = BAR.indexOf("<Link href=\"/people\" aria-label={t('head.findPeople')}");
     const bell = BAR.indexOf('<NoticeBell ');
     assert.ok(search > 0 && people > search && bell > people);
     assert.match(BAR, /<PeopleIcon size=\{16\} \/>/);

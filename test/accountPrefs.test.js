@@ -138,6 +138,7 @@ describe('Indonesian', () => {
       'acct.prof.email',
       'acct.prof.username',
       'acct.prof.bio',
+      'place.pin',
     ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);

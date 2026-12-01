@@ -275,9 +275,13 @@ describe('sign-in and sign-up', () => {
   });
 
   it('says a resent code replaces the old one, and clears a stale error on typing', () => {
-    assert.match(login, /New code sent to \$\{email\}\. Earlier codes no longer work\./);
+    // The words live in the catalog; the login form shows them by key.
+    const words = read('web/lib/i18n/chrome.ts');
+    assert.match(login, /t\('login\.resent', \{ email \}\)/);
+    assert.match(words, /'login\.resent': 'New code sent to \{email\}\. Earlier codes no longer work\.',/);
     assert.match(login, /if \(error\) setError\(''\);/);
-    assert.match(login, /you signed out here,\s*or it has been 30 days/);
+    assert.match(login, /t\('login\.codeWhy'\)/);
+    assert.match(words, /you signed out here, or it has been 30 days/);
   });
 
   it('keeps the button busy once the next page is on its way', () => {

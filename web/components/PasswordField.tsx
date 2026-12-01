@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
+import { useLocale } from './LocaleProvider';
 
 type PasswordFieldProps = {
   label: string;
@@ -51,6 +52,7 @@ export function PasswordField({
   const generatedId = useId();
   const inputId = id || generatedId;
   const [visible, setVisible] = useState(false);
+  const { t } = useLocale();
 
   return (
     <div>
@@ -80,7 +82,7 @@ export function PasswordField({
           type="button"
           onClick={() => setVisible((v) => !v)}
           className="absolute inset-y-0 right-0 flex items-center rounded-r px-3 text-[0.7rem] uppercase tracking-[0.08em] text-muted transition-colors hover:text-lime focus:text-lime focus:outline-none"
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-label={t(visible ? 'acct.hidePassword' : 'acct.showPassword')}
           aria-pressed={visible}
         >
           {iconToggle ? <EyeMark hidden={!visible} /> : visible ? 'Hide' : 'Show'}

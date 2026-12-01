@@ -10,7 +10,8 @@ import { PasswordField } from '../../components/PasswordField';
 import { track } from '../../lib/analytics';
 import { clearAppearanceCache } from '../../lib/appearanceCache';
 import type { LocaleCode } from '../../lib/locale';
-import { googleLoginError } from '../../lib/googleLoginCopy.ts';
+import { GOOGLE_ERROR_KEYS } from '../../lib/i18n/chromeWords';
+import type { MessageKey } from '../../lib/i18n/messages';
 import { safeNext } from '../../lib/safeNext.ts';
 import { emailFromHash } from '../../lib/emailHint.ts';
 import { rememberTimeZone } from '../../lib/timeZoneCookie.ts';
@@ -29,10 +30,15 @@ export function LoginForm() {
   const [googleCode, setGoogleCode] = useState(false);
   const [devCode, setDevCode] = useState('');
   const [error, setError] = useState('');
+  /**
+   * A message set while the page loads, as a key: the saved language arrives
+   * after that, so it is worded at render rather than when it is set.
+   */
+  const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
   /** Said after a resend, because the new code silently replaces the old one. */
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
-  const [accountNote, setAccountNote] = useState('');
+  const [accountPaused, setAccountPaused] = useState(false);
   const [showSoon, soonNote] = useComingSoon();
 
   useEffect(() => {
@@ -44,7 +50,7 @@ export function LoginForm() {
     if (fromClaim) setEmail(fromClaim);
     const account = params.get('account');
     if (account === 'deleted' || account === 'deactivated') {
-      setAccountNote('This account is paused. Enter the same email and the account password to bring it back.');
+      setAccountPaused(true);
     }
     if (params.get('google') === 'code') {
       setGoogleCode(true);
@@ -53,8 +59,8 @@ export function LoginForm() {
       setDevCode(String(params.get('dev') || '').replace(/\D/g, '').slice(0, 6));
       return;
     }
-    const google = googleLoginError(params.get('google'));
-    if (google) setError(google);
+    const google = GOOGLE_ERROR_KEYS[String(params.get('google') || '')];
+    if (google) setErrorKey(google);
   }, []);
 
   const paneRef = useRef<HTMLDivElement | null>(null);
@@ -101,6 +107,7 @@ export function LoginForm() {
     if (loading) return;
     setLoading(true);
     setError('');
+    setErrorKey(null);
     setNotice('');
     // Once the page is on its way to the dashboard the button stays busy, so it
     // never flips back to "Log in" and looks like the attempt failed.
@@ -113,13 +120,13 @@ export function LoginForm() {
           body: JSON.stringify({ code }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not sign in');
+        if (!res.ok) throw new Error(data.error || t('login.errSignIn'));
         track('login_completed');
         clearAppearanceCache();
         leaving = true;
         router.push(safeNext(data.next));
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not sign in');
+        setError(err instanceof Error ? err.message : t('login.errSignIn'));
       } finally {
         if (!leaving) setLoading(false);
       }
@@ -136,7 +143,7 @@ export function LoginForm() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Login failed');
+      if (!res.ok) throw new Error(data.error || t('login.errFailed'));
       if (data.needsCode) {
         setNeedsCode(true);
         setCode('');
@@ -151,7 +158,7 @@ export function LoginForm() {
       leaving = true;
       router.push(next);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : t('login.errFailed'));
     } finally {
       if (!leaving) setLoading(false);
     }
@@ -169,6 +176,7 @@ export function LoginForm() {
     if (loading) return;
     setLoading(true);
     setError('');
+    setErrorKey(null);
     setNotice('');
     try {
       const res = await fetch(googleCode ? '/api/auth/google/verify' : '/api/auth/login', {
@@ -177,12 +185,12 @@ export function LoginForm() {
         body: JSON.stringify(googleCode ? { resend: true } : { email, password }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not send code');
+      if (!res.ok) throw new Error(data.error || t('login.errSend'));
       setCode('');
       setDevCode(typeof data.devCode === 'string' ? data.devCode : '');
-      setNotice(googleCode ? 'New code sent to your Flizy email. Earlier codes no longer work.' : `New code sent to ${email}. Earlier codes no longer work.`);
+      setNotice(googleCode ? t('login.resentGoogle') : t('login.resent', { email }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send code');
+      setError(err instanceof Error ? err.message : t('login.errSend'));
     } finally {
       setLoading(false);
     }
@@ -193,7 +201,7 @@ export function LoginForm() {
   return (
     <>
     {soonNote}
-    <div ref={paneRef} className="fixed inset-x-0 bottom-0 top-[109px] z-30 overflow-y-auto bg-[#07060a] font-sans text-paper lg:top-[71px]">
+    <div ref={paneRef} lang={locale} className="fixed inset-x-0 bottom-0 top-[109px] z-30 overflow-y-auto bg-[#07060a] font-sans text-paper lg:top-[71px]">
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
         <div className="absolute left-[6%] top-[6%] h-[520px] w-[520px] rounded-full border border-sun/10" />
         <div className="absolute left-[12%] top-[14%] h-[320px] w-[320px] rounded-full border border-sun/20" />
@@ -203,19 +211,17 @@ export function LoginForm() {
         <div className="max-w-[460px]">
           <p className="inline-flex items-center gap-2 rounded-[4px] border border-sun/40 bg-black/50 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-sun">
             <ShieldMark />
-            Chat wallet
+            {t('login.kicker')}
           </p>
           <h1 className="mt-5 font-sans text-[2.15rem] font-semibold leading-[0.98] tracking-tight text-paper sm:text-[3rem] xl:text-[3.4rem]">
-            Your wallet
-            <span className="block text-sun">in your chats.</span>
+            {t('login.title1')}
+            <span className="block text-sun">{t('login.title2')}</span>
           </h1>
-          <p className="mt-4 max-w-sm text-[15px] leading-6 text-[#c8c2b8]">
-            Use crypto on Telegram and WhatsApp. Simple, social, and secure.
-          </p>
+          <p className="mt-4 max-w-sm text-[15px] leading-6 text-[#c8c2b8]">{t('login.lead')}</p>
           <ul className="mt-6 space-y-3 lg:space-y-4">
-            <Feature icon={<BoltMark />} title="Send to friends" note="With a simple username" />
-            <Feature icon={<ChatMark />} title="Use where you are" note="Telegram and WhatsApp" />
-            <Feature icon={<LockMark />} title="Unlock with a PIN" note="Set it on the dashboard" />
+            <Feature icon={<BoltMark />} title={t('login.feat.send')} note={t('login.feat.sendNote')} />
+            <Feature icon={<ChatMark />} title={t('login.feat.where')} note={t('login.feat.whereNote')} />
+            <Feature icon={<LockMark />} title={t('login.feat.pin')} note={t('login.feat.pinNote')} />
           </ul>
           <AuthStage variant="login" />
         </div>
@@ -225,14 +231,14 @@ export function LoginForm() {
           className="relative overflow-hidden rounded-[8px] border border-[#8a7040]/80 bg-[linear-gradient(180deg,#16130e_0%,#0c0b09_42%)] px-4 py-5 shadow-[0_0_0_1px_rgba(247,208,71,0.08),0_30px_80px_rgba(0,0,0,0.5),0_0_64px_rgba(224,184,74,0.12)] sm:px-6 sm:py-6"
         >
           <span className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-sun to-transparent" aria-hidden />
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-sun">Welcome back</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-sun">{t('auth.login.kicker')}</p>
           <h2 className="mt-2 font-sans text-[1.85rem] font-semibold tracking-tight text-paper">
-            Log in to Flizy
+            {t('login.heading')}
           </h2>
           <p className="mt-2 text-sm leading-5 text-[#c8c2b8]">{t('auth.login.blurb')}</p>
-          {accountNote ? (
+          {accountPaused ? (
             <div className="alert mt-4 text-sm" role="status">
-              {accountNote}
+              {t('login.paused')}
             </div>
           ) : null}
           <div className="mt-5 space-y-3.5">
@@ -272,7 +278,7 @@ export function LoginForm() {
               value={password}
               onChange={setPassword}
               required
-              placeholder="Enter your password"
+              placeholder={t('login.passwordPh')}
               autoComplete="current-password"
               iconToggle
             />
@@ -281,12 +287,10 @@ export function LoginForm() {
             {needsCode ? (
               <div>
                 <div className="alert mb-3 text-sm" role="status">
-                  {googleCode
-                    ? 'Google confirmed your account. One more step: enter the code we emailed to your Flizy address.'
-                    : 'One more step. Enter the code below to finish signing in.'}
+                  {t(googleCode ? 'login.googleStep' : 'login.codeStep')}
                 </div>
                 <label className={fieldLabel} htmlFor="desk-login-code">
-                  Login code
+                  {t('login.code')}
                 </label>
                 <input
                   id="desk-login-code"
@@ -294,22 +298,22 @@ export function LoginForm() {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
-                  placeholder="6-digit code"
+                  placeholder={t('login.codePh')}
                   value={code}
                   onChange={(e) => {
                     setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
                     if (error) setError('');
+                    if (errorKey) setErrorKey(null);
                   }}
                   required
                 />
                 {devCode ? (
                   <p className="mt-1.5 font-mono text-xs text-lime">
-                    Local build, no mail configured. Your code is {devCode}
+                    {t('login.devCode', { code: devCode })}
                   </p>
                 ) : null}
                 <p className="mt-1.5 text-xs text-muted">
-                  We emailed a code because this browser is new to this account, you signed out here,
-                  or it has been 30 days. It expires in 15 minutes. Only the newest code works.
+                  {t('login.codeWhy')}
                 </p>
                 <button
                   type="button"
@@ -317,25 +321,25 @@ export function LoginForm() {
                   disabled={loading}
                   onClick={() => void resendCode()}
                 >
-                  Send a new code
+                  {t('login.resend')}
                 </button>
               </div>
             ) : null}
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => showSoon('Remember me')}
+                onClick={() => showSoon(t('login.remember'))}
                 className="flex min-h-11 items-center gap-2 text-left text-[13px] text-paper"
               >
                 <span className="h-4 w-4 shrink-0 rounded-[3px] border border-sun" />
-                Remember me
+                {t('login.remember')}
               </button>
               <button
                 type="button"
-                onClick={() => showSoon('Forgot password')}
+                onClick={() => showSoon(t('login.forgotSoon'))}
                 className="min-h-11 text-[13px] font-medium text-sun hover:text-paper"
               >
-                Forgot password?
+                {t('login.forgot')}
               </button>
             </div>
             {notice ? (
@@ -343,29 +347,29 @@ export function LoginForm() {
                 {notice}
               </div>
             ) : null}
-            {error ? <div className="alert alert-error">{error}</div> : null}
+            {error || errorKey ? <div className="alert alert-error">{error || (errorKey ? t(errorKey) : '')}</div> : null}
             <button
               className="btn-sun flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] font-sans text-[15px]"
               type="submit"
               disabled={loading || (needsCode && code.length !== 6)}
             >
-              {loading ? t('auth.login.submitting') : needsCode ? 'Verify and sign in' : 'Sign in'}
+              {loading ? t('auth.login.submitting') : needsCode ? t('login.verifySignIn') : t('auth.login.submit')}
               {loading || needsCode ? null : <ArrowMark />}
             </button>
             <div className="flex items-center gap-3 text-xs text-muted">
               <span className="h-px flex-1 bg-white/10" />
-              or continue with
+              {t('login.or')}
               <span className="h-px flex-1 bg-white/10" />
             </div>
             <SoonRow
               icon={<GoogleMark />}
-              title="Continue with Google"
+              title={t('login.google')}
               onClick={continueWithGoogle}
             />
             <SoonRow
               icon={<WalletMark />}
-              title={walletDoor.busy ? 'Connecting...' : 'Continue with a wallet'}
-              note="Explore, swap and trade NFTs. No account needed"
+              title={t(walletDoor.busy ? 'login.connecting' : 'login.wallet')}
+              note={t('login.walletNote')}
               onClick={() => void walletDoor.go()}
             />
             {walletDoor.error ? (
@@ -375,9 +379,9 @@ export function LoginForm() {
             ) : null}
             <SoonRow
               icon={<PasskeyMark />}
-              title="Continue with a passkey"
-              note="On this device"
-              onClick={() => showSoon('Continue with a passkey')}
+              title={t('login.passkey')}
+              note={t('login.passkeyNote')}
+              onClick={() => showSoon(t('login.passkey'))}
             />
             <p className="pt-1 text-center text-sm text-muted">
               {t('auth.login.newHere')}{' '}
