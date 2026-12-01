@@ -11,9 +11,12 @@ const path = require('path');
 
 const PROFILE = fs.readFileSync(path.join(__dirname, '../web/components/AccountProfile.tsx'), 'utf8');
 const PAGE = fs.readFileSync(path.join(__dirname, '../web/app/dashboard/account/page.tsx'), 'utf8');
+const WORDS = fs.readFileSync(path.join(__dirname, '../web/lib/i18n/accountTabs.ts'), 'utf8');
 
 describe('account profile layout', () => {
   it('shows the sections from the account screen', () => {
+    // The words live in the catalog; the profile shows them by key.
+    const words = PROFILE + WORDS;
     for (const label of [
       'Account Information',
       'Flizy Wallet',
@@ -27,13 +30,15 @@ describe('account profile layout', () => {
       'Two-factor authentication',
       'GIWA · Ethereum',
     ]) {
-      assert.match(PROFILE, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      assert.ok(words.includes(label), label);
     }
     assert.equal(PROFILE.includes('\u2014'), false);
-    for (const title of ['Flizy Wallet', 'Stats & Social', 'Privacy & Visibility', 'Security']) {
-      assert.match(PROFILE, new RegExp(`dropdown[\\s\\S]{0,180}title="${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
+    for (const key of ['acct.prof.walletTitle', 'acct.prof.statsTitle', 'acct.prof.privacyTitle', 'acct.tab.security']) {
+      const at = PROFILE.indexOf(`title={t('${key}')}`);
+      assert.ok(at > 0, key);
+      assert.ok(PROFILE.slice(Math.max(0, at - 180), at).includes('dropdown'), key);
     }
-    const infoAt = PROFILE.indexOf('title="Account Information"');
+    const infoAt = PROFILE.indexOf("title={t('acct.prof.infoTitle')}");
     const backgroundAt = PROFILE.indexOf('<AccountBackground');
     assert.equal(PROFILE.slice(infoAt, backgroundAt).includes('dropdown'), false);
   });
@@ -43,12 +48,12 @@ describe('account profile layout', () => {
     assert.match(PAGE, /credits=\{data\.invite\?\.credits \?\? 0\}/);
     assert.doesNotMatch(PROFILE, /24\.8K|386|1,284|42\.6K|ludaluda/);
     // Volume, swaps, followers and following stay blank until their own read succeeds.
-    assert.match(PROFILE, /value=\{stats \? volumeText\(stats\.volumeEth\) : '-'\} label="Total volume"/);
-    assert.match(PROFILE, /value=\{stats \? String\(stats\.swaps\) : '-'\} label="Swaps"/);
+    assert.match(PROFILE, /value=\{stats \? volumeText\(stats\.volumeEth\) : '-'\} label=\{t\('acct\.prof\.totalVolume'\)\}/);
+    assert.match(PROFILE, /value=\{stats \? String\(stats\.swaps\) : '-'\} label=\{t\('acct\.prof\.swaps'\)\}/);
     assert.match(PROFILE, /value=\{social \? String\(social\.followers\) : '-'\}/);
     assert.match(PROFILE, /value=\{social \? String\(social\.following\) : '-'\}/);
-    assert.match(PROFILE, /label="Followers"/);
-    assert.match(PROFILE, /label="Following"/);
+    assert.match(PROFILE, /label=\{t\('acct\.prof\.followers'\)\}/);
+    assert.match(PROFILE, /label=\{t\('acct\.prof\.following'\)\}/);
     assert.doesNotMatch(PROFILE, /Followers' volume/);
   });
 

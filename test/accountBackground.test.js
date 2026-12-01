@@ -416,9 +416,9 @@ describe('background shell', () => {
     const background = read('components/AccountBackground.tsx');
     assert.match(background, /<details/);
     assert.match(background, /<summary/);
-    const info = profile.indexOf('Account Information');
+    const info = profile.indexOf("t('acct.prof.infoTitle')");
     const backgroundAt = profile.indexOf('<AccountBackground />');
-    const wallet = profile.indexOf('Flizy Wallet');
+    const wallet = profile.indexOf("t('acct.prof.walletTitle')");
     assert.ok(info !== -1 && backgroundAt > info && wallet > backgroundAt);
   });
 });

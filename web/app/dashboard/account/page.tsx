@@ -313,11 +313,11 @@ export default function AccountPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        return typeof json.error === 'string' ? json.error : 'Could not close the account.';
+        return typeof json.error === 'string' ? json.error : t('acct.close.err');
       }
       return null;
     } catch {
-      return 'Could not close the account.';
+      return t('acct.close.err');
     }
   }
 
@@ -436,7 +436,7 @@ export default function AccountPage() {
   async function onDisplayName(e: React.FormEvent) {
     e.preventDefault();
     if (!data?.account?.username) {
-      setMsg('Set a username first.');
+      setMsg(t('acct.name.needUsername'));
       return;
     }
     setBusy('display-name');
@@ -451,11 +451,11 @@ export default function AccountPage() {
         }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || 'Could not save the display name.');
+      if (!res.ok) throw new Error(body.error || t('acct.name.errSave'));
       setProfileEditor(null);
       await load();
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'Could not save the display name.');
+      setMsg(err instanceof Error ? err.message : t('acct.name.errSave'));
     } finally {
       setBusy('');
     }
@@ -482,11 +482,11 @@ export default function AccountPage() {
       ),
     });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || 'Could not send code');
+    if (!res.ok) throw new Error(body.error || t('acct.email.errSend'));
     // A development build has no mail transport, so the server hands the code
     // back instead of sending it. Every other caller of this pattern dropped it
     // and left a code box nothing could fill; say it out loud here instead.
-    if (body.devCode) setMsg(`Local build, no mail configured. Your code is ${body.devCode}`);
+    if (body.devCode) setMsg(t('acct.email.devCode', { code: String(body.devCode) }));
     return body;
   }
 
@@ -501,7 +501,7 @@ export default function AccountPage() {
       }),
     });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || 'Could not verify');
+    if (!res.ok) throw new Error(body.error || t('acct.email.errVerify'));
     return body;
   }
 
@@ -618,7 +618,7 @@ export default function AccountPage() {
               usdPerEth={historyUsdPerEth}
               onTrust={(address) => {
                 setAddr(address);
-                setLabel((current) => current || 'My wallet');
+                setLabel((current) => current || t('acct.own.myWallet'));
                 setSlide('trusted');
               }}
             />
@@ -649,13 +649,13 @@ export default function AccountPage() {
                         await requestEmailCode('primary');
                         setAddEmailOpen(false);
                       } catch (err) {
-                        setMsg(err instanceof Error ? err.message : 'Could not send code');
+                        setMsg(err instanceof Error ? err.message : t('acct.email.errSend'));
                       } finally {
                         setBusy('');
                       }
                     }}
                   >
-                    {busy === 'email-send-primary' ? 'Sending…' : 'Request code'}
+                    {t(busy === 'email-send-primary' ? 'acct.email.sending' : 'acct.email.requestCode')}
                   </button>
                 ) : null}
               </li>
@@ -677,7 +677,7 @@ export default function AccountPage() {
                             body: JSON.stringify({ id: row.id }),
                           });
                           const body = await res.json().catch(() => ({}));
-                          if (!res.ok) throw new Error(body.error || 'Could not unlink email');
+                          if (!res.ok) throw new Error(body.error || t('acct.email.errUnlink'));
                           setEmailList({
                             primary: body.primary || emailList?.primary || null,
                             primaryVerified: Boolean(body.primaryVerified),
@@ -685,13 +685,13 @@ export default function AccountPage() {
                             claimable: body.claimable || [],
                           });
                         } catch (err) {
-                          setMsg(err instanceof Error ? err.message : 'Could not unlink email');
+                          setMsg(err instanceof Error ? err.message : t('acct.email.errUnlink'));
                         } finally {
                           setBusy('');
                         }
                       }}
                     >
-                      Unlink
+                      {t('acct.unlink')}
                     </button>
                   ) : (
                     <button
@@ -708,13 +708,13 @@ export default function AccountPage() {
                         try {
                           await requestEmailCode('secondary', row.email);
                         } catch (err) {
-                          setMsg(err instanceof Error ? err.message : 'Could not send code');
+                          setMsg(err instanceof Error ? err.message : t('acct.email.errSend'));
                         } finally {
                           setBusy('');
                         }
                       }}
                     >
-                      Request code
+                      {t('acct.email.requestCode')}
                     </button>
                   )}
                 </li>
@@ -734,7 +734,7 @@ export default function AccountPage() {
                     setVerifyCode('');
                     await refreshEmails();
                   } catch (err) {
-                    setMsg(err instanceof Error ? err.message : 'Could not verify');
+                    setMsg(err instanceof Error ? err.message : t('acct.email.errVerify'));
                   } finally {
                     setBusy('');
                   }
@@ -744,7 +744,7 @@ export default function AccountPage() {
                   className="input font-mono"
                   inputMode="numeric"
                   maxLength={6}
-                  placeholder="6-digit code"
+                  placeholder={t('acct.email.codePh')}
                   value={verifyCode}
                   onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   required
@@ -754,7 +754,7 @@ export default function AccountPage() {
                   className="btn btn-primary w-full py-2 text-sm font-semibold"
                   disabled={busy === 'email-verify' || verifyCode.length !== 6}
                 >
-                  {busy === 'email-verify' ? 'Checking…' : 'Verify'}
+                  {t(busy === 'email-verify' ? 'acct.email.checking' : 'acct.email.verify')}
                 </button>
               </form>
             ) : null}
@@ -771,7 +771,7 @@ export default function AccountPage() {
                   setMsg('');
                 }}
               >
-                Add email
+                {t('acct.email.add')}
               </button>
             ) : addEmailStep === 'email' ? (
               <form
@@ -787,7 +787,7 @@ export default function AccountPage() {
                       body: JSON.stringify({ email: extraEmail }),
                     });
                     const body = await res.json().catch(() => ({}));
-                    if (!res.ok) throw new Error(body.error || 'Could not add email');
+                    if (!res.ok) throw new Error(body.error || t('acct.email.errAdd'));
                     await refreshEmails();
                     setVerifyTarget(String(extraEmail || '').trim().toLowerCase());
                     setAddEmailStep('code');
@@ -795,10 +795,10 @@ export default function AccountPage() {
                     // Same reason as requestEmailCode: on a local build the code
                     // comes back here rather than by email.
                     if (body.devCode) {
-                      setMsg(`Local build, no mail configured. Your code is ${body.devCode}`);
+                      setMsg(t('acct.email.devCode', { code: String(body.devCode) }));
                     }
                   } catch (err) {
-                    setMsg(err instanceof Error ? err.message : 'Could not add email');
+                    setMsg(err instanceof Error ? err.message : t('acct.email.errAdd'));
                   } finally {
                     setBusy('');
                   }
@@ -818,7 +818,7 @@ export default function AccountPage() {
                   className="btn btn-primary w-full py-2 text-sm font-semibold"
                   disabled={busy === 'email-add'}
                 >
-                  {busy === 'email-add' ? 'Sending…' : 'Request code'}
+                  {t(busy === 'email-add' ? 'acct.email.sending' : 'acct.email.requestCode')}
                 </button>
               </form>
             ) : (
@@ -836,7 +836,7 @@ export default function AccountPage() {
                     setExtraEmail('');
                     await refreshEmails();
                   } catch (err) {
-                    setMsg(err instanceof Error ? err.message : 'Could not verify');
+                    setMsg(err instanceof Error ? err.message : t('acct.email.errVerify'));
                   } finally {
                     setBusy('');
                   }
@@ -846,7 +846,7 @@ export default function AccountPage() {
                   className="input font-mono"
                   inputMode="numeric"
                   maxLength={6}
-                  placeholder="6-digit code"
+                  placeholder={t('acct.email.codePh')}
                   value={verifyCode}
                   onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   required
@@ -856,7 +856,7 @@ export default function AccountPage() {
                   className="btn btn-primary w-full py-2 text-sm font-semibold"
                   disabled={busy === 'email-verify' || verifyCode.length !== 6}
                 >
-                  {busy === 'email-verify' ? 'Checking…' : 'Verify'}
+                  {t(busy === 'email-verify' ? 'acct.email.checking' : 'acct.email.verify')}
                 </button>
               </form>
             )}
@@ -878,7 +878,7 @@ export default function AccountPage() {
                     <input
                       id="flizy-username"
                       className="input"
-                      placeholder="letters and numbers only"
+                      placeholder={t('acct.username.ph')}
                       value={usernameInput}
                       onChange={(e) =>
                         setUsernameInput(e.target.value.replace(/[^a-zA-Z0-9@]/g, ''))
@@ -893,7 +893,7 @@ export default function AccountPage() {
                       <SecretInput
                         value={usernamePassword}
                         onChange={setUsernamePassword}
-                        placeholder="Account password"
+                        placeholder={t('acct.password')}
                       />
                     ) : null}
                     <button
@@ -917,7 +917,7 @@ export default function AccountPage() {
               <form onSubmit={onDisplayName} className="grid gap-2">
                 <input
                   className="input"
-                  placeholder="Display name"
+                  placeholder={t('acct.prof.displayName')}
                   value={nameDraft}
                   onChange={(e) => setNameDraft(e.target.value.slice(0, 64))}
                   maxLength={64}
@@ -927,7 +927,7 @@ export default function AccountPage() {
                   className="btn btn-primary w-full py-3 font-semibold"
                   disabled={busy === 'display-name'}
                 >
-                  {busy === 'display-name' ? 'Saving' : 'Save display name'}
+                  {t(busy === 'display-name' ? 'acct.name.saving' : 'acct.name.save')}
                 </button>
               </form>
             ) : null

@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AccountBackground } from './AccountBackground';
 import { useFeatures } from './FeaturesProvider';
+import { useLocale } from './LocaleProvider';
+import type { MessageKey } from '../lib/i18n/messages';
 import { useEffect, useId, useState } from 'react';
 import {
   ChartLineIcon,
@@ -53,7 +55,18 @@ type Props = {
   onSignOut: () => void;
 };
 
-const TAGS = ['Wallet', 'Social', 'Payments', 'Onchain', 'Global'];
+const TAGS: MessageKey[] = ['acct.prof.tag.wallet', 'acct.prof.tag.social', 'acct.prof.tag.payments', 'acct.prof.tag.onchain', 'acct.prof.tag.global'];
+
+/** The tools under "...", by slide id. */
+const MORE_TOOLS: Array<[string, MessageKey]> = [
+  ['country', 'acct.tab.country'],
+  ['chat', 'acct.tab.chat'],
+  ['platforms', 'acct.tab.platforms'],
+  ['trusted', 'acct.prof.trustedWallets'],
+  ['pin', 'acct.tab.pin'],
+  ['limits', 'acct.prof.dailyLimit'],
+  ['security', 'acct.tab.security'],
+];
 
 function Mark({ children }: { children: ReactNode }) {
   return (
@@ -190,6 +203,7 @@ function ScanUsernameToggle({
   disabled?: boolean;
   onClick: () => void;
 }) {
+  const { t } = useLocale();
   return (
     <button
       type="button"
@@ -203,13 +217,9 @@ function ScanUsernameToggle({
         <ScanIcon size={16} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-sans text-[13px] text-[#f3f1ec]">Show username on Scan</span>
+        <span className="block truncate font-sans text-[13px] text-[#f3f1ec]">{t('acct.prof.scanTitle')}</span>
         <span className="block font-sans text-[11.5px] leading-[16px] text-[#8f8a82]">
-          {on === null
-            ? 'Loading...'
-            : on
-              ? 'On: your @username shows on payments you send and receive.'
-              : 'Off: Scan shows your short wallet address, never your username.'}
+          {t(on === null ? 'common.loading' : on ? 'acct.prof.scanOn' : 'acct.prof.scanOff')}
         </span>
       </span>
       <span className={`relative h-[22px] w-[40px] shrink-0 rounded-full ${on ? 'bg-[#f7d047]' : 'bg-[#3a3a3e]'}`} aria-hidden>
@@ -226,9 +236,12 @@ function ScanUsernameToggle({
  * can pay you directly.
  */
 function EmailFindableToggle() {
+  const { t } = useLocale();
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  /** A server reason as written, or a key for one this screen words; worded at render. */
+  const [error, setError] = useState<{ text: string } | { key: MessageKey } | null>(null);
+  const errorText = error ? ('key' in error ? t(error.key) : error.text) : '';
 
   useEffect(() => {
     let live = true;
@@ -236,7 +249,7 @@ function EmailFindableToggle() {
     fetch('/api/account/email-findable', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error('read'))))
       .then((body) => live && setOn(body?.enabled === true))
-      .catch(() => live && setError('Could not load this setting. Try again shortly.'));
+      .catch(() => live && setError({ key: 'acct.prof.errSettingLoad' }));
     return () => {
       live = false;
     };
@@ -245,7 +258,7 @@ function EmailFindableToggle() {
   async function flip() {
     if (on === null) return;
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       const res = await fetch('/api/account/email-findable', {
         method: 'POST',
@@ -254,12 +267,12 @@ function EmailFindableToggle() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof body.error === 'string' ? body.error : 'Could not save that.');
+        setError(typeof body.error === 'string' ? { text: body.error } : { key: 'acct.prof.errSave' });
         return;
       }
       setOn(body.enabled === true);
     } catch {
-      setError('Could not save that.');
+      setError({ key: 'acct.prof.errSave' });
     } finally {
       setBusy(false);
     }
@@ -279,15 +292,9 @@ function EmailFindableToggle() {
           <MailGlyph />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-sans text-[13px] text-[#f3f1ec]">People who know my email can find me</span>
+          <span className="block truncate font-sans text-[13px] text-[#f3f1ec]">{t('acct.prof.findTitle')}</span>
           <span className="block font-sans text-[11.5px] leading-[16px] text-[#8f8a82]">
-            {on === null
-              ? error
-                ? 'Unavailable right now.'
-                : 'Loading...'
-              : on
-                ? 'On: people sending to your verified email see your @username and can pay you directly.'
-                : 'Off: sends to your email are held as claims, and no one can tell you are on Flizy.'}
+            {t(on === null ? (error ? 'acct.prof.unavailable' : 'common.loading') : on ? 'acct.prof.findOn' : 'acct.prof.findOff')}
           </span>
         </span>
         <span className={`relative h-[22px] w-[40px] shrink-0 rounded-full ${on ? 'bg-[#f7d047]' : 'bg-[#3a3a3e]'}`} aria-hidden>
@@ -296,7 +303,7 @@ function EmailFindableToggle() {
       </button>
       {error ? (
         <p className="m-0 px-3.5 pb-2 font-sans text-[11.5px] text-[#e0b070]" role="alert">
-          {error}
+          {errorText}
         </p>
       ) : null}
     </>
@@ -335,8 +342,11 @@ type SocialPatch = {
 };
 
 function useOwnSocial() {
+  const { t } = useLocale();
   const [social, setSocial] = useState<OwnSocial | null>(null);
-  const [error, setError] = useState('');
+  /** A server reason as written, or a key for one this screen words; worded at render. */
+  const [failure, setFailure] = useState<{ text: string } | { key: MessageKey } | null>(null);
+  const error = failure ? ('key' in failure ? t(failure.key) : failure.text) : '';
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -349,10 +359,10 @@ function useOwnSocial() {
         if (!live) return;
         if (res.ok && typeof data.followers === 'number' && typeof data.following === 'number') {
           setSocial(readSocial(data));
-        } else setError(typeof data.error === 'string' ? data.error : 'Could not load follows.');
+        } else setFailure(typeof data.error === 'string' ? { text: data.error } : { key: 'acct.prof.errFollows' });
       })
       .catch(() => {
-        if (live) setError('Could not load follows.');
+        if (live) setFailure({ key: 'acct.prof.errFollows' });
       })
       .finally(() => window.clearTimeout(timer));
     return () => {
@@ -364,7 +374,7 @@ function useOwnSocial() {
 
   async function setFlag(patch: SocialPatch) {
     setBusy(true);
-    setError('');
+    setFailure(null);
     try {
       const res = await fetch('/api/follow', {
         method: 'PATCH',
@@ -373,12 +383,12 @@ function useOwnSocial() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || typeof data.followers !== 'number' || typeof data.following !== 'number') {
-        setError(typeof data.error === 'string' ? data.error : 'Could not save that.');
+        setFailure(typeof data.error === 'string' ? { text: data.error } : { key: 'acct.prof.errSave' });
         return;
       }
       setSocial(readSocial(data));
     } catch {
-      setError('Could not save that.');
+      setFailure({ key: 'acct.prof.errSave' });
     } finally {
       setBusy(false);
     }
@@ -420,7 +430,9 @@ function VisibilityChoice({
   disabled: boolean;
   onPick: (mode: 'public' | 'private') => void;
 }) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  const word = (mode: 'Public' | 'Private') => t(mode === 'Public' ? 'acct.prof.public' : 'acct.prof.private');
   return (
     <div>
       <button
@@ -434,12 +446,10 @@ function VisibilityChoice({
           <GlobeIcon size={16} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-sans text-[13px] text-[#f3f1ec]">Profile visibility</span>
-          <span className="block font-sans text-[11.5px] leading-[16px] text-[#8f8a82]">
-            Private turns these off. Public turns them on.
-          </span>
+          <span className="block truncate font-sans text-[13px] text-[#f3f1ec]">{t('acct.prof.visibility')}</span>
+          <span className="block font-sans text-[11.5px] leading-[16px] text-[#8f8a82]">{t('acct.prof.visibilityHint')}</span>
         </span>
-        <span className="max-w-[40%] truncate text-right font-sans text-[12px] text-[#b7b1a8]">{value || 'Loading...'}</span>
+        <span className="max-w-[40%] truncate text-right font-sans text-[12px] text-[#b7b1a8]">{value ? word(value) : t('common.loading')}</span>
         <ChevronDownIcon size={16} className={`shrink-0 text-[#6f6a62] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && value ? (
@@ -458,8 +468,8 @@ function VisibilityChoice({
                 }}
                 className="flex min-h-[44px] items-center justify-between rounded-[10px] border border-[#26262a] bg-[#141416] px-3 text-left font-sans text-[13px] text-[#f3f1ec]"
               >
-                <span>{label}</span>
-                {selected ? <span className="font-sans text-[12px] text-sun">Current</span> : null}
+                <span>{word(label)}</span>
+                {selected ? <span className="font-sans text-[12px] text-sun">{t('acct.prof.current')}</span> : null}
               </button>
             );
           })}
@@ -490,6 +500,7 @@ export function AccountProfile({
   onDeactivate,
   onSignOut,
 }: Props) {
+  const { t } = useLocale();
   const stats = useAccountStats();
   const socialState = useOwnSocial();
   const social = socialState.social;
@@ -498,7 +509,7 @@ export function AccountProfile({
   // "Find people" opens the people directory, which is paused with follows (web/lib/features.ts).
   const { follows: followsOn } = useFeatures();
   const silkId = useId().replace(/:/g, '');
-  const handle = username ? `@${username}` : 'Set a username';
+  const handle = username ? `@${username}` : t('acct.prof.setUsername');
   const short = address && address.length >= 12 ? `${address.slice(0, 6)}...${address.slice(-4)}` : address;
   const mid =
     address && address.length >= 22 ? `${address.slice(0, 14)}...${address.slice(-8)}` : short;
@@ -510,7 +521,7 @@ export function AccountProfile({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1200);
     } catch {
-      onSoon('Copy');
+      onSoon(t('acct.prof.copy'));
     }
   }
 
@@ -549,7 +560,7 @@ export function AccountProfile({
               <button
                 type="button"
                 onClick={onUsername}
-                aria-label="Change username"
+                aria-label={t('acct.prof.changeUsername')}
                 className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-[#3a3a3e] bg-[#2a2a2e] text-[#f3f1ec]"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
@@ -582,14 +593,14 @@ export function AccountProfile({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onSoon('Change banner')}
+                  onClick={() => onSoon(t('acct.prof.changeBanner'))}
                   className="hit-y-44 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border border-[#5a5138] bg-[#16130e]/75 px-2.5 font-sans text-[11px] font-medium text-[#f3ead2]"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
                     <path strokeWidth="1.7" d="M4 8.5h3l1.4-2h7.2L17 8.5h3v10H4z" />
                     <circle cx="12" cy="13" r="2.6" strokeWidth="1.7" />
                   </svg>
-                  Change banner
+                  {t('acct.prof.changeBanner')}
                 </button>
               </div>
               {address ? (
@@ -601,7 +612,7 @@ export function AccountProfile({
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#2e2e2e] bg-[#161616] text-[#e6e6e6]">
                     <EthDiamondIcon size={10} />
                   </span>
-                  <span className="whitespace-nowrap">{copied ? 'Copied' : short}</span>
+                  <span className="whitespace-nowrap">{copied ? t('acct.copied') : short}</span>
                   <CopyGlyph />
                 </button>
               ) : null}
@@ -615,14 +626,14 @@ export function AccountProfile({
                   key={tag}
                   className="rounded-full border border-[#3a3a3e] px-1 py-[3px] font-sans text-[9px] leading-none text-[#d5d0c8] sm:px-1.5 sm:text-[10px]"
                 >
-                  {tag}
+                  {t(tag)}
                 </span>
               ))}
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
-                aria-label="More account tools"
+                aria-label={t('acct.prof.moreTools')}
                 aria-expanded={more}
                 onClick={() => setMore((open) => !open)}
                 className="hit-44 flex h-7 w-7 items-center justify-center rounded-[10px] border border-[#3a3a3e] bg-[#161616] text-[#f3f1ec]"
@@ -633,15 +644,7 @@ export function AccountProfile({
           </div>
           {more ? (
             <div className="relative z-20 mt-2 rounded-[12px] border border-[#3a3424] bg-[#16130e] p-1">
-              {[
-                ['country', 'Country'],
-                ['chat', 'Chat'],
-                ['platforms', 'Platforms'],
-                ['trusted', 'Trusted wallets'],
-                ['pin', 'PIN'],
-                ['limits', 'Daily limit'],
-                ['security', 'Security'],
-              ].map(([id, label]) => (
+              {MORE_TOOLS.map(([id, key]) => (
                 <button
                   key={id}
                   type="button"
@@ -651,7 +654,7 @@ export function AccountProfile({
                   }}
                   className="flex min-h-[44px] w-full items-center rounded-[8px] px-3 text-left font-sans text-[13px] text-[#f3f1ec] hover:bg-[#241f16]"
                 >
-                  {label}
+                  {t(key)}
                 </button>
               ))}
               <button
@@ -662,7 +665,7 @@ export function AccountProfile({
                 }}
                 className="mt-1 flex min-h-[44px] w-full items-center rounded-[8px] border-t border-[#3a3424] px-3 text-left font-sans text-[13px] text-[#f0a3a3] hover:bg-[#241f16]"
               >
-                Sign out
+                {t('acct.sec.signOut')}
               </button>
             </div>
           ) : null}
@@ -672,21 +675,21 @@ export function AccountProfile({
       <section
         className={`grid ${followsOn ? 'grid-cols-4' : 'grid-cols-2'} divide-x divide-[#2a2b30] rounded-[14px] border border-[#2a2b30] bg-[#101012] px-1 py-2.5`}
       >
-        <Stat icon={<ChartLineIcon size={14} />} value={stats ? volumeText(stats.volumeEth) : '-'} label="Total volume" />
-        <Stat icon={<SwapGlyph />} value={stats ? String(stats.swaps) : '-'} label="Swaps" />
+        <Stat icon={<ChartLineIcon size={14} />} value={stats ? volumeText(stats.volumeEth) : '-'} label={t('acct.prof.totalVolume')} />
+        <Stat icon={<SwapGlyph />} value={stats ? String(stats.swaps) : '-'} label={t('acct.prof.swaps')} />
         {/* Follow counts show only while follows is on (web/lib/features.ts). */}
         {followsOn ? (
           <>
             <Stat
               icon={<PeopleIcon size={14} />}
               value={social ? String(social.followers) : '-'}
-              label="Followers"
+              label={t('acct.prof.followers')}
               href={username ? `/u/${username}?list=followers` : undefined}
             />
             <Stat
               icon={<PersonIcon size={14} />}
               value={social ? String(social.following) : '-'}
-              label="Following"
+              label={t('acct.prof.following')}
               href={username ? `/u/${username}?list=following` : undefined}
             />
           </>
@@ -695,22 +698,22 @@ export function AccountProfile({
 
       <Card
         icon={<PersonIcon size={16} />}
-        title="Account Information"
-        hint="Manage your basic details and identity."
+        title={t('acct.prof.infoTitle')}
+        hint={t('acct.prof.infoHint')}
         extra={
           <button
             type="button"
             onClick={onName}
             className="hit-y-44 inline-flex h-8 items-center rounded-[10px] border border-[#f7d047] px-3 font-sans text-[12px] font-semibold text-[#f7d047]"
           >
-            Edit
+            {t('acct.prof.edit')}
           </button>
         }
       >
-        <Row icon={<MailGlyph />} label="Email" value={email || 'Not set'} onClick={onEmail} />
-        <Row icon={<AtGlyph />} label="Username" value={username ? `@${username}` : 'Not set'} onClick={onUsername} />
-        <Row icon={<PersonIcon size={16} />} label="Display name" value={displayName || 'Not set'} onClick={onName} />
-        <Row icon={<FileGlyph />} label="Bio" value="Not set" onClick={() => onSoon('Bio')} />
+        <Row icon={<MailGlyph />} label={t('acct.prof.email')} value={email || t('acct.prof.notSet')} onClick={onEmail} />
+        <Row icon={<AtGlyph />} label={t('acct.prof.username')} value={username ? `@${username}` : t('acct.prof.notSet')} onClick={onUsername} />
+        <Row icon={<PersonIcon size={16} />} label={t('acct.prof.displayName')} value={displayName || t('acct.prof.notSet')} onClick={onName} />
+        <Row icon={<FileGlyph />} label={t('acct.prof.bio')} value={t('acct.prof.notSet')} onClick={() => onSoon(t('acct.prof.bio'))} />
         {emailPanel || usernamePanel || namePanel ? (
           <div className="border-t border-[#26262a] px-3.5 py-3">{emailPanel || usernamePanel || namePanel}</div>
         ) : null}
@@ -721,11 +724,11 @@ export function AccountProfile({
       <Card
         dropdown
         icon={<WalletIcon size={16} />}
-        title="Flizy Wallet"
-        hint="Your default wallet for all Flizy transactions."
+        title={t('acct.prof.walletTitle')}
+        hint={t('acct.prof.walletHint')}
         extra={
           <span className="rounded-full border border-[#1f6b45] bg-[#123224] px-2 py-1 font-sans text-[10px] font-semibold text-[#3ddc84]">
-            Primary
+            {t('acct.prof.primary')}
           </span>
         }
       >
@@ -735,16 +738,16 @@ export function AccountProfile({
               <EthDiamondIcon size={14} />
             </span>
             <span className="whitespace-nowrap font-mono text-[11px] text-[#f3f1ec] sm:hidden">
-              {address ? `${address.slice(0, 8)}...${address.slice(-4)}` : 'Not set'}
+              {address ? `${address.slice(0, 8)}...${address.slice(-4)}` : t('acct.prof.notSet')}
             </span>
             <span className="hidden whitespace-nowrap font-mono text-[12px] text-[#f3f1ec] sm:inline">
-              {mid || 'Not set'}
+              {mid || t('acct.prof.notSet')}
             </span>
           </button>
           <button
             type="button"
             onClick={() => void copyAddress()}
-            aria-label={copied ? 'Copied' : 'Copy wallet address'}
+            aria-label={copied ? t('acct.copied') : t('acct.prof.copyAddress')}
             className="hit-44 inline-flex text-[#b7b1a8]"
           >
             <CopyGlyph />
@@ -760,25 +763,25 @@ export function AccountProfile({
       <Card
         dropdown
         icon={<BarsGlyph />}
-        title="Stats & Social"
-        hint={followsOn ? 'Your activity, followers and community.' : 'Your invites and credits.'}
+        title={t('acct.prof.statsTitle')}
+        hint={t(followsOn ? 'acct.prof.statsHintFollows' : 'acct.prof.statsHint')}
       >
         {/* Followers and Following, like Find people below, show only while follows is on. */}
         <div className={`grid ${followsOn ? 'grid-cols-4' : 'grid-cols-2'} gap-1.5 border-t border-[#26262a] px-3 py-3`}>
-          <Mini icon={<UserPlusIcon size={14} />} value={String(invites)} label="Invites" />
-          <Mini icon={<CoinsGlyph />} value={String(credits)} label="Credits" />
+          <Mini icon={<UserPlusIcon size={14} />} value={String(invites)} label={t('acct.prof.invites')} />
+          <Mini icon={<CoinsGlyph />} value={String(credits)} label={t('acct.prof.credits')} />
           {followsOn ? (
             <>
               <Mini
                 icon={<PeopleIcon size={14} />}
                 value={social ? String(social.followers) : '-'}
-                label="Followers"
+                label={t('acct.prof.followers')}
                 href={username ? `/u/${username}?list=followers` : undefined}
               />
               <Mini
                 icon={<PersonIcon size={14} />}
                 value={social ? String(social.following) : '-'}
-                label="Following"
+                label={t('acct.prof.following')}
                 href={username ? `/u/${username}?list=following` : undefined}
               />
             </>
@@ -789,13 +792,13 @@ export function AccountProfile({
             <span className="text-[#c8c2b8]">
               <PeopleIcon size={16} />
             </span>
-            <span className="min-w-0 flex-1 font-sans text-[13px] text-[#f3f1ec]">Find people</span>
+            <span className="min-w-0 flex-1 font-sans text-[13px] text-[#f3f1ec]">{t('acct.prof.findPeople')}</span>
             <ChevronRightIcon size={16} className="shrink-0 text-[#6f6a62]" />
           </Link>
         ) : null}
       </Card>
 
-      <Card dropdown icon={<EyeIcon size={16} />} title="Privacy & Visibility" hint="Control what others can see of your profile.">
+      <Card dropdown icon={<EyeIcon size={16} />} title={t('acct.prof.privacyTitle')} hint={t('acct.prof.privacyHint')}>
         <VisibilityChoice
           value={social ? (social.profilePublic ? 'Public' : 'Private') : ''}
           disabled={socialState.busy || !social}
@@ -811,44 +814,44 @@ export function AccountProfile({
           on={social ? social.showStats : null}
           disabled={socialState.busy || !social}
           icon={<ChartLineIcon size={16} />}
-          label="Show trading stats"
+          label={t('acct.prof.showStats')}
           onClick={() => void socialState.setFlag({ showStats: !(social && social.showStats) })}
         />
         <FlagSwitch
           on={social ? social.showSocial : null}
           disabled={socialState.busy || !social}
           icon={<PeopleIcon size={16} />}
-          label="Show followers & following"
+          label={t('acct.prof.showSocial')}
           onClick={() => void socialState.setFlag({ showSocial: !(social && social.showSocial) })}
         />
         <FlagSwitch
           on={social ? social.showActivity : null}
           disabled={socialState.busy || !social}
           icon={<BarsGlyph />}
-          label="Show activity"
+          label={t('acct.prof.showActivity')}
           onClick={() => void socialState.setFlag({ showActivity: !(social && social.showActivity) })}
         />
         <FlagSwitch
           on={social ? social.showWallet : null}
           disabled={socialState.busy || !social}
           icon={<WalletIcon size={16} />}
-          label="Show wallet address"
+          label={t('acct.prof.showWallet')}
           onClick={() => void socialState.setFlag({ showWallet: !(social && social.showWallet) })}
         />
         <FlagSwitch
           on={social ? social.showPortfolio : null}
           disabled={socialState.busy || !social}
           icon={<PieGlyph />}
-          label="Show portfolio value"
+          label={t('acct.prof.showPortfolio')}
           onClick={() => void socialState.setFlag({ showPortfolio: !(social && social.showPortfolio) })}
         />
         {socialState.error ? <p className="m-0 px-3.5 py-2 font-sans text-[11.5px] text-[#e0b070]">{socialState.error}</p> : null}
       </Card>
 
-      <Card dropdown icon={<ShieldCheckIcon size={16} />} title="Security" hint="Keep your account safe.">
-        <Row icon={<LockIcon size={16} />} label="Change password" onClick={onSecurity} />
-        <Row icon={<DevicesGlyph />} label="Connected devices" value="-" onClick={() => onSoon('Connected devices')} />
-        <Row icon={<ShieldCheckIcon size={16} />} label="Two-factor authentication" value="Not enabled" onClick={() => onSoon('Two-factor authentication')} />
+      <Card dropdown icon={<ShieldCheckIcon size={16} />} title={t('acct.tab.security')} hint={t('acct.prof.securityHint')}>
+        <Row icon={<LockIcon size={16} />} label={t('acct.pw.title')} onClick={onSecurity} />
+        <Row icon={<DevicesGlyph />} label={t('acct.prof.connectedDevices')} value="-" onClick={() => onSoon(t('acct.prof.connectedDevices'))} />
+        <Row icon={<ShieldCheckIcon size={16} />} label={t('acct.prof.twoFactor')} value={t('acct.prof.notEnabled')} onClick={() => onSoon(t('acct.prof.twoFactor'))} />
       </Card>
 
       <button
@@ -857,10 +860,8 @@ export function AccountProfile({
         className="flex min-h-[64px] w-full items-center gap-3 rounded-[16px] border border-[#2a2b30] bg-[#101012] px-3.5 py-3 text-left"
       >
         <span className="min-w-0 flex-1">
-          <span className="block font-sans text-[14px] font-semibold text-[#f3f1ec]">Deactivate account</span>
-          <span className="mt-0.5 block font-sans text-[12px] text-[#8d867c]">
-            Pauses the sign-in. The same email and password bring it back.
-          </span>
+          <span className="block font-sans text-[14px] font-semibold text-[#f3f1ec]">{t('acct.prof.deactivate')}</span>
+          <span className="mt-0.5 block font-sans text-[12px] text-[#8d867c]">{t('acct.prof.deactivateText')}</span>
         </span>
         <ChevronRightIcon size={16} className="shrink-0 text-[#8d867c]" />
       </button>

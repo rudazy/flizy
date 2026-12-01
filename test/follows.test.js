@@ -399,21 +399,28 @@ describe('follow screens', () => {
     assert.match(pub, /Nothing is copied yet\./);
     assert.match(pub, /Activity is hidden from others\./);
     assert.match(pub, />\s*Activity\s*</);
-    assert.match(account, /Show activity/);
+    assert.match(account, /label=\{t\('acct\.prof\.showActivity'\)\}/);
     assert.match(pub, /\/pay\//);
     assert.doesNotMatch(pub, /Message/);
     assert.doesNotMatch(account, /onSoon\('Follow'\)/);
     assert.doesNotMatch(account, />\s*Follow\s*</);
-    assert.match(account, /Find people/);
-    assert.match(account, /Show trading stats/);
-    assert.match(account, /Show followers & following/);
-    assert.match(account, /Show wallet address/);
-    assert.match(account, /Show portfolio value/);
-    assert.match(account, /Profile visibility/);
-    assert.match(account, /Private turns these off\. Public turns them on\./);
-    assert.doesNotMatch(account, /onSoon\('Profile visibility'\)/);
-    assert.doesNotMatch(account, /onSoon\('Show wallet address'\)/);
-    assert.doesNotMatch(account, /onSoon\('Show portfolio value'\)/);
+    // The words live in the catalog; the profile shows them by key.
+    const words = read('web/lib/i18n/accountTabs.ts');
+    for (const [key, english] of [
+      ['findPeople', 'Find people'],
+      ['showStats', 'Show trading stats'],
+      ['showSocial', 'Show followers & following'],
+      ['showWallet', 'Show wallet address'],
+      ['showPortfolio', 'Show portfolio value'],
+      ['visibility', 'Profile visibility'],
+      ['visibilityHint', 'Private turns these off. Public turns them on.'],
+    ]) {
+      assert.ok(account.includes("t('acct.prof." + key + "')"), key);
+      assert.ok(words.includes("'acct.prof." + key + "': '" + english + "',"), english);
+    }
+    assert.doesNotMatch(account, /onSoon\(t\('acct\.prof\.visibility'\)\)/);
+    assert.doesNotMatch(account, /onSoon\(t\('acct\.prof\.showWallet'\)\)/);
+    assert.doesNotMatch(account, /onSoon\(t\('acct\.prof\.showPortfolio'\)\)/);
     assert.match(pub, /This profile is private\./);
     assert.match(pub, /Wallet address is hidden from others\./);
     assert.match(pub, /Portfolio value is hidden from others\./);

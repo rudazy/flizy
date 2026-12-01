@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clearAppearanceCache } from '../lib/appearanceCache';
 import { SecretInput } from './AccountConnections';
+import { useLocale } from './LocaleProvider';
 
 /**
  * Confirm a pause. There is no delete.
@@ -21,6 +22,7 @@ type Props = {
 };
 
 export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
+  const { t } = useLocale();
   const [step, setStep] = useState<1 | 2>(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -72,7 +74,7 @@ export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
     setBusy(false);
   }
 
-  const title = done ? 'Account paused' : step === 2 ? 'Pause this account' : 'Deactivate account';
+  const title = t(done ? 'acct.close.paused' : step === 2 ? 'acct.close.pauseTitle' : 'acct.prof.deactivate');
 
   return createPortal(
     <div
@@ -88,7 +90,7 @@ export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
         className="relative max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-[20px] border border-[#3a3424] bg-[#100e0b] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 sm:rounded-[20px]"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#3a3a40] sm:hidden" />
-        <p className="font-sans text-[11px] text-[#8d867c]">{done ? 'Finished' : `Step ${step} of 2`}</p>
+        <p className="font-sans text-[11px] text-[#8d867c]">{done ? t('acct.close.finished') : t('acct.close.step', { n: String(step) })}</p>
         <h2 id="account-closure-title" className="mt-1 font-sans text-[16px] font-semibold text-white">
           {title}
         </h2>
@@ -96,7 +98,7 @@ export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
         {done ? (
           <div className="mt-3">
             <p className="font-sans text-[13px] leading-relaxed text-[#d5d0c8]">
-              The account is paused. Sign in with the same email and the account password and it comes back, with the wallet and the history.
+              {t('acct.close.pausedText')}
             </p>
             <button
               type="button"
@@ -106,7 +108,7 @@ export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
                 window.location.href = '/login?account=deactivated';
               }}
             >
-              Go to sign in
+              {t('acct.close.goSignIn')}
             </button>
           </div>
         ) : null}
@@ -114,11 +116,11 @@ export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
         {!done && step === 1 ? (
           <div className="mt-3">
             <p className="font-sans text-[13px] leading-relaxed text-[#d5d0c8]">
-              Nothing is removed. Deactivate pauses the sign-in. Come back another day with the same email and the account password, and this account opens again. You can leave now and it stays as it is.
+              {t('acct.close.step1Text')}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" className="hit-y-44 h-10 rounded-[10px] border border-[#3a3a3e] font-sans text-[13px] text-[#f3f1ec]" onClick={onClose}>
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -128,7 +130,7 @@ export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
                   setStep(2);
                 }}
               >
-                Continue
+                {t('task.continue')}
               </button>
             </div>
           </div>
@@ -137,10 +139,10 @@ export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
         {!done && step === 2 ? (
           <div className="mt-3">
             <p className="font-sans text-[13px] leading-relaxed text-[#d5d0c8]">
-              Chat stays off while the account is paused. Sign in later with the same email and the account password to bring it back.
+              {t('acct.close.step2Text')}
             </p>
             <div className="mt-3">
-              <SecretInput value={password} onChange={setPassword} placeholder="Account password" autoFocus />
+              <SecretInput value={password} onChange={setPassword} placeholder={t('acct.password')} autoFocus />
             </div>
             {error ? <p className="mt-3 font-sans text-[12px] text-[#f05252]">{error}</p> : null}
             <div className="mt-4 grid grid-cols-2 gap-2">
@@ -153,7 +155,7 @@ export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
                   setStep(1);
                 }}
               >
-                Back
+                {t('pay.back')}
               </button>
               <button
                 type="button"
@@ -161,7 +163,7 @@ export function AccountClosureSheet({ open, onClose, onDeactivate }: Props) {
                 className="hit-y-44 h-10 rounded-[10px] border border-[#f7d047] font-sans text-[13px] font-semibold text-[#f7d047] disabled:opacity-60"
                 onClick={() => void deactivate()}
               >
-                {busy ? 'Working' : 'Deactivate'}
+                {t(busy ? 'acct.close.working' : 'acct.close.deactivate')}
               </button>
             </div>
           </div>

@@ -166,8 +166,8 @@ describe('hidden stays hidden', () => {
     // Both places that show the counts: the stats strip (Stat) and the Stats & Social card (Mini).
     assert.match(account, /\{followsOn \? \(\s*<>\s*<Stat\s+icon=\{<PeopleIcon size=\{14\} \/>\}\s+value=\{social \? String\(social\.followers\) : '-'\}/);
     assert.match(account, /\{followsOn \? \(\s*<>\s*<Mini\s+icon=\{<PeopleIcon size=\{14\} \/>\}\s+value=\{social \? String\(social\.followers\) : '-'\}/);
-    assert.equal((account.match(/label="Followers"/g) || []).length, 2);
-    assert.equal((account.match(/label="Following"/g) || []).length, 2);
+    assert.equal((account.match(/label=\{t\('acct\.prof\.followers'\)\}/g) || []).length, 2);
+    assert.equal((account.match(/label=\{t\('acct\.prof\.following'\)\}/g) || []).length, 2);
   });
 
   it('search offers paused places only while their feature is on, and My NFTs always', async () => {

@@ -122,7 +122,7 @@ describe('money never leaves a Flizy wallet from wallet mode', () => {
 
   it('connecting and depositing sit in the Flizy Wallet card, and Add as trusted opens the Trusted slide', () => {
     const profile = read('web', 'components', 'AccountProfile.tsx');
-    const card = profile.slice(profile.indexOf('title="Flizy Wallet"'), profile.indexOf('title="Stats & Social"'));
+    const card = profile.slice(profile.indexOf("title={t('acct.prof.walletTitle')}"), profile.indexOf("title={t('acct.prof.statsTitle')}"));
     assert.ok(card.includes('{ownWallet}'));
     const page = read('web', 'app', 'dashboard', 'account', 'page.tsx');
     assert.ok(page.includes('ownWallet={'));

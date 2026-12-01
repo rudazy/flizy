@@ -62,7 +62,7 @@ describe('translated screens text', () => {
     /^\s+[A-Z][a-z]+(?: [A-Za-z@{}'.]+)+[.!?]?$|^\s+[A-Z][a-z]{2,}$|^\s+[A-Z][a-z]+(?: [a-z]+)+ <[A-Z]|>\s*[A-Z][a-z]+ [a-z][^<{]*<|(?:aria-label|title|placeholder|label)="[A-Za-z]|'[A-Z][a-z]+ [a-z]+[^']*\.'/;
   // Brand and network names and PIN (the same word in Indonesian), the bot command, the bot's own
   // English lines the screens match on, and tab metadata (a link preview reads English).
-  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|': 'copy\.paste\.|="(PIN|WhatsApp|Telegram|X \(Twitter\)|https:\/\/)"|pageMetadata\(|^\s+(Telegram|WhatsApp|Sepolia)$/;
+  const ALLOWED = /FLIZY|SIMPLE\. SOCIAL\. GLOBAL\.|flizy claim|UNLOCK_WINDOW = |UNLINK_LINE = |already on your account|': 'copy\.paste\.|="(PIN|WhatsApp|Telegram|X \(Twitter\)|https:\/\/|email@example\.com)"|pageMetadata\(|^\s+(Telegram|WhatsApp|Sepolia)$/;
   const FILES = [
     'app/checkout/[id]/page.tsx',
     'components/CheckoutPay.tsx',
@@ -115,6 +115,10 @@ describe('translated screens text', () => {
     'components/LinkedAccounts.tsx',
     'components/AccountSecurity.tsx',
     'components/SecureWalletPanel.tsx',
+    'app/dashboard/account/page.tsx',
+    'components/AccountProfile.tsx',
+    'components/OwnWalletPanel.tsx',
+    'components/AccountClosureSheet.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {

@@ -6,6 +6,7 @@ import { TradeWalletSwitch } from './WalletModeBits';
 import { DepositSheet } from './DepositSheet';
 import { WalletIcon } from './ExploreIcons';
 import { shortAddress } from '../lib/walletChain';
+import { useLocale } from './LocaleProvider';
 
 /**
  * The visitor's own wallet, inside the Flizy Wallet card on Account, under the
@@ -37,6 +38,7 @@ export function OwnWalletPanel({
   usdPerEth: number | null;
 }) {
   const wallet = useExternalWallet();
+  const { t } = useLocale();
   const [depositOpen, setDepositOpen] = useState(false);
 
   const own = wallet?.address ?? null;
@@ -53,7 +55,7 @@ export function OwnWalletPanel({
           className="inline-flex items-center gap-1.5 rounded-[8px] border border-sun/70 px-2.5 py-1 font-sans text-[11.5px] font-semibold text-sun hover:bg-[#1c180c] disabled:opacity-40"
         >
           <WalletIcon size={13} />
-          Connect external wallet
+          {t('acct.own.connect')}
         </button>
       </div>
     );
@@ -69,7 +71,7 @@ export function OwnWalletPanel({
           <p className="m-0 font-mono text-[12px] text-[#f3f1ec]">{shortAddress(own)}</p>
           <p className="m-0 flex items-center gap-1 font-sans text-[11px] text-[#2fd27a]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#2fd27a]" aria-hidden="true" />
-            Connected
+            {t('acct.own.connected')}
           </p>
         </div>
         {sameAsFlizy ? null : (
@@ -78,16 +80,16 @@ export function OwnWalletPanel({
             className="rounded-[8px] bg-sun px-3.5 py-1.5 font-sans text-[12px] font-semibold text-sun-ink hover:opacity-90"
             onClick={() => setDepositOpen(true)}
           >
-            Deposit
+            {t('acct.own.deposit')}
           </button>
         )}
         <button type="button" className="font-sans text-[12px] text-[#8d8d8d] hover:text-white" onClick={() => wallet?.disconnect()}>
-          Disconnect
+          {t('acct.own.disconnect')}
         </button>
       </div>
 
       {sameAsFlizy ? (
-        <p className="m-0 font-sans text-[12.5px] text-[#e0b070]">This is your Flizy wallet itself. Connect a different wallet.</p>
+        <p className="m-0 font-sans text-[12.5px] text-[#e0b070]">{t('acct.own.same')}</p>
       ) : (
         <>
           <TradeWalletSwitch />
@@ -100,23 +102,41 @@ export function OwnWalletPanel({
               <div className="border-t border-[#26262a] pt-3">
                 {trustedEntry ? (
                   <p className="m-0 font-sans text-[12px] leading-relaxed text-[#9a958c]">
-                    Trusted as <span className="text-white">{trustedEntry.label}</span>. To move money back, send from chat:{' '}
-                    <span className="font-mono text-white">send 0.01 to {trustedEntry.label}</span>
+                    {/* The chat command stays English: it is what the bot reads. */}
+                    {t('acct.own.trustedAs')
+                      .split(/(\{label\}|\{command\})/)
+                      .map((part, i) =>
+                        part === '{label}' ? (
+                          <span key={i} className="text-white">{trustedEntry.label}</span>
+                        ) : part === '{command}' ? (
+                          <span key={i} className="font-mono text-white">send 0.01 to {trustedEntry.label}</span>
+                        ) : (
+                          part
+                        )
+                      )}
                   </p>
                 ) : (
                   <p className="m-0 font-sans text-[12px] leading-relaxed text-[#9a958c]">
-                    To move money back to this wallet later,{' '}
-                    <button
-                      type="button"
-                      className="text-sun underline-offset-2 hover:underline"
-                      onClick={() => {
-                        setDepositOpen(false);
-                        onTrust(own);
-                      }}
-                    >
-                      add it as a trusted wallet
-                    </button>
-                    . That takes your account password and a 24 hour wait, then chat can send to it by name.
+                    {t('acct.own.toMoveBack')
+                      .split('{link}')
+                      .flatMap((part, i) =>
+                        i === 0
+                          ? [part]
+                          : [
+                              <button
+                                key="link"
+                                type="button"
+                                className="text-sun underline-offset-2 hover:underline"
+                                onClick={() => {
+                                  setDepositOpen(false);
+                                  onTrust(own);
+                                }}
+                              >
+                                {t('acct.own.addTrusted')}
+                              </button>,
+                              part,
+                            ]
+                      )}
                   </p>
                 )}
               </div>

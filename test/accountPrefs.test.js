@@ -133,6 +133,11 @@ describe('Indonesian', () => {
       'acct.tab.pin',
       'acct.sec.legal',
       'acct.sess.kind.tablet',
+      'acct.prof.tag.global',
+      'acct.prof.totalVolume',
+      'acct.prof.email',
+      'acct.prof.username',
+      'acct.prof.bio',
     ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);

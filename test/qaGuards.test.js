@@ -301,7 +301,7 @@ describe('sign-in and sign-up', () => {
   });
 
   it('offers Sign out from the profile menu as well as Security', () => {
-    assert.match(read('web/components/AccountProfile.tsx'), /onSignOut\(\);\s*\n\s*\}\}[\s\S]{0,300}Sign out/);
+    assert.match(read('web/components/AccountProfile.tsx'), /onSignOut\(\);\s*\n\s*\}\}[\s\S]{0,300}t\('acct\.sec\.signOut'\)/);
     assert.match(read('web/app/dashboard/account/page.tsx'), /onSignOut=\{\(\) => void onSignOut\(\)\}/);
   });
 });

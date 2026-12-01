@@ -168,7 +168,10 @@ describe('the setting', () => {
   it('the switch sits in Privacy & Visibility, saying what each side means', () => {
     const ui = read('web/components/AccountProfile.tsx');
     assert.match(ui, /<EmailFindableToggle \/>/);
-    assert.match(ui, /People who know my email can find me/);
-    assert.match(ui, /Off: sends to your email are held as claims, and no one can tell you are on Flizy\./);
+    assert.match(ui, /t\('acct\.prof\.findTitle'\)/);
+    assert.match(ui, /'acct\.prof\.findOff'/);
+    const words = read('web/lib/i18n/accountTabs.ts');
+    assert.match(words, /'acct\.prof\.findTitle': 'People who know my email can find me',/);
+    assert.match(words, /'acct\.prof\.findOff': 'Off: sends to your email are held as claims, and no one can tell you are on Flizy\.',/);
   });
 });
