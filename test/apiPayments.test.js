@@ -173,8 +173,11 @@ describe('the payment watcher', () => {
     assert.equal(calls.record.length, 1, 'only the one for this checkout and wallet');
     const r = calls.record[0];
     assert.deepEqual([r.p_transaction_id, r.p_payee_account_id, r.p_asset, r.p_units, r.p_amount_text, r.p_token_address], ['pay-1', 'acc-1', 'ETH', String(10n ** 16n), '0.01', null]);
-    assert.equal(calls.getLogs[0].address, PW.RECEIVER);
-    assert.deepEqual(calls.getLogs[0].topics, [PW.TOPIC]);
+    // Both receivers: FlizyPaymentReceiver for older checkouts and pay pages,
+    // FlizyCheckoutReceiver for checkouts made for it.
+    const CQ = require('../lib/api/checkoutQuote');
+    assert.deepEqual(calls.getLogs[0].address, [PW.RECEIVER, CQ.CHECKOUT_RECEIVER]);
+    assert.deepEqual(calls.getLogs[0].topics, [[PW.TOPIC, CQ.CHECKOUT_PAID_TOPIC]]);
     assert.equal(calls.getLogs[0].toBlock, head - 1, 'one block behind the head');
     assert.equal(fake.db.tables.api_payment_cursor[0].last_block, head - 1);
   });
@@ -244,7 +247,7 @@ describe('the checkout page and its routes', () => {
     assert.ok(lock > 0 && reread > lock, 'the checkout is read again after the lock is taken');
     assert.match(src, /due = fresh\.amountUnits - fresh\.receivedUnits;/);
     // A payment that moved is never answered as a failure.
-    assert.match(src, /try \{\s*await recordCheckoutPayments\(supabase, id, txHash, checkoutPaymentsIn\(receipt, view\)\);\s*\} catch \{/);
+    assert.match(src, /try \{\s*await recordCheckoutPayments\(supabase, id, txHash, checkoutPaymentsIn\(receipt, fresh\)\);\s*\} catch \{/);
     assert.match(src, /const tier = await sendTier\(supabase, payerId, view\.payee, native, native \? due : 0n\);/);
     assert.match(src, /requireApproval\(supabase, payerId, String\(body\.pin \|\| ''\), 'pay', tier\)/);
     assert.match(src, /tryAccountTxLock\(supabase, payerId, 'pay'\)/);
@@ -253,8 +256,10 @@ describe('the checkout page and its routes', () => {
     assert.equal((src.match(/assertSpendable\(/g) || []).length, 3, 'ETH, gas and token fences');
     assert.match(src, /encodeFunctionData\('payNative', \[view\.invoiceId, view\.payee\]\)/);
     assert.match(src, /encodeFunctionData\('payToken', \[view\.invoiceId, view\.token, view\.payee, due\]\)/);
-    assert.match(src, /encodeFunctionData\('approve', \[PAYMENT_RECEIVER, due\]\)/, 'an exact approval');
-    assert.match(src, /recordCheckoutPayments\(supabase, id, txHash, checkoutPaymentsIn\(receipt, view\)\)/);
+    assert.match(src, /const target = withQuote \? CHECKOUT_RECEIVER : PAYMENT_RECEIVER;/, 'the checkout\'s own receiver');
+    assert.match(src, /encodeFunctionData\('approve', \[target, due\]\)/, 'an exact approval, for that receiver');
+    assert.match(src, /signCheckoutQuote\(\{ signer: quoteKey, invoiceId: fresh\.invoiceId, payee: fresh\.payee, token: fresh\.token, amount: due, fee \}\)/, 'a quote for what is due, read under the lock');
+    assert.match(src, /recordCheckoutPayments\(supabase, id, txHash, checkoutPaymentsIn\(receipt, fresh\)\)/);
     assert.doesNotMatch(src, /body\.(amount|asset|to|payee|tier)\b/, 'nothing about the payment comes from the browser but the PIN');
   });
 

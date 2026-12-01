@@ -231,6 +231,7 @@ person confirms, and the rates are server configuration, not hidden in code path
 | **Person-to-person payments** | $0.02 up to $100, plus $0.01 for every started $100 above that, in the asset sent | The sender, on top of the amount. On a busy network the fee covers gas, and Flizy absorbs the difference up to a daily cap |
 | **Merchant fee** | 0.5% of the price, at least $0.01 | The business, out of what it receives. The customer pays the price only |
 | **API payouts** | The person-to-person fee on each payout | The recipient, out of the amount, unless the platform chooses to pay it on top (`fee_payer`) |
+| **API checkouts** | The merchant fee: 0.5% of each payment, at least $0.01, never more than a tenth | The platform, out of what it receives. The customer pays the amount only (`FlizyCheckoutReceiver`) |
 | **Swap protocol fee** | 0.30% by default, capped at 1% in contract | The trader, on top of the pool fee (`FlizyFeeRouter`) |
 
 On testnet the fees are charged in test assets, and the rewards they earn are points with no
@@ -374,7 +375,8 @@ xychart-beta
 
 | Contract | Purpose | Address |
 | --- | --- | --- |
-| **FlizyPaymentReceiver** | Lets an outside wallet pay a Flizy account or a checkout; forwards every payment to the payee in the same transaction, keeps nothing, no owner | [`0x1219...6FF1`](https://sepolia-explorer.giwa.io/address/0x12197866DdD74b0F37D2127AC5e2E69dFF6d6FF1) |
+| **FlizyPaymentReceiver** | Lets an outside wallet pay a Flizy account's pay link, and pays checkouts created before FlizyCheckoutReceiver; forwards every payment to the payee in the same transaction, keeps nothing, no owner | [`0x1219...6FF1`](https://sepolia-explorer.giwa.io/address/0x12197866DdD74b0F37D2127AC5e2E69dFF6d6FF1) |
+| **FlizyCheckoutReceiver** | Pays Flizy Pay API checkouts against a fee quote Flizy signs (EIP-712): the platform gets the amount less the fee, the treasury the fee, in one transaction. No owner; signer and treasury fixed at deploy; a fee is at most a tenth of a payment | [`0x52a7...2ee3`](https://sepolia-explorer.giwa.io/address/0x52a72cB86Ed5aeC81aF90A6ED79eBBd3BdE52ee3) |
 | **FlizyFeeRouter** | Swap protocol fee, 30 bps default, 100 bps maximum | [`0x6427...d9cC`](https://sepolia-explorer.giwa.io/address/0x6427fD0c13577847888B7E2d1A24C887bBEBd9cC) |
 | **UniswapV2Router02** | Swaps and liquidity | [`0x4055...Faa0`](https://sepolia-explorer.giwa.io/address/0x4055413A4757e069bbCAc481639EF2814224Faa0) |
 | **UniswapV2Factory** | Pair registry | [`0xBB1d...2BbF`](https://sepolia-explorer.giwa.io/address/0xBB1d2c582E455B448660A199097A54DF29162BbF) |

@@ -41,7 +41,7 @@ type Key = {
 };
 
 type DevData = {
-  platform: { name: string; wallet: string; enabled: boolean; feeBps: number; payoutFee: string; claimExpiryDays: number; claimExpiryMaxDays: number };
+  platform: { name: string; wallet: string; enabled: boolean; feeBps: number; payoutFee: string; checkoutFee: string; claimExpiryDays: number; claimExpiryMaxDays: number };
   mode: 'test' | 'live';
   payoutsEnabled: boolean;
   keys: Key[];
@@ -398,6 +398,7 @@ export function AccountDevelopers() {
           <Row name="Payout wallet" value={`${platform.wallet.slice(0, 6)}...${platform.wallet.slice(-4)}`} />
           <Row name="Mode" value={data.mode === 'test' ? 'Test (GIWA Sepolia)' : 'Live'} />
           <Row name="Payout fee" value={platform.payoutFee} />
+          <Row name="Checkout fee" value={platform.checkoutFee} />
           <Row name="Claim expiry" value={`${platform.claimExpiryDays} days (up to ${platform.claimExpiryMaxDays})`} />
           <Row name="API payouts" value={data.payoutsEnabled ? 'On' : 'Off'} />
         </dl>

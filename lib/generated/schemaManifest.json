@@ -202,6 +202,30 @@
     },
     {
       "kind": "check",
+      "name": "api_payment_receipts.api_payment_receipts_fee_check",
+      "providedBy": "20261203120000_api_checkout_receiver.sql",
+      "requiredBy": "check on api_payment_receipts"
+    },
+    {
+      "kind": "check",
+      "name": "api_payment_receipts.api_payment_receipts_hash_check",
+      "providedBy": "20261110120000_api_payments.sql",
+      "requiredBy": "check on api_payment_receipts"
+    },
+    {
+      "kind": "check",
+      "name": "api_payment_receipts.api_payment_receipts_payer_check",
+      "providedBy": "20261110120000_api_payments.sql",
+      "requiredBy": "check on api_payment_receipts"
+    },
+    {
+      "kind": "check",
+      "name": "api_payment_receipts.api_payment_receipts_units_check",
+      "providedBy": "20261110120000_api_payments.sql",
+      "requiredBy": "check on api_payment_receipts"
+    },
+    {
+      "kind": "check",
       "name": "api_platform_limits.api_platform_limits_amounts_check",
       "providedBy": "20261105120000_api_payouts.sql",
       "requiredBy": "check on api_platform_limits"
@@ -264,6 +288,12 @@
       "kind": "check",
       "name": "api_transactions.api_transactions_amount_check",
       "providedBy": "20261104120000_api_foundation.sql",
+      "requiredBy": "check on api_transactions"
+    },
+    {
+      "kind": "check",
+      "name": "api_transactions.api_transactions_checkout_receiver_check",
+      "providedBy": "20261203120000_api_checkout_receiver.sql",
       "requiredBy": "check on api_transactions"
     },
     {
@@ -652,8 +682,8 @@
     },
     {
       "kind": "check",
-      "name": "fee_ledger.fee_ledger_kind_check",
-      "providedBy": "20261115130000_fee_ledger.sql",
+      "name": "fee_ledger.fee_ledger_kind_check_v2",
+      "providedBy": "20261203120000_api_checkout_receiver.sql",
       "requiredBy": "check on fee_ledger"
     },
     {
@@ -664,8 +694,8 @@
     },
     {
       "kind": "check",
-      "name": "fee_ledger.fee_ledger_source_kind_check",
-      "providedBy": "20261115130000_fee_ledger.sql",
+      "name": "fee_ledger.fee_ledger_source_kind_check_v2",
+      "providedBy": "20261203120000_api_checkout_receiver.sql",
       "requiredBy": "check on fee_ledger"
     },
     {
@@ -1025,7 +1055,7 @@
     {
       "kind": "function",
       "name": "api_record_payment",
-      "providedBy": "20261110120000_api_payments.sql",
+      "providedBy": "20261203120000_api_checkout_receiver.sql",
       "requiredBy": "lib/api/paymentWatcher.js"
     },
     {
@@ -1234,6 +1264,12 @@
     },
     {
       "kind": "table",
+      "name": "api_payment_receipts",
+      "providedBy": "20261110120000_api_payments.sql",
+      "requiredBy": "lib/api/checkoutQuote.js"
+    },
+    {
+      "kind": "table",
       "name": "api_platform_limits",
       "providedBy": "20261105120000_api_payouts.sql",
       "requiredBy": "lib/api/payoutWorker.js"
@@ -1242,13 +1278,13 @@
       "kind": "table",
       "name": "api_platforms",
       "providedBy": "20261104120000_api_foundation.sql",
-      "requiredBy": "lib/api/checkoutPay.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js"
+      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js"
     },
     {
       "kind": "table",
       "name": "api_transactions",
       "providedBy": "20261104120000_api_foundation.sql",
-      "requiredBy": "lib/api/checkoutPay.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js"
+      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js"
     },
     {
       "kind": "table",

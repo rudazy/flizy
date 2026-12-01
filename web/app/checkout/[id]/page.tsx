@@ -122,6 +122,7 @@ export default async function CheckoutPage(props: Props) {
             invoiceId={view.invoiceId as `0x${string}`}
             token={view.token as `0x${string}` | null}
             platformName={view.platformName}
+            receiver={view.receiver}
           />
         </ExternalWalletProvider>
         </div>

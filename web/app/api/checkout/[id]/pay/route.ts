@@ -7,12 +7,15 @@
  * account lock, the Savings fence, gas, the daily ETH limit under the lock, and
  * a secured account's daily passkey limit (web/lib/custody/allowanceLeft.ts).
  * The amount is what the checkout still lacks, never a number from the
- * browser, and it goes through FlizyPaymentReceiver with the checkout's invoice
- * id, straight to the platform's wallet, so it settles exactly as a payment
- * from any other wallet does: the receipt is read and recorded once by
- * api_record_payment (web/lib/checkout.ts). A token payment approves exactly
- * that amount for the receiver, then pays; the receiver only ever pulls from
- * the wallet that calls it, so the approval is of no use to anyone else.
+ * browser, and it goes through the checkout's receiver straight to the
+ * platform's wallet: FlizyCheckoutReceiver with a quote signed here for that
+ * amount, Flizy's fee out of it (web/lib/checkoutQuote.ts), or, for a checkout
+ * from before it, FlizyPaymentReceiver with the invoice id. It settles exactly
+ * as a payment from any other wallet does: the receipt is read and recorded
+ * once by api_record_payment (web/lib/checkout.ts). A token payment approves
+ * exactly that amount for the receiver, then pays; the receiver only ever
+ * pulls from the wallet that calls it, so the approval is of no use to anyone
+ * else.
  */
 
 import { NextResponse } from 'next/server';
@@ -22,7 +25,7 @@ import { getSupabase } from '../../../../../lib/supabase';
 import { requireApproval } from '../../../../../lib/stepUp.ts';
 import { sendTier } from '../../../../../lib/tiers.ts';
 import { rejectIfCrossOrigin } from '../../../../../lib/requestOrigin.ts';
-import { deriveAgentWallet, getWebChain, explorerTxUrl } from '../../../../../lib/dexServer';
+import { deriveAgentWallet, getDexAddresses, getWebChain, explorerTxUrl } from '../../../../../lib/dexServer';
 import { apiErrorBody } from '../../../../../lib/apiError';
 import { tryAccountTxLock, releaseAccountTxLock } from '../../../../../lib/accountTxLock.ts';
 import { executeApprovalCall, executeGatorCall, pointerIsGator, gatorGasReserveWei, outcomeUnknown } from '../../../../../lib/gatorExecute.ts';
@@ -32,6 +35,8 @@ import { checkDailyNativeLimit } from '../../../../../lib/dailyLimits.ts';
 import { gatorFailure, markTransferSubmitted } from '../../../../../lib/gatorOutcome.ts';
 import { assertSpendable, resolveReserveAsset } from '../../../../../lib/reserveStore';
 import { PAYMENT_RECEIVER, PAYMENT_RECEIVER_ABI } from '../../../../../lib/paymentReceiver.ts';
+import { CHECKOUT_RECEIVER, CHECKOUT_RECEIVER_ABI } from '../../../../../lib/checkoutReceiver.ts';
+import { checkoutFeeUnits, quoteArgs, quoteSigner, signCheckoutQuote } from '../../../../../lib/checkoutQuote.ts';
 import { PAYOUT_ASSETS, plainAmount } from '../../../../../lib/apiPayouts.ts';
 import { checkoutPaymentsIn, loadCheckout, recordCheckoutPayments } from '../../../../../lib/checkout.ts';
 import { passkeyLimitRefusal } from '../../../../../lib/custody/allowanceLeft.ts';
@@ -40,6 +45,7 @@ import { symbolLabel } from '../../../../../lib/listedTokens';
 const ROUTE = 'POST /api/checkout/[id]/pay';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RECEIVER = new ethers.Interface(PAYMENT_RECEIVER_ABI as unknown as ethers.InterfaceAbi);
+const CHECKOUT = new ethers.Interface(CHECKOUT_RECEIVER_ABI as unknown as ethers.InterfaceAbi);
 const ERC20 = new ethers.Interface([
   'function approve(address spender, uint256 amount) returns (bool)',
   'function allowance(address owner, address spender) view returns (uint256)',
@@ -95,6 +101,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const dueHuman = plainAmount(due, decimals);
       const chain = getWebChain();
       const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId);
+      // The checkout's receiver; with FlizyCheckoutReceiver, a quote for what is due.
+      const withQuote = fresh.receiver === CHECKOUT_RECEIVER.toLowerCase();
+      if (fresh.receiver && !withQuote) return NextResponse.json({ error: 'This checkout cannot be paid here. Nothing was sent.' }, { status: 409 });
+      let signed: Awaited<ReturnType<typeof signCheckoutQuote>> | null = null;
+      if (withQuote) {
+        const quoteKey = quoteSigner();
+        if (!quoteKey) return NextResponse.json({ error: 'Checkout payments are unavailable right now. Nothing was sent.' }, { status: 503 });
+        const d = getDexAddresses();
+        const fee = await checkoutFeeUnits({ provider, asset: fresh.asset, amountUnits: due, flzPool: { flz: d.flz, pair: d.pair } });
+        signed = await signCheckoutQuote({ signer: quoteKey, invoiceId: fresh.invoiceId, payee: fresh.payee, token: fresh.token, amount: due, fee });
+      }
+      const target = withQuote ? CHECKOUT_RECEIVER : PAYMENT_RECEIVER;
       const { data: payer } = await supabase.from('accounts').select('agent_wallet_address').eq('id', payerId).maybeSingle();
       const viaGator = pointerIsGator(payerId, payer?.agent_wallet_address);
       const signer = deriveAgentWallet(payerId).connect(provider);
@@ -159,9 +177,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         if (rowId) await supabase.from('transfers').update({ status: 'failed', error: 'not sent' }).eq('id', rowId);
       };
       if (!native && view.token) {
-        const allowed = BigInt(await provider.call({ to: view.token, data: ERC20.encodeFunctionData('allowance', [walletAddr, PAYMENT_RECEIVER]) }));
+        const allowed = BigInt(await provider.call({ to: view.token, data: ERC20.encodeFunctionData('allowance', [walletAddr, target]) }));
         if (allowed < due) {
-          const approveData = ERC20.encodeFunctionData('approve', [PAYMENT_RECEIVER, due]);
+          const approveData = ERC20.encodeFunctionData('approve', [target, due]);
           try {
             if (viaGator) {
               await executeApprovalCall({ accountId: payerId, provider, chainId: chain.chainId, target: view.token, value: 0n, data: approveData });
@@ -175,9 +193,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           }
         }
       }
-      const payData = native
-        ? RECEIVER.encodeFunctionData('payNative', [view.invoiceId, view.payee])
-        : RECEIVER.encodeFunctionData('payToken', [view.invoiceId, view.token, view.payee, due]);
+      const payData = signed
+        ? CHECKOUT.encodeFunctionData(native ? 'payNative' : 'payToken', [quoteArgs(signed.quote), signed.signature])
+        : native
+          ? RECEIVER.encodeFunctionData('payNative', [view.invoiceId, view.payee])
+          : RECEIVER.encodeFunctionData('payToken', [view.invoiceId, view.token, view.payee, due]);
       const payValue = native ? due : 0n;
 
       let txHash = '';
@@ -192,7 +212,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           accountId: payerId,
           provider,
           chainId: chain.chainId,
-          target: PAYMENT_RECEIVER,
+          target,
           value: payValue,
           data: payData,
         }).catch(async (sendErr: unknown) => {
@@ -203,7 +223,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         txHash = sent.txHash;
         receipt = sent.receipt;
       } else {
-        const tx = await signer.sendTransaction({ to: PAYMENT_RECEIVER, value: payValue, data: payData });
+        const tx = await signer.sendTransaction({ to: target, value: payValue, data: payData });
         txHash = tx.hash;
         receipt = await tx.wait(1);
       }
@@ -217,7 +237,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       // The money has moved: if recording fails here, the payment is still
       // reported as sent, and the VPS watcher settles it from the chain.
       try {
-        await recordCheckoutPayments(supabase, id, txHash, checkoutPaymentsIn(receipt, view));
+        await recordCheckoutPayments(supabase, id, txHash, checkoutPaymentsIn(receipt, fresh));
       } catch {
         console.warn(`[${ROUTE}] recorded later by the watcher`);
       }

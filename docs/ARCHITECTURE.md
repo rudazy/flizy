@@ -511,7 +511,9 @@ server action may move money around Policy.
   before work starts; a repeat returns the first answer, a different request under the same
   key is refused, and the database's primary key decides a race (`web/lib/apiIdempotency.ts`).
 - **Checkouts** (`collect`). `POST /api/v1/payments` returns a `/checkout/<id>` link. The
-  customer pays from any wallet through FlizyPaymentReceiver, from their Flizy wallet signed
+  customer pays from any wallet through FlizyCheckoutReceiver, with a fee quote the server signs
+  (`web/lib/checkoutQuote.ts`; a checkout created before it uses FlizyPaymentReceiver, with no
+  fee, and each counts only its own receiver's events), from their Flizy wallet signed
   in (with every check of a Flizy payment), or in chat (`lib/api/checkoutPay.js`). The money
   goes straight to the platform's wallet; Flizy never holds it.
 - **Payouts** (`payout`). The route only validates and records a payout as `accepted`. The

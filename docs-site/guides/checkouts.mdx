@@ -5,6 +5,14 @@ description: "Collect an exact amount, paid straight to your platform's wallet."
 
 A payment (a checkout) asks a customer for an amount of one asset. You create it, send the customer to its `checkout_url`, and Flizy tells you when it is paid. The money goes from the customer's wallet to your platform's wallet in one transaction; Flizy never holds it.
 
+## Fees
+
+The customer pays the amount. Your wallet receives it less Flizy's fee, taken in the same transaction: 0.5% of each payment, at least $0.01, and never more than a tenth of a payment. The Developers page shows your rate.
+
+Each payment goes through Flizy's checkout contract with a fee quote Flizy signs for what is still due, so the fee is fixed before the customer pays and cannot be changed by anyone along the way. A payment that does not go through that contract does not count toward the checkout.
+
+The payment shows `received` (everything customers paid toward it), `fee` (Flizy's part of that, `{ "amount": "0.13", "asset": "tUSD" }`, or null when there is none) and `net_received` (what reached your wallet).
+
 ## Create one
 
 `POST /payments` with the `collect` permission and an `Idempotency-Key`:
@@ -38,7 +46,7 @@ Do not treat a customer arriving at your `return_url` as proof of payment. Read 
 
 ## Settling
 
-Payments toward one checkout add up in `received`. The checkout settles the moment `received` reaches `amount`:
+Payments toward one checkout add up in `received`, fee included. The checkout settles the moment `received` reaches `amount`:
 
 | What arrives | State | Webhook |
 |---|---|---|

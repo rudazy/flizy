@@ -59,7 +59,7 @@ and these headers:
 | `payment.received_after_expiry` | A payment arrived after the checkout expired. |
 | `payment.received_after_settlement` | A payment arrived after the checkout settled. |
 
-For the three `payment.partially_paid` and `payment.received_*` events, `detail` holds `tx_hash`, `units` (this payment) and `received_units` (the total so far), both in the asset's smallest unit: tUSD has 6 places, so `"25000000"` is 25 tUSD.
+For the three `payment.partially_paid` and `payment.received_*` events, `detail` holds `tx_hash`, `units` (this payment), `received_units` (the total so far) and `fee_units` (Flizy's fee on this payment), all in the asset's smallest unit: tUSD has 6 places, so `"25000000"` is 25 tUSD. `payment.confirmed` carries `received_units` and `fee_units`, the fees taken so far.
 
 ## Check the signature
 

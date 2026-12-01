@@ -124,17 +124,27 @@ export type PaymentRow = {
   return_url: string | null;
   tx_hash: string | null;
   settled_at: string | null;
+  /** Flizy's fees taken out of what was received, in base units; null for none. */
+  fee_amount?: string | null;
   created_at: string;
   updated_at: string;
 };
 
 export const PAYMENT_COLUMNS =
-  'id, state, amount, asset, reference, metadata, received_units, overpaid, expires_at, return_url, tx_hash, settled_at, created_at, updated_at';
+  'id, state, amount, asset, reference, metadata, received_units, overpaid, expires_at, return_url, tx_hash, settled_at, fee_amount, created_at, updated_at';
 
-/** What the API shows for one payment. `completed` only once it settled (confirmed). */
+/**
+ * What the API shows for one payment. `completed` only once it settled
+ * (confirmed). `received` is what customers paid toward it, fee included;
+ * `fee` is Flizy's part of that (null for none) and `net_received` what
+ * reached the platform's wallet.
+ */
 export function paymentView(row: PaymentRow, siteUrl: string) {
   const asset = PAYOUT_ASSETS[row.asset as PayoutSymbol];
   const units = (v: string | number) => (asset ? plainAmount(BigInt(String(v)), asset.decimals) : String(v));
+  const feeUnits = row.fee_amount && /^[0-9]+$/.test(row.fee_amount) ? BigInt(row.fee_amount) : null;
+  const receivedUnits = BigInt(String(row.received_units ?? 0));
+  const netUnits = receivedUnits - (feeUnits ?? 0n);
   return {
     id: row.id,
     object: 'payment',
@@ -144,6 +154,8 @@ export function paymentView(row: PaymentRow, siteUrl: string) {
     asset: asset ? asset.label : row.asset,
     received: units(row.received_units ?? 0),
     overpaid: row.overpaid === true,
+    fee: feeUnits !== null && asset ? { amount: units(feeUnits.toString()), asset: asset.label } : null,
+    net_received: units((netUnits > 0n ? netUnits : 0n).toString()),
     checkout_url: `${siteUrl.replace(/\/$/, '')}/checkout/${row.id}`,
     reference: row.reference,
     metadata: row.metadata,

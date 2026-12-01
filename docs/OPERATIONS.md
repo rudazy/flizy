@@ -294,6 +294,7 @@ Copy `.env.example` to `.env` and fill it. Never commit a real `.env`.
 | `PENDING_TTL_MS` / `LINK_CODE_TTL_MS` | Plan and link code lifetimes |
 | `SESSION_TTL_MS` / `SESSION_MAX_MS` | Chat unlock: ends after this long without a message (default 30 min), and never later than this after the PIN was entered (default 8 h) |
 | `FEES_ENABLED` / `FEE_TREASURY_ADDRESS` | Payment fees, off unless `FEES_ENABLED=true`; on needs the treasury address: the wallet that receives the swap fees (`feeRouter.treasury`), whose key is never on a server. Same values on the VPS and Vercel. Rules and rates: `lib/fees.js` (mirror `web/lib/fees.ts`). With it on, chat sends charge the fee; see [Payment fees](#payment-fees) for what is covered |
+| `CHECKOUT_QUOTE_SIGNER_KEY` | The key FlizyCheckoutReceiver trusts to sign checkout fee quotes (its address is `checkoutReceiver.quoteSigner` in `deployments/giwa-sepolia.json`). Server only, on the VPS and Vercel, never `NEXT_PUBLIC_`. Unset: new checkouts go through FlizyPaymentReceiver with no fee, as before. Set to any other key: checkout creation and every quote refuse loudly. See [Payment fees](#payment-fees), API checkouts |
 | `FEE_P2P_BASE_USD` / `FEE_P2P_STEP_USD` / `FEE_P2P_STEP_SIZE_USD` / `FEE_MERCHANT_BPS` / `FEE_MERCHANT_MIN_USD` / `FEE_GAS_MARGIN_BPS` / `FEE_ABSORB_MAX_MULTIPLE` / `FEE_ABSORB_DAILY_CAP_USD` / `FEE_ETH_USD_RATE` | Fee rates. Defaults: $0.02 up to $100 plus $0.01 per started $100, merchants 0.5% with at least $0.01 a payment, gas margin 20%, absorb up to 2x the tier fee within $5 a day, testnet ETH at $3,000. `feeConfig` refuses a malformed value rather than falling back |
 | `REWARDS_ENABLED` / `REWARDS_START_AT` / `REWARDS_CASHBACK_BPS` / `REWARDS_REFERRAL_BPS` / `REWARDS_MERCHANT_BPS` | Rewards from charged fees, WhatsApp bot (VPS) only. Off unless `REWARDS_ENABLED=true`; on needs the start time and every share (basis points of the fee net of gas). The shares have no defaults in code and are never shown to users. `rewardsConfig` refuses a malformed value, or shares that add up to more than the fee |
 | `GAS_TOPUP_ENABLED` / `GAS_TOPUP_PRIVATE_KEY` / `GAS_TOPUP_WALLET_DAILY_CAP_USD` / `GAS_TOPUP_DAILY_CAP_USD` | Gas paid for wallets through their EntryPoint deposit, off unless `GAS_TOPUP_ENABLED=true`; on needs its own key (never `PRIVATE_KEY`), on the VPS and Vercel. $0.50 per wallet and $10 across all wallets per day by default. See [Gas top-up](#gas-top-up) |
@@ -381,6 +382,18 @@ when the permission cannot take it. It is never sent on the owner key.
   row (`lib/swapFee.js`, mirror `web/lib/swapFee.ts`), priced like any fee (a listed token from its
   own ETH pool). A fee in a token Flizy does not list is left out: its price comes from a pool its
   creator controls. Ammora swaps and swaps from an outside wallet are not recorded.
+- **API checkouts.** Each checkout payment carries the merchant fee
+  (`FEE_MERCHANT_BPS`, `FEE_MERCHANT_MIN_USD`), capped at a tenth of the payment, taken by
+  FlizyCheckoutReceiver in the same transaction (`web/lib/checkoutQuote.ts`, mirror
+  `lib/api/checkoutQuote.js`). A checkout records the receiver it was created for
+  (`api_transactions.checkout_receiver`) and counts only that receiver's events, so a checkout
+  made for the fee cannot be paid around it. Each payment's fee is kept on its receipt
+  (`api_payment_receipts.fee_units`) and summed on the payment (`fee_amount`); the VPS watcher
+  writes its ledger row (source `checkout`, kind `api_checkout`, no rewards), retrying one it
+  cannot price. Rolling it out, in order: apply
+  `supabase/migrations/20261203120000_api_checkout_receiver.sql`; deploy the bot and the site;
+  then set `CHECKOUT_QUOTE_SIGNER_KEY` on the VPS and Vercel. Checkouts created before the key
+  was set stay on FlizyPaymentReceiver until they settle or expire.
 - **API payouts.** Each payout carries a fee in its asset, paid in the same redeem as the payout
   through the platform's allowance (`lib/api/payoutFee.js`, `lib/api/allowanceSend.js`). The
   payout's `fee_payer` (`api_transactions.fee_payer`) says who pays: `recipient`, the API
@@ -736,7 +749,8 @@ startup check and the site build both refuse without it.
   of at least that amount is accepted.
 - **Checkouts.** `POST /api/v1/payments` (a key with `collect`) answers a
   `flizy.app/checkout/<id>` link; the customer pays it from any wallet through
-  FlizyPaymentReceiver, straight to the platform's wallet, or, signed in, from their Flizy
+  FlizyCheckoutReceiver with a quote the site signs (`/api/checkout/[id]/quote`), straight to
+  the platform's wallet less the merchant fee, or, signed in, from their Flizy
   wallet through the same receiver (`/api/checkout/[id]/pay`: the PIN tiers, account lock,
   Savings fence, daily limit and passkey limit of any Flizy payment), or in chat: the page's Telegram link
   (`?start=co_<id>`) and WhatsApp link (`flizy checkout <id>`, shown only where the bot number

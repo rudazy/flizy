@@ -4,6 +4,8 @@ import { displaySafeLabel } from './sanitize.ts';
 import { PAYOUT_ASSETS, plainAmount, type PayoutSymbol } from './apiPayouts.ts';
 import { matchCheckoutPayments } from './apiPayments.ts';
 import { paymentsInReceipt, type ExternalPayment } from './externalPay.ts';
+import { checkoutPaidIn } from './checkoutQuote.ts';
+import { CHECKOUT_RECEIVER } from './checkoutReceiver.ts';
 import { listedBySymbol } from './listedTokens';
 import { getDexAddresses } from './dexServer';
 
@@ -17,11 +19,16 @@ import { getDexAddresses } from './dexServer';
  * customer. The id is a random UUID, so a checkout is found only through the
  * link the platform gave its customer.
  *
- * A reported transaction is believed only as a pointer: its receipt must hold a
- * PaymentReceived log from FlizyPaymentReceiver with this checkout's invoice
- * id, to the platform's wallet, in the checkout's asset (externalPay.ts
- * paymentsInReceipt checks the emitter, payee and token). Each one is recorded
- * once by api_record_payment, the same function the VPS watcher uses.
+ * A checkout is paid through the receiver it was created for
+ * (checkout_receiver). FlizyCheckoutReceiver takes Flizy's fee out of each
+ * payment against a quote Flizy signed (./checkoutQuote.ts); a checkout from
+ * before it has none and is paid through FlizyPaymentReceiver, with no fee.
+ * A reported transaction is believed only as a pointer: its receipt must hold
+ * an event from that checkout's receiver, and only that one, with this
+ * checkout's invoice id, to the platform's wallet, in the checkout's asset.
+ * So a checkout made for the fee-taking receiver cannot be paid around the
+ * fee through the other. Each event is recorded once by api_record_payment,
+ * the same function the VPS watcher uses, with the fee it carried.
  */
 
 type CheckoutView = {
@@ -48,6 +55,8 @@ type CheckoutView = {
   amountUnits: bigint;
   receivedUnits: bigint;
   platformAccountId: string;
+  /** FlizyCheckoutReceiver, lowercase, for a checkout paid through it; null for one paid through FlizyPaymentReceiver. */
+  receiver: string | null;
 };
 
 type Row = {
@@ -61,6 +70,7 @@ type Row = {
   invoice_id: string;
   expires_at: string;
   return_url: string | null;
+  checkout_receiver: string | null;
 };
 
 /** The token a payer sends for an asset; null for ETH. */
@@ -75,7 +85,7 @@ type PlatformRow = { account_id: string; display_name: string; wallet_address: s
 async function loadRow(db: SupabaseClient, id: string): Promise<{ row: Row; platform: PlatformRow; owner: string | null } | null> {
   const { data: row, error } = await db
     .from('api_transactions')
-    .select('id, platform_id, state, amount, asset, received_units, overpaid, invoice_id, expires_at, return_url')
+    .select('id, platform_id, state, amount, asset, received_units, overpaid, invoice_id, expires_at, return_url, checkout_receiver')
     .eq('id', id)
     .eq('kind', 'payment')
     .maybeSingle();
@@ -121,16 +131,31 @@ export async function loadCheckout(db: SupabaseClient, id: string): Promise<Chec
     amountUnits: BigInt(row.amount),
     receivedUnits: BigInt(String(row.received_units ?? 0)),
     platformAccountId: platform.account_id,
+    receiver: row.checkout_receiver ? row.checkout_receiver.toLowerCase() : null,
   };
 }
 
-/** The payments in a receipt that belong to this checkout: its invoice id, its wallet, its asset. */
-export function checkoutPaymentsIn(receipt: Parameters<typeof paymentsInReceipt>[0], view: { payee: string; invoiceId: string; asset: string }): ExternalPayment[] {
+type CheckoutPaymentIn = ExternalPayment & { feeUnits?: bigint };
+
+/**
+ * The payments in a receipt that belong to this checkout: from its receiver,
+ * with its invoice id, to its wallet, in its asset. A receiver this site does
+ * not know pays nothing.
+ */
+export function checkoutPaymentsIn(
+  receipt: Parameters<typeof paymentsInReceipt>[0],
+  view: { payee: string; invoiceId: string; asset: string; receiver: string | null }
+): CheckoutPaymentIn[] {
+  if (view.receiver) {
+    if (view.receiver !== CHECKOUT_RECEIVER.toLowerCase()) return [];
+    if (receipt.status !== 1) return paymentsInReceipt(receipt, view.payee);
+    return checkoutPaidIn(receipt, view);
+  }
   return matchCheckoutPayments(paymentsInReceipt(receipt, view.payee), view);
 }
 
 /** Record each of them once. Returns what api_record_payment said for each. */
-export async function recordCheckoutPayments(db: SupabaseClient, id: string, txHash: string, payments: ExternalPayment[]): Promise<string[]> {
+export async function recordCheckoutPayments(db: SupabaseClient, id: string, txHash: string, payments: CheckoutPaymentIn[]): Promise<string[]> {
   const found = await loadRow(db, id);
   if (!found) return [];
   const out: string[] = [];
@@ -146,6 +171,7 @@ export async function recordCheckoutPayments(db: SupabaseClient, id: string, txH
       p_asset: p.asset,
       p_token_address: p.asset === 'ETH' ? null : p.token,
       p_amount_text: String(p.amount),
+      p_fee_units: (p.feeUnits ?? 0n).toString(),
     });
     if (error) throw new Error(error.message);
     out.push(String(data));

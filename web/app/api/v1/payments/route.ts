@@ -5,8 +5,10 @@
  * POST needs the `collect` permission and an Idempotency-Key. It records the
  * payment as `accepted` with a fresh invoice id and answers 201 with its
  * checkout_url: send the customer there. The money goes straight from the
- * customer's wallet to the platform's approved wallet through
- * FlizyPaymentReceiver; Flizy never holds it. Follow it with
+ * customer's wallet to the platform's wallet through FlizyCheckoutReceiver,
+ * which takes Flizy's fee out of it (web/lib/checkoutQuote.ts); Flizy never
+ * holds it. Until the quote signing key is set, a new checkout is paid
+ * through FlizyPaymentReceiver, with no fee. Follow it with
  * GET /api/v1/payments/{id} or the payment.* webhooks. A return_url must be on
  * an origin the platform registered on the Developers page.
  *
@@ -20,6 +22,7 @@ import { abandonIdempotent, beginIdempotent, finishIdempotent, requestHash } fro
 import { PayoutRequestError } from '../../../../lib/apiPayouts.ts';
 import { PAYMENT_COLUMNS, allowedReturnUrl, newInvoiceId, parsePaymentRequest, paymentView, type PaymentRow } from '../../../../lib/apiPayments.ts';
 import { siteOrigin } from '../../../../lib/siteOrigin';
+import { receiverForNewCheckout } from '../../../../lib/checkoutQuote.ts';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -62,6 +65,16 @@ export async function POST(req: Request) {
       }
     }
 
+    // Which receiver the checkout is paid through. A signing key that is set but
+    // wrong refuses every create, rather than making checkouts with no fee.
+    let receiver: string | null;
+    try {
+      receiver = receiverForNewCheckout();
+    } catch (err) {
+      console.error(`[${PATH}] checkout receiver: ${err instanceof Error ? err.message : 'unreadable'}`);
+      return answer(apiError(503, 'unavailable', 'Try again shortly.', caller.requestId));
+    }
+
     const idem = await beginIdempotent(db, caller.keyId, idemKey, requestHash('POST', PATH, text));
     if (idem.kind === 'invalid') return answer(apiError(400, 'invalid_idempotency_key', 'Idempotency-Key must be 1 to 255 visible ASCII characters.', caller.requestId));
     if (idem.kind === 'conflict') return answer(apiError(409, 'idempotency_conflict', 'This Idempotency-Key was used for a different request.', caller.requestId));
@@ -85,6 +98,7 @@ export async function POST(req: Request) {
         invoice_id: newInvoiceId(),
         expires_at: new Date(Date.now() + parsed.expiresInMinutes * 60 * 1000).toISOString(),
         return_url: returnUrl,
+        checkout_receiver: receiver,
       })
       .select(PAYMENT_COLUMNS)
       .single();

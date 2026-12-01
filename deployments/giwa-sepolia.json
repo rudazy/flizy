@@ -210,5 +210,29 @@
       "contracts/src/pay/FlizyPaymentReceiver.sol: payNative and payToken forward the whole amount to the payee in the same transaction and emit PaymentReceived(invoiceId, payer, payee, token, amount). No owner, no fee, no storage, no sweep; bare ETH is refused.",
       "Lets a wallet outside Flizy pay a Flizy account from a pay link. The site records a payment only after reading this contract's event from the transaction receipt and matching payee, token and amount."
     ]
+  },
+  "checkoutReceiver": {
+    "address": "0x52a72cB86Ed5aeC81aF90A6ED79eBBd3BdE52ee3",
+    "deployedAt": "2026-12-02",
+    "deployBlock": 42784773,
+    "deployTx": "0x695d42213577b2cc0357847423657886cd620c13597ffb05ec79d7f221ba5daf",
+    "script": "contracts/script/DeployCheckoutReceiver.s.sol",
+    "constructorArgs": [
+      "0x81Fb7Ed21B9843D2D5C232A7F3e959F91993401B",
+      "0x042D82b3EaC96d9f5CddC52Fb80FE9d30f11A2a0"
+    ],
+    "quoteSigner": "0x81Fb7Ed21B9843D2D5C232A7F3e959F91993401B",
+    "treasury": "0x042D82b3EaC96d9f5CddC52Fb80FE9d30f11A2a0",
+    "maxFeeDivisor": 10,
+    "eip712": {
+      "name": "FlizyCheckoutReceiver",
+      "version": "1"
+    },
+    "verified": true,
+    "explorer": "https://sepolia-explorer.giwa.io/address/0x52a72cB86Ed5aeC81aF90A6ED79eBBd3BdE52ee3",
+    "notes": [
+      "contracts/src/pay/FlizyCheckoutReceiver.sol: payNative and payToken take a quote Flizy signed (EIP-712: invoiceId, payee, token, amount, fee, deadline). The payer sends amount; the payee gets amount - fee and the treasury gets fee in the same transaction, with CheckoutPaid(invoiceId, payer, payee, token, amount, fee). No owner, no storage, no sweep; signer and treasury fixed at deploy; a fee is at most a tenth of the payment.",
+      "Flizy Pay API checkouts only. Pay page payments stay on paymentReceiver, which carries no fee."
+    ]
   }
 }

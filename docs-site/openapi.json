@@ -412,6 +412,15 @@
           "asset": { "$ref": "#/components/schemas/Asset" },
           "received": { "type": "string", "description": "Everything received so far, in the asset.", "example": "0" },
           "overpaid": { "type": "boolean", "description": "More than the amount arrived." },
+          "fee": {
+            "type": ["object", "null"],
+            "description": "Flizy's fee taken out of what was received, in the payment's asset. Null when there is none.",
+            "properties": {
+              "amount": { "type": "string", "example": "0.13" },
+              "asset": { "$ref": "#/components/schemas/Asset" }
+            }
+          },
+          "net_received": { "type": "string", "description": "What reached your wallet: received less the fee.", "example": "0" },
           "checkout_url": { "type": "string", "format": "uri", "description": "Send your customer here." },
           "reference": { "type": ["string", "null"] },
           "metadata": { "type": ["object", "null"] },
@@ -431,6 +440,8 @@
           "asset": "tUSD",
           "received": "0",
           "overpaid": false,
+          "fee": null,
+          "net_received": "0",
           "checkout_url": "https://flizy.app/checkout/0d2b6c1a-1111-4222-8333-944445555666",
           "reference": "invoice_88",
           "metadata": null,
