@@ -20,6 +20,10 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
           <Link href="/docs" className="nav-link !hidden sm:!inline-flex">
             Docs
           </Link>
+          {/* From md up only: on narrower screens the footer carries it. */}
+          <Link href="/developers" className="nav-link !hidden md:!inline-flex">
+            Developers
+          </Link>
           {signedIn ? (
             <Link
               href="/dashboard"

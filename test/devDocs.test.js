@@ -177,6 +177,10 @@ describe('finding the docs', () => {
     for (const p of [...paths, '/developers/openapi.json']) assert.ok(llms.includes(`https://flizy.app${p} : `), p);
   });
 
+  it('the header links to them from md up, where it has room', () => {
+    assert.match(read('web/components/SiteHeader.tsx'), /<Link href="\/developers" className="nav-link !hidden md:!inline-flex">\s*Developers\s*<\/Link>/);
+  });
+
   it('the footer and the Developers tab link to them', () => {
     assert.match(read('web/components/SiteFooter.tsx'), /<Link href="\/developers" className=\{TEXT_LINK\}>\s*Developers\s*<\/Link>/);
     const tab = read('web/components/AccountDevelopers.tsx');
