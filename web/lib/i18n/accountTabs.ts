@@ -282,6 +282,8 @@ export const accountTabsEn = {
   'acct.wallet.sub': 'A passkey, then the daily amount Flizy may spend.',
   'acct.wallet.intro':
     'Put your own passkey on your wallet and sign the small daily amount Flizy may spend for you. Until the last step Flizy still holds the owner key, so that limit does not bind Flizy yet.',
+  'acct.wallet.apiIntro':
+    'Put your own passkey on your wallet. Your API platform signs its payout allowance with it on Account, Developers. It does not change how your chat payments are sent.',
   'acct.wallet.notReady': "This account's wallet cannot take a passkey yet.",
   'acct.wallet.step1': 'Passkey on your wallet',
   'acct.wallet.onePasskey': 'One passkey on your wallet.',
@@ -679,6 +681,8 @@ export const accountTabsId: Record<AccountTabsKey, string> = {
   'acct.wallet.sub': 'Passkey, lalu jumlah harian yang boleh dibelanjakan Flizy.',
   'acct.wallet.intro':
     'Pasang passkey Anda sendiri di dompet dan tandatangani jumlah harian kecil yang boleh dibelanjakan Flizy untuk Anda. Sampai langkah terakhir Flizy masih memegang kunci pemilik, jadi batas itu belum mengikat Flizy.',
+  'acct.wallet.apiIntro':
+    'Pasang passkey Anda sendiri di dompet. Platform API Anda menandatangani izin pembayaran keluarnya dengan passkey ini di Akun, Developer. Ini tidak mengubah cara pembayaran obrolan Anda dikirim.',
   'acct.wallet.notReady': 'Dompet akun ini belum bisa menerima passkey.',
   'acct.wallet.step1': 'Passkey di dompet Anda',
   'acct.wallet.onePasskey': 'Satu passkey di dompet Anda.',

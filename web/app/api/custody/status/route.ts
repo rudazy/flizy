@@ -1,6 +1,7 @@
 /**
  * GET /api/custody/status: how far the signed-in account is through securing
- * its wallet. Accounts outside the pilot get { pilot: false } and nothing else.
+ * its wallet. An account that may not take any step (custodyAccess 'none')
+ * gets { pilot: false } and nothing else.
  */
 
 import { NextResponse } from 'next/server';

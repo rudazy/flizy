@@ -14,7 +14,7 @@ import { apiErrorBody } from '../../../../lib/apiError';
 import { cleanIpAllowlist, cleanScopes } from '../../../../lib/apiKeys.ts';
 import { createKey, KeyRequestError, mailKeyEvents, platformForAccount } from '../../../../lib/apiPlatforms.ts';
 import { serverApiMode } from '../../../../lib/apiAuth.ts';
-import { mailOwner } from '../../../../lib/securityNotice';
+import { keyNoticeSender } from '../../../../lib/keyNoticeSender';
 import { siteOrigin } from '../../../../lib/siteOrigin';
 
 const ROUTE = 'POST /api/developers/keys';
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       ipAllowlist,
       mode: serverApiMode(),
     });
-    await mailKeyEvents(db, (id, mail) => mailOwner(db, id, mail), siteOrigin(), { platformId: platform.id }).catch(() => 0);
+    await mailKeyEvents(db, keyNoticeSender(db), siteOrigin(), { platformId: platform.id }).catch(() => 0);
     return NextResponse.json({ key: made.key, secret: made.secret }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     if (err instanceof KeyRequestError) return NextResponse.json({ error: err.message }, { status: 400 });

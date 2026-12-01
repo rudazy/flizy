@@ -11,13 +11,18 @@ import { DATE_LOCALE } from '../lib/locale';
  * daily spending permissions signed by it (web/lib/custody/ceremony.ts).
  * A closed section of the Security card, under its settings.
  *
- * Shown only to pilot accounts; everyone else gets nothing from the status
- * call and this renders nothing, heading included. Ownership still sits with
- * Flizy after both steps, and the section says so.
+ * Shown to pilot accounts, with every step, and to accounts with a Flizy Pay
+ * API platform, with the passkey step only: they need the passkey to sign their
+ * API payout allowance on Developers, and step 2 would change how their chat
+ * payments are sent. Everyone else gets nothing from the status call and this
+ * renders nothing, heading included. Ownership still sits with Flizy after
+ * both steps, and the section says so.
  */
 
 type Status = {
   pilot: boolean;
+  /** 'full' for the pilot, 'passkey' for an API platform owner (step 1 only). */
+  access?: 'full' | 'passkey';
   walletReady: boolean;
   passkeys: Array<{ status: string; addedAt: string | null }>;
   delegations: Array<{ symbol: string; expiresAt: string }>;
@@ -65,7 +70,8 @@ export function SecureWalletPanel() {
     void load();
   }, [load]);
 
-  if (!status?.pilot) return null;
+  if (!status?.access) return null;
+  const full = status.access === 'full';
 
   const added = status.passkeys.filter((p) => p.status === 'added');
   const pending = status.passkeys.some((p) => p.status === 'pending');
@@ -170,7 +176,7 @@ export function SecureWalletPanel() {
         <ChevronDownIcon size={16} className="shrink-0 text-[#9a958c] transition-transform group-open/wallet:rotate-180" />
       </summary>
       <div className="grid gap-3 border-t border-[#26262a] px-4 pb-4 pt-3">
-        <p className="m-0 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">{t('acct.wallet.intro')}</p>
+        <p className="m-0 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">{t(full ? 'acct.wallet.intro' : 'acct.wallet.apiIntro')}</p>
         {!status.walletReady ? (
           <p className="m-0 font-sans text-[13.5px] text-[#e0b070]">{t('acct.wallet.notReady')}</p>
         ) : null}
@@ -205,28 +211,32 @@ export function SecureWalletPanel() {
           )}
         </Step>
 
-        <Step n={2} title={t('acct.wallet.step2')} done={live.size === 3}>
-          <p className="m-0 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">
-            {t('acct.wallet.step2Text', { amounts: Object.values(LABEL).join(', ') })}{' '}
-            {expires
-              ? t('acct.wallet.signedUntil', {
-                  date: new Date(expires).toLocaleDateString(DATE_LOCALE[locale], { dateStyle: 'medium' }),
-                })
-              : ''}
-          </p>
-          <button
-            type="button"
-            disabled={!added.length || busy !== ''}
-            onClick={() => void signPermissions()}
-            className="h-[44px] rounded-[10px] border border-[#3a3833] bg-[#0c0b0a] font-sans text-[14px] text-white hover:opacity-80 disabled:opacity-50"
-          >
-            {t(busy === 'sign' ? 'acct.wallet.waiting' : live.size ? 'acct.wallet.signAgain' : 'acct.wallet.sign')}
-          </button>
-        </Step>
+        {full ? (
+          <>
+            <Step n={2} title={t('acct.wallet.step2')} done={live.size === 3}>
+              <p className="m-0 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">
+                {t('acct.wallet.step2Text', { amounts: Object.values(LABEL).join(', ') })}{' '}
+                {expires
+                  ? t('acct.wallet.signedUntil', {
+                      date: new Date(expires).toLocaleDateString(DATE_LOCALE[locale], { dateStyle: 'medium' }),
+                    })
+                  : ''}
+              </p>
+              <button
+                type="button"
+                disabled={!added.length || busy !== ''}
+                onClick={() => void signPermissions()}
+                className="h-[44px] rounded-[10px] border border-[#3a3833] bg-[#0c0b0a] font-sans text-[14px] text-white hover:opacity-80 disabled:opacity-50"
+              >
+                {t(busy === 'sign' ? 'acct.wallet.waiting' : live.size ? 'acct.wallet.signAgain' : 'acct.wallet.sign')}
+              </button>
+            </Step>
 
-        <Step n={3} title={t('acct.wallet.step3')} done={false}>
-          <p className="m-0 font-sans text-[13.5px] text-[#8f877c]">{t('acct.wallet.step3Text')}</p>
-        </Step>
+            <Step n={3} title={t('acct.wallet.step3')} done={false}>
+              <p className="m-0 font-sans text-[13.5px] text-[#8f877c]">{t('acct.wallet.step3Text')}</p>
+            </Step>
+          </>
+        ) : null}
 
         {error ? (
           <p className="m-0 font-sans text-[13px] text-[#e0b070]" role="alert">

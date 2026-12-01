@@ -124,8 +124,8 @@ another adapter, not a second product.
 
 ### Flizy Pay API
 
-For platforms that pay or collect from their users. Any account with a verified email creates
-its platform under Account, Developers, where its keys, payout limits and webhooks live.
+For platforms that pay or collect from their users. Any Flizy account creates its platform under
+Account, Developers, where its keys, payout limits and webhooks live.
 
 | Area | What a platform can do | Status |
 | --- | --- | --- |

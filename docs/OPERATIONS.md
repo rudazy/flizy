@@ -699,12 +699,12 @@ startup check and the site build both refuse without it.
   stops new payouts at once; queued ones wait, unrefused, until both are on.
 - **Turning a platform on.** The owner does it under Account, Developers; Flizy approves
   nothing.
-  1. Create the platform (verified email, Terms of service, account password) and a key with
-     `payout`.
+  1. Create the platform (Terms of service, account password) and a key with `payout`. Key
+     notices go to the owner's verified email, or to their linked chat apps without one.
   2. Set limits per asset: the most per payout and the most per day. No limits row means
      that asset is refused.
-  3. Add a passkey under Account, Security. Until API platforms are allowed in, the account
-     must be in `CUSTODY_PILOT_ACCOUNTS`.
+  3. Add a passkey under Account, Security. An account with an API platform may add one
+     (the passkey step only); the rest of securing a wallet stays with `CUSTODY_PILOT_ACCOUNTS`.
   4. Sign the allowance on Account, Developers. It is for the daily amount, so a new daily
      amount binds on chain only after they sign again.
 

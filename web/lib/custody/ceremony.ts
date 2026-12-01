@@ -73,6 +73,32 @@ function assertPilot(accountId: string) {
   if (!inPilot(accountId)) throw new ClientError(NOT_IN_PILOT);
 }
 
+/**
+ * How far an account may go in securing its wallet.
+ *
+ *   full     the pilot: a passkey, then Flizy's daily permissions for chat
+ *            payments (step 2), which move its chat sends onto them
+ *   passkey  an account with a Flizy Pay API platform: a passkey only (step 1),
+ *            which it needs to sign its API payout allowance
+ *            (web/lib/apiAllowance.ts). A passkey alone changes nothing about
+ *            how its chat payments are sent; only step 2 does
+ *            (lib/custody/redeem.js), and that stays with the pilot.
+ *   none     everyone else
+ */
+export type CustodyAccess = 'full' | 'passkey' | 'none';
+
+export async function custodyAccess(supabase: SupabaseClient, accountId: string): Promise<CustodyAccess> {
+  if (!accountId) return 'none';
+  if (inPilot(accountId)) return 'full';
+  const { data, error } = await supabase.from('api_platforms').select('id').eq('account_id', accountId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? 'passkey' : 'none';
+}
+
+async function assertPasskeyAllowed(supabase: SupabaseClient, accountId: string) {
+  if ((await custodyAccess(supabase, accountId)) === 'none') throw new ClientError(NOT_IN_PILOT);
+}
+
 const hex32 = (n: bigint) => ethers.toBeHex(n, 32);
 
 // ---------------------------------------------------------------------------
@@ -90,7 +116,7 @@ export type PasskeyOptions = {
 
 /** A one-time challenge and the options navigator.credentials.create() needs. */
 export async function beginPasskey(supabase: SupabaseClient, accountId: string, userName: string, deps: CeremonyDeps): Promise<PasskeyOptions> {
-  assertPilot(accountId);
+  await assertPasskeyAllowed(supabase, accountId);
   if (!(await deps.gatorOf(accountId))) throw new ClientError("This account's wallet cannot take a passkey yet.");
 
   const { data: keys, error: keysErr } = await supabase.from('custody_passkeys').select('key_id, status').eq('account_id', accountId);
@@ -137,7 +163,7 @@ export async function finishPasskey(
   origin: string,
   deps: CeremonyDeps
 ): Promise<{ passkeyId: string; txHash: string }> {
-  assertPilot(accountId);
+  await assertPasskeyAllowed(supabase, accountId);
   const credentialId = String(answer?.credentialId || '');
   if (!/^[A-Za-z0-9_-]{16,1366}$/.test(credentialId)) throw new ClientError('The passkey could not be read.');
   if (answer.publicKeyAlgorithm !== ES256) throw new ClientError('This device made a passkey Flizy cannot use. Try another device.');
@@ -245,7 +271,10 @@ async function markAdded(supabase: SupabaseClient, accountId: string, passkeyId:
 }
 
 export type CustodyStatus = {
+  /** True for the pilot, which may take every step. */
   pilot: boolean;
+  /** What the account may do (custodyAccess); absent for an account that may do nothing. */
+  access?: Exclude<CustodyAccess, 'none'>;
   walletReady: boolean;
   passkeys: Array<{ status: string; addedAt: string | null }>;
   delegations: Array<{ symbol: AssetSymbol; expiresAt: string }>;
@@ -256,7 +285,8 @@ export type CustodyStatus = {
  * confirmed is settled here, from what the account itself holds.
  */
 export async function custodyStatus(supabase: SupabaseClient, accountId: string, deps: CeremonyDeps): Promise<CustodyStatus> {
-  if (!inPilot(accountId)) return { pilot: false, walletReady: false, passkeys: [], delegations: [] };
+  const access = await custodyAccess(supabase, accountId);
+  if (access === 'none') return { pilot: false, walletReady: false, passkeys: [], delegations: [] };
   const gator = await deps.gatorOf(accountId);
   const now = (deps.now ?? (() => new Date()))();
 
@@ -281,10 +311,11 @@ export async function custodyStatus(supabase: SupabaseClient, accountId: string,
   if (liveErr) throw new Error(liveErr.message);
 
   return {
-    pilot: true,
+    pilot: access === 'full',
+    access,
     walletReady: Boolean(gator),
     passkeys: (keys ?? []).filter((k) => k.status !== 'failed').map((k) => ({ status: String(k.status), addedAt: k.added_at ?? null })),
-    delegations: (live ?? [])
+    delegations: (access === 'full' ? live ?? [] : [])
       .filter((d) => new Date(d.expires_at).getTime() > now.getTime())
       .map((d) => ({ symbol: d.symbol as AssetSymbol, expiresAt: String(d.expires_at) })),
   };

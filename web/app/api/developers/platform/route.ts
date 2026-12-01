@@ -1,8 +1,8 @@
 /**
  * Create this account's Flizy Pay API platform. Takes the account password,
  * like every Developers change, and acceptance of the Terms of service. Open to
- * any account with a verified email and a Flizy wallet (lib/apiEligibility.ts);
- * one platform per account.
+ * any account with a Flizy wallet (lib/apiEligibility.ts); one platform per
+ * account.
  */
 
 import { NextResponse } from 'next/server';

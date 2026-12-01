@@ -27,22 +27,22 @@ describe('who may create a platform', () => {
     E = await load('lib/apiEligibility.ts');
   });
 
-  it('needs a verified email, then a Flizy wallet', async () => {
+  it('needs only the Flizy wallet: no email, verified or not', async () => {
     const fake = createFakeSupabase({
       accounts: [
-        { id: 'a-unverified', email_verified_at: null, agent_wallet_address: WALLET },
+        { id: 'a-chat-only', email: null, email_verified_at: null, agent_wallet_address: WALLET },
         { id: 'a-nowallet', email_verified_at: '2026-11-01T00:00:00Z', agent_wallet_address: null },
         { id: 'a-ok', email_verified_at: '2026-11-01T00:00:00Z', agent_wallet_address: WALLET.toUpperCase().replace('0X', '0x') },
       ],
     });
-    assert.deepEqual(await E.platformEligibility(fake.client, 'a-unverified'), {
+    assert.deepEqual(await E.platformEligibility(fake.client, 'a-chat-only'), { ok: true, wallet: WALLET });
+    assert.deepEqual(await E.platformEligibility(fake.client, 'a-nowallet'), {
       ok: false,
-      needs: 'verified_email',
-      message: 'Verify your email first: Account, Profile, Email.',
+      needs: 'wallet',
+      message: 'Your Flizy wallet is not ready yet. Try again in a minute.',
     });
-    assert.equal((await E.platformEligibility(fake.client, 'a-nowallet')).needs, 'wallet');
     assert.deepEqual(await E.platformEligibility(fake.client, 'a-ok'), { ok: true, wallet: WALLET });
-    assert.equal((await E.platformEligibility(fake.client, 'missing')).needs, 'verified_email');
+    assert.equal((await E.platformEligibility(fake.client, 'missing')).needs, 'wallet');
   });
 });
 
@@ -134,6 +134,98 @@ describe('keys and limits the owner sets', () => {
     await assert.rejects(P.setLimit(fake.client, platform, { symbol: 'ETH', maxPayout: 5n, dailyMax: 4n }), /per day/);
     await P.removeLimit(fake.client, platform, 'TUSD');
     assert.equal(fake.db.tables.api_platform_limits.length, 0);
+  });
+});
+
+describe('key notices reach the owner without an email', () => {
+  let N;
+  before(async () => {
+    N = await load('lib/ownerNotice.ts');
+  });
+  const body = { subject: 'New Flizy API key', text: 'A new API key was created.' };
+  const senders = (log, { mail = true, chat = 1 } = {}) => ({
+    mail: async (id) => {
+      log.push(['mail', id]);
+      if (mail instanceof Error) throw mail;
+      return mail;
+    },
+    chat: async (id, text) => {
+      log.push(['chat', id, text]);
+      if (chat instanceof Error) throw chat;
+      return chat;
+    },
+  });
+  const db = createFakeSupabase({
+    accounts: [
+      { id: 'verified', email: 'a@example.com', email_verified_at: '2026-11-01T00:00:00Z' },
+      { id: 'unverified', email: 'b@example.com', email_verified_at: null },
+      { id: 'chat-only', email: null, email_verified_at: null },
+    ],
+  }).client;
+
+  it('mails a verified email, and never mails an unverified one', async () => {
+    const log = [];
+    assert.equal(await N.warnOwner(db, 'verified', body, senders(log)), true);
+    assert.equal(await N.warnOwner(db, 'unverified', body, senders(log)), true);
+    assert.deepEqual(log, [
+      ['mail', 'verified'],
+      ['chat', 'unverified', 'New Flizy API key\n\nA new API key was created.'],
+    ]);
+  });
+
+  it('counts an owner with no way to be reached as done, and retries a failed send', async () => {
+    assert.equal(await N.warnOwner(db, 'chat-only', body, senders([], { chat: 0 })), true);
+    assert.equal(await N.warnOwner(db, 'chat-only', body, senders([], { chat: new Error('down') })), false);
+    assert.equal(await N.warnOwner(db, 'verified', body, senders([], { mail: false })), false);
+    assert.equal(await N.warnOwner(db, 'verified', body, senders([], { mail: new Error('down') })), false);
+  });
+
+  it('is what every key route and the notice runner send with', () => {
+    for (const route of [
+      'web/app/api/developers/keys/route.ts',
+      'web/app/api/developers/keys/[id]/revoke/route.ts',
+      'web/app/api/developers/keys/[id]/rotate/route.ts',
+      'web/app/api/internal/api-key-notices/route.ts',
+    ]) {
+      const src = read(route);
+      assert.match(src, /mailKeyEvents\(db, keyNoticeSender\(db\),/, route);
+      assert.doesNotMatch(src, /mailOwner/, route);
+    }
+  });
+});
+
+describe('an API platform owner may add a passkey, and nothing more of the custody steps', () => {
+  let C;
+  before(async () => {
+    process.env.CUSTODY_PILOT_ACCOUNTS = 'pilot-1';
+    C = await load('lib/custody/ceremony.ts');
+  });
+
+  it('is full for the pilot, passkey for a platform owner, none for everyone else', async () => {
+    const db = createFakeSupabase({ api_platforms: [{ id: 'p1', account_id: 'owner-1' }] }).client;
+    assert.equal(await C.custodyAccess(db, 'pilot-1'), 'full');
+    assert.equal(await C.custodyAccess(db, 'owner-1'), 'passkey');
+    assert.equal(await C.custodyAccess(db, 'someone'), 'none');
+    assert.equal(await C.custodyAccess(db, ''), 'none');
+  });
+
+  it('opens the passkey step to it, and keeps the chat-payment permissions with the pilot', async () => {
+    const src = read('web/lib/custody/ceremony.ts');
+    const body = (name) => src.slice(src.indexOf(`export async function ${name}(`), src.indexOf('\n}\n', src.indexOf(`export async function ${name}(`)));
+    for (const fn of ['beginPasskey', 'finishPasskey']) assert.match(body(fn), /await assertPasskeyAllowed\(supabase, accountId\);/, fn);
+    for (const fn of ['beginDelegations', 'finishDelegations']) assert.match(body(fn), /assertPilot\(accountId\);/, fn);
+    assert.match(read('web/lib/custody/approvals.ts'), /if \(!inPilot\(accountId\)\) throw new ClientError\(NOT_IN_PILOT\);/);
+    assert.match(read('web/app/api/custody/delegations/route.ts'), /if \(!inPilot\(accountId\)\) return NextResponse\.json\(\{ error: NOT_IN_PILOT \}, \{ status: 403 \}\);/);
+    assert.match(read('web/app/api/custody/passkey/route.ts'), /if \(\(await custodyAccess\(supabase, accountId\)\) === 'none'\) return/);
+  });
+
+  it('shows such an owner the passkey step only, and no delegations', async () => {
+    const src = read('web/lib/custody/ceremony.ts');
+    assert.match(src, /delegations: \(access === 'full' \? live \?\? \[\] : \[\]\)/);
+    assert.match(src, /pilot: access === 'full',\s*access,/);
+    const panel = read('web/components/SecureWalletPanel.tsx');
+    assert.match(panel, /if \(!status\?\.access\) return null;\s*const full = status\.access === 'full';/);
+    assert.match(panel, /\{full \? \(\s*<>\s*<Step n=\{2\}/);
   });
 });
 

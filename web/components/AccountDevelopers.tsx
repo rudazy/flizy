@@ -9,8 +9,8 @@ import { displaySafeLabel } from '../lib/sanitize';
  * Account, Developers: the account's Flizy Pay API platform.
  *
  * Every signed-in account sees it. Without a platform it offers to create one
- * (name, Terms of service, account password), or says what is missing first: a
- * verified email or the Flizy wallet. With one, it holds the keys: any of
+ * (name, Terms of service, account password), or says what is missing first:
+ * the Flizy wallet. With one, it holds the keys: any of
  * `read`, `collect` and `payout`. A new or rotated key's secret is shown once,
  * in this session only, and never again. Creating, rotating and revoking take
  * the account password.

@@ -7,7 +7,7 @@ import { PAYOUT_ASSETS, type PayoutSymbol } from './apiPayouts.ts';
  * The platform behind a Flizy account, its API keys and its payout limits, for
  * the Developers section of Account.
  *
- * Any account with a verified email and a Flizy wallet creates its own platform
+ * Any account with a Flizy wallet creates its own platform
  * (createPlatform), accepting the Terms of service once; Flizy can also approve
  * one (scripts/api-platform.mjs). Keys may carry any permission, `payout`
  * included, and the platform sets its own payout limits per asset. Flizy keeps
@@ -16,9 +16,10 @@ import { PAYOUT_ASSETS, type PayoutSymbol } from './apiPayouts.ts';
  * own platform's keys.
  *
  * Every key change is recorded by the database trigger in api_key_events and
- * mailed to the owner (mailKeyEvents), including changes Flizy makes directly
- * in the database. The database and the mailer are passed in, so tests can
- * drive this without either.
+ * sent to the owner (mailKeyEvents, by verified email or linked chat:
+ * web/lib/ownerNotice.ts), including changes Flizy makes directly in the
+ * database. The database and the sender are passed in, so tests can drive this
+ * without either.
  */
 
 type DbError = { code?: string; message?: string } | null;
@@ -122,7 +123,7 @@ export class KeyRequestError extends Error {}
  * Create this account's platform: enabled at once, the standard payout fee
  * (the person-to-person tiers), claims expiring after 30 days, bound to the
  * account's Flizy wallet. One per account (the unique account_id). The caller
- * has already checked the password and the verified email.
+ * has already checked the password and that the account has its wallet.
  */
 export async function createPlatform(
   db: PlatformDb,
@@ -325,10 +326,12 @@ export function keyEventMail(
 }
 
 /**
- * Mail every key event not yet mailed, for one platform or all, oldest first,
- * at most `limit`. Each event is claimed (mailed_at set where it is still null)
- * before it is sent, so two runs at once never mail it twice; a failed send
- * clears the claim and the next run retries. Returns how many went out.
+ * Send every key event not yet sent, for one platform or all, oldest first, at
+ * most `limit`. Each event is claimed (mailed_at set where it is still null)
+ * before it is sent, so two runs at once never send it twice; a failed send
+ * clears the claim and the next run retries. An owner with no way to be reached
+ * counts as sent (web/lib/ownerNotice.ts), so their events never hold up the
+ * queue. Returns how many went out.
  */
 export async function mailKeyEvents(
   db: PlatformDb,

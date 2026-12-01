@@ -11,7 +11,7 @@ import { requirePassword } from '../../../../../../lib/passwordGate.ts';
 import { rejectIfCrossOrigin } from '../../../../../../lib/requestOrigin.ts';
 import { apiErrorBody } from '../../../../../../lib/apiError';
 import { mailKeyEvents, platformForAccount, rotateKey } from '../../../../../../lib/apiPlatforms.ts';
-import { mailOwner } from '../../../../../../lib/securityNotice';
+import { keyNoticeSender } from '../../../../../../lib/keyNoticeSender';
 import { siteOrigin } from '../../../../../../lib/siteOrigin';
 
 const ROUTE = 'POST /api/developers/keys/[id]/rotate';
@@ -34,7 +34,7 @@ export async function POST(req: Request, { params: paramsIn }: { params: Promise
     if (!platform.enabled) return NextResponse.json({ error: 'This platform is paused by Flizy.' }, { status: 403 });
     const made = await rotateKey(db, platform, id);
     if (!made) return NextResponse.json({ error: 'Key not found or already revoked' }, { status: 404 });
-    await mailKeyEvents(db, (aid, mail) => mailOwner(db, aid, mail), siteOrigin(), { platformId: platform.id }).catch(() => 0);
+    await mailKeyEvents(db, keyNoticeSender(db), siteOrigin(), { platformId: platform.id }).catch(() => 0);
     return NextResponse.json({ key: made.key, secret: made.secret }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     return NextResponse.json(apiErrorBody(ROUTE, err), { status: 500 });

@@ -1,12 +1,13 @@
 /**
- * Email platform owners about API key events not mailed yet.
+ * Tell platform owners about API key events not sent yet, by verified email or
+ * linked chat (web/lib/ownerNotice.ts).
  *
  * Key changes made on the site are mailed at once by the route that made
  * them. A permission change Flizy makes in the database (granting payout) is
  * recorded by the api_key_events trigger but has no route to mail it, so the
  * WhatsApp bot calls this every few minutes (lib/apiKeyNotices.js). The caller
  * cannot choose who is mailed or what it says: only events the database
- * recorded are mailed, to the platform account's own email.
+ * recorded are sent, to the platform account's own verified email or chat.
  *
  * Server to server: a bearer secret (SECURITY_MAIL_SECRET), checked before
  * anything else. Unset refuses every caller.
@@ -17,7 +18,7 @@ import { apiErrorBody } from '@/lib/apiError';
 import { bearerMatches } from '@/lib/bearerSecret';
 import { getSupabase } from '@/lib/supabase.ts';
 import { siteOrigin } from '@/lib/siteOrigin';
-import { mailOwner } from '@/lib/securityNotice';
+import { keyNoticeSender } from '@/lib/keyNoticeSender';
 import { mailKeyEvents } from '@/lib/apiPlatforms.ts';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
   await req.json().catch(() => null);
   try {
     const db = getSupabase();
-    const sent = await mailKeyEvents(db, (id, mail) => mailOwner(db, id, mail), siteOrigin(), { limit: 50 });
+    const sent = await mailKeyEvents(db, keyNoticeSender(db), siteOrigin(), { limit: 50 });
     return NextResponse.json({ ok: true, sent }, { headers: NO_STORE });
   } catch (err) {
     return NextResponse.json(apiErrorBody(ROUTE, err), { status: 500, headers: NO_STORE });

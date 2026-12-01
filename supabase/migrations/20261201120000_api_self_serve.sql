@@ -1,9 +1,9 @@
 -- Flizy Pay API platforms an account creates for itself.
 --
--- Any account with a verified email and a Flizy wallet creates its platform
--- from Account, Developers, accepting the Terms of service once; no approval
--- step. Flizy can still pause any platform (scripts/api-platform.mjs disable)
--- and stop every API payout (api_control.payouts_enabled, API_PAYOUTS_ENABLED).
+-- Any account with a Flizy wallet creates its platform from Account,
+-- Developers, accepting the Terms of service once; no approval step. Flizy can
+-- still pause any platform (scripts/api-platform.mjs disable) and stop every
+-- API payout (api_control.payouts_enabled, API_PAYOUTS_ENABLED).
 --
 --   api_platforms.created_by         'flizy'  approved with scripts/api-platform.mjs
 --                                    'owner'  created by the account itself

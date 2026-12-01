@@ -10,7 +10,7 @@ import { requirePassword } from '../../../../../../lib/passwordGate.ts';
 import { rejectIfCrossOrigin } from '../../../../../../lib/requestOrigin.ts';
 import { apiErrorBody } from '../../../../../../lib/apiError';
 import { mailKeyEvents, platformForAccount, revokeKey } from '../../../../../../lib/apiPlatforms.ts';
-import { mailOwner } from '../../../../../../lib/securityNotice';
+import { keyNoticeSender } from '../../../../../../lib/keyNoticeSender';
 import { siteOrigin } from '../../../../../../lib/siteOrigin';
 
 const ROUTE = 'POST /api/developers/keys/[id]/revoke';
@@ -32,7 +32,7 @@ export async function POST(req: Request, { params: paramsIn }: { params: Promise
     if (!platform || !UUID.test(String(id || ''))) return NextResponse.json({ error: 'Key not found' }, { status: 404 });
     const done = await revokeKey(db, platform, id);
     if (!done) return NextResponse.json({ error: 'Key not found or already revoked' }, { status: 404 });
-    await mailKeyEvents(db, (aid, mail) => mailOwner(db, aid, mail), siteOrigin(), { platformId: platform.id }).catch(() => 0);
+    await mailKeyEvents(db, keyNoticeSender(db), siteOrigin(), { platformId: platform.id }).catch(() => 0);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json(apiErrorBody(ROUTE, err), { status: 500 });

@@ -16,7 +16,7 @@ import { getSupabase } from '../../../../lib/supabase';
 import { rejectIfCrossOrigin } from '../../../../lib/requestOrigin.ts';
 import { apiErrorBodyAllowingClientError, ClientError } from '../../../../lib/apiError';
 import { requirePassword } from '../../../../lib/passwordGate.ts';
-import { beginPasskey, finishPasskey, inPilot, NOT_IN_PILOT, type NewPasskey } from '../../../../lib/custody/ceremony.ts';
+import { beginPasskey, custodyAccess, finishPasskey, NOT_IN_PILOT, type NewPasskey } from '../../../../lib/custody/ceremony.ts';
 import { liveCeremonyDeps } from '../../../../lib/custody/liveDeps.ts';
 
 const ROUTE = 'POST /api/custody/passkey';
@@ -29,10 +29,11 @@ export async function POST(req: Request) {
     if (denied) return denied;
     const accountId = await getAccountIdFromCookie();
     if (!accountId) return NextResponse.json({ error: 'Not logged in' }, { status: 401 });
-    if (!inPilot(accountId)) return NextResponse.json({ error: NOT_IN_PILOT }, { status: 403 });
+    const supabase = getSupabase();
+    // The pilot, or an account with a Flizy Pay API platform (it signs its payout allowance with the passkey).
+    if ((await custodyAccess(supabase, accountId)) === 'none') return NextResponse.json({ error: NOT_IN_PILOT }, { status: 403 });
 
     const body = await req.json().catch(() => ({}));
-    const supabase = getSupabase();
     const deps = liveCeremonyDeps(supabase);
 
     if (body?.action === 'begin') {
