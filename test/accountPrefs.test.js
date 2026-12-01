@@ -131,6 +131,8 @@ describe('Indonesian', () => {
       'proj.link.github',
       'proj.banner',
       'acct.tab.pin',
+      'acct.sec.legal',
+      'acct.sess.kind.tablet',
     ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);

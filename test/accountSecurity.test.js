@@ -15,11 +15,14 @@ const read = (rel) => fs.readFileSync(path.join(WEB, rel), 'utf8');
 const SEC = read('components/AccountSecurity.tsx');
 const PAGE = read('app/dashboard/account/page.tsx');
 const PROVIDER = read('components/DashboardProvider.tsx');
+// The words live in the catalog; the screens show them by key.
+const WORDS = read('lib/i18n/accountTabs.ts');
 
 describe('PIN', () => {
   it('checks the PIN and the confirmation before asking for the password', () => {
     assert.match(SEC, /const PIN = \/\^\\d\{4,12\}\$\/;/);
-    assert.match(SEC, /if \(again !== pin\) return 'The two PINs do not match\.';/);
+    assert.match(SEC, /if \(again !== pin\) return t\('acct\.pin\.errMatch'\);/);
+    assert.match(WORDS, /'acct\.pin\.errMatch': 'The two PINs do not match\.',/);
     assert.match(SEC, /const why = check\(\);\s*setProblem\(why\);\s*if \(!why\) \{\s*setRefused\(false\);\s*setAsking\(true\);/);
   });
 
@@ -53,26 +56,33 @@ describe('Limits', () => {
 describe('Security', () => {
   it('offers no control for two-step verification, and lists sessions', () => {
     // Two-step verification does not exist yet. Active sessions does.
-    assert.equal((SEC.match(/Not available yet/g) || []).length, 1);
-    assert.match(SEC, /Two-step verification/);
+    assert.equal((SEC.match(/t\('acct\.sec\.notYet'\)/g) || []).length, 1);
+    assert.match(SEC, /title=\{t\('acct\.sec\.twoStep'\)\}/);
+    assert.match(WORDS, /'acct\.sec\.notYet': 'Not available yet',/);
+    assert.match(WORDS, /'acct\.sec\.twoStep': 'Two-step verification',/);
     assert.equal((SEC.match(/<Fold[\s>]/g) || []).length, 5);
     const wallet = read('components/SecureWalletPanel.tsx');
     assert.match(wallet, /<details className="group\/wallet/);
     assert.match(wallet, /<details className="group\/step/);
-    assert.match(wallet, /Secure your wallet/);
-    assert.match(wallet, /Passkey on your wallet/);
-    assert.match(SEC, /Disconnect all other sessions/);
+    assert.match(wallet, /t\('acct\.wallet\.title'\)/);
+    assert.match(wallet, /t\('acct\.wallet\.step1'\)/);
+    assert.match(WORDS, /'acct\.wallet\.title': 'Secure your wallet',/);
+    assert.match(WORDS, /'acct\.wallet\.step1': 'Passkey on your wallet',/);
+    assert.match(SEC, /'acct\.sess\.disconnect'/);
+    assert.match(WORDS, /'acct\.sess\.disconnect': 'Disconnect all other sessions',/);
     assert.match(SEC, /fetch\('\/api\/account\/sessions', \{ cache: 'no-store' \}\)/);
     assert.match(SEC, /fetch\('\/api\/account\/sessions', \{ method: 'POST' \}\)/);
-    assert.match(SEC, /This is the only signed-in device\./);
-    assert.match(SEC, /Other devices were signed out\./);
+    assert.match(SEC, /t\('acct\.sess\.onlyHere'\)/);
+    assert.match(SEC, /t\('acct\.sess\.signedOutOthers'\)/);
+    assert.match(WORDS, /'acct\.sess\.onlyHere': 'This is the only signed-in device\.',/);
+    assert.match(WORDS, /'acct\.sess\.signedOutOthers': 'Other devices were signed out\.',/);
   });
 
   it('Change on the password row opens the change sheet', () => {
     assert.match(SEC, /onClick=\{\(\) => setChanging\(true\)\}\s*aria-haspopup="dialog"/);
     assert.match(SEC, /\{changing \? \(\s*<ChangePasswordSheet/);
     // Checked against the signup rules, matched, and different, before it is sent.
-    assert.match(SEC, /const rule = validatePassword\(next\);\s*if \(!rule\.ok\) return setError\(rule\.error\);\s*if \(again !== next\)/);
+    assert.match(SEC, /const rule = validatePassword\(next\);\s*if \(!rule\.ok\) return setError\(localPasswordError\(rule\.error, t\)\);\s*if \(again !== next\)/);
     assert.match(PAGE, /fetch\('\/api\/account\/password', \{\s*method: 'POST'/);
   });
 
@@ -121,7 +131,8 @@ describe('Active sessions list', () => {
     assert.match(SEC, /method: 'DELETE'/);
     assert.match(SEC, /body: JSON\.stringify\(\{ id \}\)/);
     assert.match(SEC, /row\.current \? null : \(/);
-    assert.match(SEC, /Network shows \{row\.networkPlace\}/);
+    assert.match(SEC, /t\('acct\.sess\.network', \{ place: row\.networkPlace \}\)/);
+    assert.match(WORDS, /'acct\.sess\.network': 'Network shows \{place\}',/);
   });
 
   it('asks for the phone model and remembers the time zone at sign-in', () => {

@@ -1,10 +1,14 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { validatePassword } from '../lib/passwordPolicy';
 import { HeroArt, PREF_CARD, PrefHero } from './AccountPrefs';
 import { txPin } from '../lib/txPin';
 import { ChevronDownIcon } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
+import { localPasswordError } from '../lib/i18n/accountWords';
+import { DATE_LOCALE } from '../lib/locale';
+import type { MessageKey } from '../lib/i18n/messages';
 import {
   ChevronGlyph,
   FieldLabel,
@@ -22,6 +26,20 @@ import {
  */
 
 const PIN = /^\d{4,12}$/;
+
+type T = (key: MessageKey, vars?: Record<string, string>) => string;
+
+/** A sentence with a bold amount dropped into its {amount} slot. */
+function withAmount(text: string, amount: string): ReactNode {
+  const [before, after = ''] = text.split('{amount}');
+  return (
+    <>
+      {before}
+      <span className="font-semibold text-white">{amount}</span>
+      {after}
+    </>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // PIN
@@ -45,11 +63,11 @@ export function PinPanel({
   const [problem, setProblem] = useState('');
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState(false);
-  const verb = hasPin ? 'Update' : 'Set';
+  const { t } = useLocale();
 
   function check() {
-    if (!PIN.test(pin)) return 'Use 4 to 12 digits.';
-    if (again !== pin) return 'The two PINs do not match.';
+    if (!PIN.test(pin)) return t('acct.pin.errDigits');
+    if (again !== pin) return t('acct.pin.errMatch');
     return '';
   }
 
@@ -69,14 +87,10 @@ export function PinPanel({
     <section className={PREF_CARD}>
       <PrefHero
         icon={<LockGlyph />}
-        eyebrow="Security"
-        title={`${verb} your`}
+        eyebrow={t('acct.tab.security')}
+        title={t(hasPin ? 'acct.pin.titleUpdate' : 'acct.pin.title')}
         accent="PIN"
-        text={
-          txPin.required
-            ? 'Your PIN approves payments, trades and mints on the site, and unlocks chat through a Flizy link. Type it only on flizy.app, never in a chat. Choose 4 to 12 digits and never share it.'
-            : 'Your PIN unlocks chat through a Flizy link, so a chat app someone else gets into cannot spend. On testnet, payments, trades and mints need no PIN. Type it only on flizy.app, never in a chat. Choose 4 to 12 digits and never share it.'
-        }
+        text={t(txPin.required ? 'acct.pin.textRequired' : 'acct.pin.textTestnet')}
         art={<HeroArt src="/account/pin-hero.webp" />}
       />
 
@@ -93,27 +107,25 @@ export function PinPanel({
         className="grid gap-4 px-4 pb-5 pt-2"
       >
         <div className="grid gap-4 rounded-[16px] border border-[#26262a] bg-[#0f0f10] p-4">
-          <PinField label="New PIN" placeholder="Enter 4 to 12 digits" value={pin} onChange={(v) => { setPin(v); setProblem(''); }} />
-          <PinField label="Confirm PIN" placeholder="Re-enter your PIN" value={again} onChange={(v) => { setAgain(v); setProblem(''); }} />
+          <PinField label={t('acct.pin.new')} placeholder={t('acct.pin.newPh')} value={pin} onChange={(v) => { setPin(v); setProblem(''); }} />
+          <PinField label={t('acct.pin.confirm')} placeholder={t('acct.pin.confirmPh')} value={again} onChange={(v) => { setAgain(v); setProblem(''); }} />
           {problem ? <p role="alert" className="m-0 font-sans text-[13px] text-[#f87171]">{problem}</p> : null}
         </div>
 
-        <InfoNote tone="gold">
-          For your safety, do not use easily guessed numbers like your birth year, phone number or repeating digits.
-        </InfoNote>
+        <InfoNote tone="gold">{t('acct.pin.safety')}</InfoNote>
 
         <button
           type="submit"
           aria-haspopup="dialog"
           className="btn-sun relative flex h-[54px] w-full items-center justify-center rounded-[12px] font-sans text-[16px] font-semibold"
         >
-          {verb} PIN
+          {t(hasPin ? 'acct.pin.update' : 'acct.pin.set')}
           <span className="absolute right-5" aria-hidden>
             <ArrowGlyph />
           </span>
         </button>
         {hasPin ? (
-          <p className="m-0 text-center font-sans text-[12px] text-[#9a958c]">You have a PIN. Saving a new one replaces it.</p>
+          <p className="m-0 text-center font-sans text-[12px] text-[#9a958c]">{t('acct.pin.hasPin')}</p>
         ) : null}
       </form>
 
@@ -121,10 +133,10 @@ export function PinPanel({
         <PasswordSheet
           tone="gold"
           icon={<LockGlyph />}
-          title={`${verb} your PIN`}
-          text="Confirm it is you. The new PIN works as soon as it is saved."
-          confirmLabel={`${verb} PIN`}
-          busyLabel="Saving..."
+          title={t(hasPin ? 'acct.pin.sheetUpdate' : 'acct.pin.sheetSet')}
+          text={t('acct.pin.sheetText')}
+          confirmLabel={t(hasPin ? 'acct.pin.update' : 'acct.pin.set')}
+          busyLabel={t('acct.saving')}
           busy={busy}
           error={refused ? lastError : ''}
           onCancel={() => setAsking(false)}
@@ -137,6 +149,7 @@ export function PinPanel({
 
 function PinField({ label, placeholder, value, onChange }: { label: string; placeholder: string; value: string; onChange: (v: string) => void }) {
   const [shown, setShown] = useState(false);
+  const { t } = useLocale();
   return (
     <div className="grid gap-2">
       <FieldLabel>{label}</FieldLabel>
@@ -159,7 +172,7 @@ function PinField({ label, placeholder, value, onChange }: { label: string; plac
           type="button"
           onClick={() => setShown((s) => !s)}
           aria-pressed={shown}
-          aria-label={shown ? `Hide ${label}` : `Show ${label}`}
+          aria-label={t(shown ? 'acct.pin.hide' : 'acct.pin.show', { label })}
           className="hit-44 flex h-[32px] w-[32px] items-center justify-center text-[#b7b1a8] hover:text-white"
         >
           <EyeGlyph off={shown} />
@@ -179,7 +192,7 @@ export function LimitsPanel({
   busy,
   lastError,
 }: {
-  /** "0.5 ETH / UTC day" or "App default". */
+  /** "0.5 ETH / UTC day" or "App default", in the reader's language. */
   current: string;
   /** Save the limit (null clears it) with the account password. True when saved. */
   onSave: (limit: number | null, password: string) => Promise<boolean>;
@@ -190,6 +203,7 @@ export function LimitsPanel({
   const [value, setValue] = useState('');
   const [problem, setProblem] = useState('');
   const [policy, setPolicy] = useState(false);
+  const { t } = useLocale();
   /** The checked limit waiting for the password; undefined while no sheet is open. */
   const [pending, setPending] = useState<number | null | undefined>(undefined);
   const [refused, setRefused] = useState(false);
@@ -211,10 +225,10 @@ export function LimitsPanel({
     <section className={PREF_CARD}>
       <PrefHero
         icon={<BarsGlyph />}
-        eyebrow="Spending limits"
-        title="Daily ETH"
-        accent="send limit"
-        text="Set a daily limit for ETH sends from your account. This helps protect your funds. 0 blocks every ETH send."
+        eyebrow={t('acct.lim.eyebrow')}
+        title={t('acct.lim.title')}
+        accent={t('acct.lim.accent')}
+        text={t('acct.lim.text')}
         art={<HeroArt src="/account/limits-hero.webp" />}
       />
 
@@ -224,7 +238,7 @@ export function LimitsPanel({
           const raw = value.trim();
           const limit = raw === '' ? null : Number(raw);
           if (raw !== '' && (!/^(\d+(\.\d*)?|\.\d+)$/.test(raw) || !Number.isFinite(limit))) {
-            setProblem('Enter a number like 0.05, or leave it empty for no limit.');
+            setProblem(t('acct.lim.errNumber'));
             return;
           }
           setProblem('');
@@ -239,7 +253,7 @@ export function LimitsPanel({
               <WalletGlyph />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="m-0 font-sans text-[13px] text-[#b7b1a8]">Current limit</p>
+              <p className="m-0 font-sans text-[13px] text-[#b7b1a8]">{t('acct.lim.current')}</p>
               <p className="m-0 mt-0.5 font-sans text-[20px] font-bold text-white">
                 {amount}
                 {unit ? <span className="font-medium text-[#d9d4ca]"> / {unit}</span> : null}
@@ -251,34 +265,34 @@ export function LimitsPanel({
               aria-expanded={policy}
               className="h-[40px] shrink-0 rounded-[10px] border border-[#5a4a1f] px-4 font-sans text-[14px] font-medium text-sun hover:border-sun/70"
             >
-              Policy
+              {t('acct.lim.policy')}
             </button>
           </div>
           {policy ? (
             <ul className="m-0 mt-4 grid list-none gap-1.5 border-t border-white/[0.06] p-0 pt-3 font-sans text-[13px] leading-[1.55] text-[#d9d4ca]">
-              <li>Counts ETH you send from Flizy, in chat and on the site, including claims you hold for someone.</li>
-              <li>Swaps do not count: the value stays in your wallet.</li>
-              <li>The day resets at 00:00 UTC.</li>
-              <li>Empty means no limit of your own; 0 blocks every ETH send.</li>
+              <li>{t('acct.lim.policy1')}</li>
+              <li>{t('acct.lim.policy2')}</li>
+              <li>{t('acct.lim.policy3')}</li>
+              <li>{t('acct.lim.policy4')}</li>
             </ul>
           ) : null}
         </div>
 
         <div className="grid gap-2">
-          <FieldLabel>Limit (ETH / day)</FieldLabel>
+          <FieldLabel>{t('acct.lim.field')}</FieldLabel>
           <label className="flex min-h-[56px] w-full items-stretch overflow-hidden rounded-[12px] border border-[#2e2e33] bg-[#0d0d0e] transition-colors focus-within:border-sun/70">
             <span className="flex w-[56px] shrink-0 items-center justify-center border-r border-[#26262a] text-[#d9d4ca]" aria-hidden>
               <EthGlyph />
             </span>
             <input
               inputMode="decimal"
-              placeholder="e.g. 0.05"
+              placeholder={t('acct.lim.ph')}
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
                 setProblem('');
               }}
-              aria-label="Limit in ETH per day"
+              aria-label={t('acct.lim.aria')}
               className="min-w-0 flex-1 bg-transparent px-4 font-sans text-[16px] text-white outline-none placeholder:text-[#6f6a62]"
             />
             <span className="flex shrink-0 items-center border-l border-[#26262a] px-4 font-sans text-[14px] text-[#b7b1a8]">ETH</span>
@@ -287,7 +301,7 @@ export function LimitsPanel({
             <p role="alert" className="m-0 font-sans text-[13px] text-[#f87171]">{problem}</p>
           ) : (
             <p className="m-0 flex items-center gap-2 font-sans text-[12.5px] text-[#9a958c]">
-              <InfoGlyph /> Leave empty for no limit.
+              <InfoGlyph /> {t('acct.lim.empty')}
             </p>
           )}
         </div>
@@ -297,7 +311,7 @@ export function LimitsPanel({
           aria-haspopup="dialog"
           className="btn-sun relative flex h-[54px] w-full items-center justify-center rounded-[12px] font-sans text-[16px] font-semibold"
         >
-          Save daily limit
+          {t('acct.lim.save')}
           <span className="absolute right-5" aria-hidden>
             <ArrowGlyph />
           </span>
@@ -308,22 +322,16 @@ export function LimitsPanel({
         <PasswordSheet
           tone="gold"
           icon={<BarsGlyph />}
-          title="Save daily limit"
+          title={t('acct.lim.save')}
           text={
-            pending === null ? (
-              <>Your own limit is removed. The app default applies.</>
-            ) : pending === 0 ? (
-              <>
-                Your limit becomes <span className="font-semibold text-white">0 ETH</span>: every ETH send is blocked.
-              </>
-            ) : (
-              <>
-                Your limit becomes <span className="font-semibold text-white">{pending} ETH</span> per UTC day.
-              </>
-            )
+            pending === null
+              ? t('acct.lim.removed')
+              : pending === 0
+                ? withAmount(t('acct.lim.zero'), '0 ETH')
+                : withAmount(t('acct.lim.becomes'), `${pending} ETH`)
           }
-          confirmLabel="Save limit"
-          busyLabel="Saving..."
+          confirmLabel={t('acct.lim.saveShort')}
+          busyLabel={t('acct.saving')}
           busy={busy}
           error={refused ? lastError : ''}
           onCancel={() => setPending(undefined)}
@@ -356,6 +364,7 @@ export function QuickSendPanel({
   /** The checked amount waiting for the password; undefined while no sheet is open. */
   const [pending, setPending] = useState<string | null | undefined>(undefined);
   const [refused, setRefused] = useState(false);
+  const { t } = useLocale();
   const ceiling = setting?.ceilingEth ?? '0';
   const effective = setting?.effectiveEth ?? '0';
 
@@ -378,7 +387,7 @@ export function QuickSendPanel({
           e.preventDefault();
           const raw = value.trim();
           if (raw !== '' && (!/^(\d+(\.\d*)?|\.\d+)$/.test(raw) || Number(raw) > Number(ceiling))) {
-            setProblem(`Enter a number from 0 to ${ceiling}, or leave it empty for the default.`);
+            setProblem(t('acct.qs.errRange', { max: ceiling }));
             return;
           }
           setProblem('');
@@ -388,30 +397,25 @@ export function QuickSendPanel({
         className="grid gap-4 px-4 pb-5 pt-5"
       >
         <div className="grid gap-1">
-          <FieldLabel>Quick send (ETH)</FieldLabel>
+          <FieldLabel>{t('acct.qs.field')}</FieldLabel>
           <p className="m-0 font-sans text-[13px] leading-[1.55] text-[#d9d4ca]">
-            {!txPin.required ? (
-              <>On testnet no payment asks for your PIN, so this does nothing yet. What you save here applies when the PIN returns.</>
-            ) : Number(effective) > 0 ? (
-              <>
-                ETH payments up to <span className="font-semibold text-white">{effective} ETH</span> to someone you
-                have paid before, or on your trusted list, need no PIN. Everything else asks for it.
-              </>
-            ) : (
-              <>Every payment asks for your PIN.</>
-            )}
+            {!txPin.required
+              ? t('acct.qs.testnet')
+              : Number(effective) > 0
+                ? withAmount(t('acct.qs.upTo'), `${effective} ETH`)
+                : t('acct.qs.every')}
           </p>
         </div>
         <label className="flex min-h-[56px] w-full items-stretch overflow-hidden rounded-[12px] border border-[#2e2e33] bg-[#0d0d0e] transition-colors focus-within:border-sun/70">
           <input
             inputMode="decimal"
-            placeholder={`0 to ${ceiling}`}
+            placeholder={t('acct.qs.ph', { max: ceiling })}
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
               setProblem('');
             }}
-            aria-label="Quick send amount in ETH"
+            aria-label={t('acct.qs.aria')}
             className="min-w-0 flex-1 bg-transparent px-4 font-sans text-[16px] text-white outline-none placeholder:text-[#6f6a62]"
           />
           <span className="flex shrink-0 items-center border-l border-[#26262a] px-4 font-sans text-[14px] text-[#b7b1a8]">ETH</span>
@@ -420,7 +424,7 @@ export function QuickSendPanel({
           <p role="alert" className="m-0 font-sans text-[13px] text-[#f87171]">{problem}</p>
         ) : (
           <p className="m-0 flex items-center gap-2 font-sans text-[12.5px] text-[#9a958c]">
-            <InfoGlyph /> 0 asks for the PIN on every payment. Empty returns to the default.
+            <InfoGlyph /> {t('acct.qs.hint')}
           </p>
         )}
         <button
@@ -428,7 +432,7 @@ export function QuickSendPanel({
           aria-haspopup="dialog"
           className="flex h-[54px] w-full items-center justify-center rounded-[12px] border border-[#5a4a1f] font-sans text-[16px] font-semibold text-sun hover:border-sun/70"
         >
-          Save quick send
+          {t('acct.qs.save')}
         </button>
       </form>
 
@@ -436,21 +440,16 @@ export function QuickSendPanel({
         <PasswordSheet
           tone="gold"
           icon={<BarsGlyph />}
-          title="Save quick send"
+          title={t('acct.qs.save')}
           text={
-            pending === null ? (
-              <>Quick send returns to the default, {ceiling} ETH.</>
-            ) : Number(pending) === 0 ? (
-              <>Every payment will ask for your PIN.</>
-            ) : (
-              <>
-                Payments up to <span className="font-semibold text-white">{pending} ETH</span> to people you have paid
-                before will not ask for your PIN.
-              </>
-            )
+            pending === null
+              ? t('acct.qs.default', { max: ceiling })
+              : Number(pending) === 0
+                ? t('acct.qs.willAsk')
+                : withAmount(t('acct.qs.noAsk'), `${pending} ETH`)
           }
-          confirmLabel="Save"
-          busyLabel="Saving..."
+          confirmLabel={t('acct.save')}
+          busyLabel={t('acct.saving')}
           busy={busy}
           error={refused ? lastError : ''}
           onCancel={() => setPending(undefined)}
@@ -487,18 +486,19 @@ export function SecurityPanel({
   wallet?: ReactNode;
 }) {
   const [changing, setChanging] = useState(false);
+  const { t } = useLocale();
   return (
     <section className={PREF_CARD}>
       <PrefHero
-        eyebrow="Security"
-        title="Keep your account"
-        accent="safe"
-        text="Manage your security settings and review what protects your account."
+        eyebrow={t('acct.tab.security')}
+        title={t('acct.sec.title')}
+        accent={t('acct.sec.accent')}
+        text={t('acct.sec.text')}
         art={<HeroArt src="/account/security-hero.webp" />}
       />
 
       <div className="grid grid-cols-1 gap-2.5 px-4 pb-5 pt-2">
-        <Fold icon={<PersonGlyph />} title="Signed in as" text={email || 'No email on this account'}>
+        <Fold icon={<PersonGlyph />} title={t('acct.sec.signedInAs')} text={email || t('acct.sec.noEmail')}>
           {email ? (
             <span
               className={`inline-flex h-[24px] w-fit items-center gap-1.5 rounded-full border px-2.5 font-sans text-[12px] ${
@@ -506,39 +506,39 @@ export function SecurityPanel({
               }`}
             >
               <span className={`h-[7px] w-[7px] rounded-full ${emailVerified ? 'bg-[#4ade80]' : 'bg-sun'}`} aria-hidden />
-              {emailVerified ? 'Verified' : 'Not verified'}
+              {t(emailVerified ? 'acct.sec.verified' : 'acct.sec.notVerified')}
             </span>
           ) : (
-            <p className="m-0 font-sans text-[13px] text-[#9a958c]">No email on this account.</p>
+            <p className="m-0 font-sans text-[13px] text-[#9a958c]">{t('acct.sec.noEmailDot')}</p>
           )}
           <button
             type="button"
             onClick={onChangeEmail}
             className="inline-flex h-[44px] w-fit items-center rounded-[10px] border border-[#5a4a1f] px-3.5 font-sans text-[14px] font-medium text-sun hover:border-sun/70"
           >
-            {email ? 'Change email' : 'Add email'}
+            {t(email ? 'acct.sec.changeEmail' : 'acct.sec.addEmail')}
           </button>
         </Fold>
 
-        <Fold icon={<LockGlyph />} title="Account password" text="Approves trusted wallets, limits, your PIN and other sensitive changes.">
+        <Fold icon={<LockGlyph />} title={t('acct.password')} text={t('acct.sec.passwordText')}>
           <button
             type="button"
             onClick={() => setChanging(true)}
             aria-haspopup="dialog"
             className="inline-flex h-[44px] w-fit items-center rounded-[10px] border border-[#5a4a1f] px-4 font-sans text-[14px] font-medium text-sun hover:border-sun/70"
           >
-            Change
+            {t('acct.sec.change')}
           </button>
         </Fold>
 
         <Fold
           icon={<ShieldGlyph />}
-          title="Two-step verification"
-          text="An extra check when you sign in."
+          title={t('acct.sec.twoStep')}
+          text={t('acct.sec.twoStepText')}
           muted
-          extra={<span className="shrink-0 rounded-full bg-[#1d1d20] px-3 py-1 font-sans text-[12px] text-[#9a958c]">Not available yet</span>}
+          extra={<span className="shrink-0 rounded-full bg-[#1d1d20] px-3 py-1 font-sans text-[12px] text-[#9a958c]">{t('acct.sec.notYet')}</span>}
         >
-          <p className="m-0 font-sans text-[13px] text-[#9a958c]">This check is not offered yet.</p>
+          <p className="m-0 font-sans text-[13px] text-[#9a958c]">{t('acct.sec.notOffered')}</p>
         </Fold>
 
         <ActiveSessions />
@@ -550,22 +550,22 @@ export function SecurityPanel({
           /dashboard), so without these the only copy of the agreement a user
           accepted is unreachable from inside the product.
         */}
-        <Fold icon={<DocGlyph />} title="Legal" text="Security docs, the terms, and the privacy policy.">
+        <Fold icon={<DocGlyph />} title={t('acct.sec.legal')} text={t('acct.sec.legalText')}>
           <div className="grid gap-2.5">
-            <LegalCard href="/docs" icon={<DocGlyph />} title="Security docs" text="Learn how we keep your assets safe." />
-            <LegalCard href="/terms" icon={<ListGlyph />} title="Terms of service" text="Rules for using Flizy." />
-            <LegalCard href="/privacy" icon={<ShieldGlyph />} title="Privacy policy" text="How we protect your data." />
+            <LegalCard href="/docs" icon={<DocGlyph />} title={t('acct.sec.docs')} text={t('acct.sec.docsText')} />
+            <LegalCard href="/terms" icon={<ListGlyph />} title={t('acct.sec.terms')} text={t('acct.sec.termsText')} />
+            <LegalCard href="/privacy" icon={<ShieldGlyph />} title={t('acct.sec.privacy')} text={t('acct.sec.privacyText')} />
           </div>
         </Fold>
 
-        <Fold icon={<SignOutGlyph />} title={signingOut ? 'Signing out...' : 'Sign out'} text="Sign out from this device." danger>
+        <Fold icon={<SignOutGlyph />} title={t(signingOut ? 'acct.sec.signingOut' : 'acct.sec.signOut')} text={t('acct.sec.signOutText')} danger>
           <button
             type="button"
             onClick={onSignOut}
             disabled={signingOut}
             className="inline-flex h-[44px] w-full items-center justify-center rounded-[10px] border border-[#6b2430] font-sans text-[14px] font-medium text-[#f87171] hover:border-[#8a2f3c] disabled:opacity-60"
           >
-            {signingOut ? 'Signing out...' : 'Sign out'}
+            {t(signingOut ? 'acct.sec.signingOut' : 'acct.sec.signOut')}
           </button>
         </Fold>
       </div>
@@ -577,11 +577,11 @@ export function SecurityPanel({
   );
 }
 
-const RULES: Array<{ label: string; test: (p: string) => boolean }> = [
-  { label: '8 or more characters', test: (p) => p.length >= 8 },
-  { label: 'A letter', test: (p) => /[a-zA-Z]/.test(p) },
-  { label: 'A number', test: (p) => /[0-9]/.test(p) },
-  { label: 'A special character, like !@#$%', test: (p) => /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]/.test(p) },
+const RULES: Array<{ label: MessageKey; test: (p: string) => boolean }> = [
+  { label: 'acct.pw.rule.length', test: (p) => p.length >= 8 },
+  { label: 'acct.pw.rule.letter', test: (p) => /[a-zA-Z]/.test(p) },
+  { label: 'acct.pw.rule.number', test: (p) => /[0-9]/.test(p) },
+  { label: 'acct.pw.rule.special', test: (p) => /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]/.test(p) },
 ];
 
 /**
@@ -602,12 +602,13 @@ function ChangePasswordSheet({
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const [error, setError] = useState('');
+  const { t } = useLocale();
 
   async function confirm(current: string) {
     const rule = validatePassword(next);
-    if (!rule.ok) return setError(rule.error);
-    if (again !== next) return setError('The two new passwords do not match.');
-    if (current === next) return setError('Choose a new password, not the one you use now.');
+    if (!rule.ok) return setError(localPasswordError(rule.error, t));
+    if (again !== next) return setError(t('acct.pw.errMatch'));
+    if (current === next) return setError(t('acct.pw.errSame'));
     setError('');
     const refused = await onChange(current, next);
     if (refused) setError(refused);
@@ -618,36 +619,36 @@ function ChangePasswordSheet({
     <PasswordSheet
       tone="gold"
       icon={<LockGlyph />}
-      title="Change password"
-      text="Other devices are signed out when it changes. This one stays signed in."
-      confirmLabel="Change password"
-      busyLabel="Changing..."
+      title={t('acct.pw.title')}
+      text={t('acct.pw.text')}
+      confirmLabel={t('acct.pw.title')}
+      busyLabel={t('acct.pw.changing')}
       busy={busy}
       error={error}
       onCancel={onCancel}
       onConfirm={(current) => void confirm(current)}
-      passwordLabel="Current password"
-      passwordPlaceholder="The password you use now"
+      passwordLabel={t('acct.pw.current')}
+      passwordPlaceholder={t('acct.pw.currentPh')}
       focusPassword={false}
     >
       <div className="grid gap-2">
-        <FieldLabel>New password</FieldLabel>
-        <SecretInput value={next} onChange={(v) => { setNext(v); setError(''); }} placeholder="Choose a new password" autoComplete="new-password" label="New password" autoFocus />
+        <FieldLabel>{t('acct.pw.new')}</FieldLabel>
+        <SecretInput value={next} onChange={(v) => { setNext(v); setError(''); }} placeholder={t('acct.pw.newPh')} autoComplete="new-password" label={t('acct.pw.new')} autoFocus />
       </div>
-      <ul className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-1 p-0 font-sans text-[12px]" aria-label="Password rules">
+      <ul className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-1 p-0 font-sans text-[12px]" aria-label={t('acct.pw.rules')}>
         {RULES.map((r) => {
           const met = r.test(next);
           return (
             <li key={r.label} className={`flex items-center gap-1.5 ${met ? 'text-[#4ade80]' : 'text-[#8f8a82]'}`}>
               <span className={`h-[6px] w-[6px] shrink-0 rounded-full ${met ? 'bg-[#4ade80]' : 'bg-[#4a4a50]'}`} aria-hidden />
-              {r.label}
+              {t(r.label)}
             </li>
           );
         })}
       </ul>
       <div className="grid gap-2">
-        <FieldLabel>Confirm new password</FieldLabel>
-        <SecretInput value={again} onChange={(v) => { setAgain(v); setError(''); }} placeholder="Type it again" autoComplete="new-password" label="Confirm new password" />
+        <FieldLabel>{t('acct.pw.confirm')}</FieldLabel>
+        <SecretInput value={again} onChange={(v) => { setAgain(v); setError(''); }} placeholder={t('acct.pw.confirmPh')} autoComplete="new-password" label={t('acct.pw.confirm')} />
       </div>
     </PasswordSheet>
   );
@@ -707,37 +708,39 @@ type SessionRow = {
   current: boolean;
 };
 
-const KIND_NAME: Record<NonNullable<SessionRow['kind']>, string> = {
-  phone: 'Phone',
-  tablet: 'Tablet',
-  computer: 'Laptop or desktop',
+const KIND_NAME: Record<NonNullable<SessionRow['kind']>, MessageKey> = {
+  phone: 'acct.sess.kind.phone',
+  tablet: 'acct.sess.kind.tablet',
+  computer: 'acct.sess.kind.computer',
 };
 
-function signedInOn(iso: string): string {
+/** "3 Nov 2026" in English; the reader's own date format otherwise. */
+function signedInOn(iso: string, locale: keyof typeof DATE_LOCALE): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
+  if (locale !== 'en') return d.toLocaleDateString(DATE_LOCALE[locale], { day: 'numeric', month: 'short', year: 'numeric' });
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 /** The server moves last_seen_at at most every 15 minutes, so inside that is "now". */
-function activeAgo(iso: string | null, now: number): string {
+function activeAgo(iso: string | null, now: number, t: T): string {
   if (!iso) return '';
   const at = new Date(iso).getTime();
   if (Number.isNaN(at)) return '';
   const minutes = Math.max(0, Math.floor((now - at) / 60000));
-  if (minutes < 16) return 'Active now';
-  if (minutes < 60) return `Active ${minutes} min ago`;
+  if (minutes < 16) return t('acct.sess.now');
+  if (minutes < 60) return t('acct.sess.min', { n: String(minutes) });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Active ${hours} h ago`;
+  if (hours < 24) return t('acct.sess.hour', { n: String(hours) });
   const days = Math.floor(hours / 24);
-  return days === 1 ? 'Active 1 day ago' : `Active ${days} days ago`;
+  return days === 1 ? t('acct.sess.day') : t('acct.sess.days', { n: String(days) });
 }
 
 /** "Phone, Samsung SM-A155F", "Laptop or desktop", or the older label alone. */
-function deviceTitle(row: SessionRow): string {
-  const kind = row.kind ? KIND_NAME[row.kind] : '';
+function deviceTitle(row: SessionRow, t: T): string {
+  const kind = row.kind ? t(KIND_NAME[row.kind]) : '';
   if (kind && row.model) return `${kind}, ${row.model}`;
-  return kind || row.label || (row.current ? 'This browser' : 'Another device');
+  return kind || row.label || t(row.current ? 'acct.sess.thisBrowser' : 'acct.sess.another');
 }
 
 /**
@@ -754,6 +757,10 @@ function ActiveSessions() {
   /** The row whose own Sign out is running. */
   const [ending, setEnding] = useState('');
   const [now, setNow] = useState(() => Date.now());
+  const { t, locale } = useLocale();
+  // Read inside the load, so a language change does not fetch the sessions again.
+  const tRef = useRef(t);
+  tRef.current = t;
 
   useEffect(() => {
     let gone = false;
@@ -763,12 +770,12 @@ function ActiveSessions() {
         if (!gone) setNow(Date.now());
         const body = await res.json().catch(() => null);
         if (!res.ok || !body || !Array.isArray(body.sessions)) {
-          if (!gone) setProblem('Sessions could not be loaded.');
+          if (!gone) setProblem(tRef.current('acct.sess.errLoad'));
           return;
         }
         if (!gone) setSessions(body.sessions);
       } catch {
-        if (!gone) setProblem('Sessions could not be loaded.');
+        if (!gone) setProblem(tRef.current('acct.sess.errLoad'));
       }
     })();
     return () => {
@@ -793,13 +800,13 @@ function ActiveSessions() {
       const body = await res.json().catch(() => null);
       // 404 means it was already gone, which is the outcome asked for.
       if (res.status !== 404 && (!res.ok || !body || body.ok !== true)) {
-        setProblem('Could not sign out that device.');
+        setProblem(t('acct.sess.errOne'));
         return;
       }
       setSessions((rows) => (rows || []).filter((row) => row.id !== id));
-      setNote('That device was signed out.');
+      setNote(t('acct.sess.signedOutOne'));
     } catch {
-      setProblem('Could not sign out that device.');
+      setProblem(t('acct.sess.errOne'));
     } finally {
       setEnding('');
     }
@@ -814,13 +821,13 @@ function ActiveSessions() {
       const res = await fetch('/api/account/sessions', { method: 'POST' });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || body.ok !== true) {
-        setProblem('Could not sign out the other devices.');
+        setProblem(t('acct.sess.errOthers'));
         return;
       }
       setSessions((rows) => (rows || []).filter((row) => row.current));
-      if (Number(body.removed) > 0) setNote('Other devices were signed out.');
+      if (Number(body.removed) > 0) setNote(t('acct.sess.signedOutOthers'));
     } catch {
-      setProblem('Could not sign out the other devices.');
+      setProblem(t('acct.sess.errOthers'));
     } finally {
       setBusy(false);
     }
@@ -830,8 +837,8 @@ function ActiveSessions() {
     !sessions || sessions.length === 0
       ? ''
       : sessions.length === 1
-        ? '1 device'
-        : `${sessions.length} devices`;
+        ? t('acct.sess.oneDevice')
+        : t('acct.sess.devices', { n: String(sessions.length) });
 
   return (
     <details className="group rounded-[16px] border border-[#26262a] bg-[#0f0f10]">
@@ -840,29 +847,29 @@ function ActiveSessions() {
           <ScreenGlyph />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-sans text-[15.5px] font-semibold text-white">Active sessions</span>
-          <span className="mt-0.5 block font-sans text-[13px] leading-[1.5] text-[#9a958c]">See and sign out other devices.</span>
+          <span className="block font-sans text-[15.5px] font-semibold text-white">{t('acct.sess.title')}</span>
+          <span className="mt-0.5 block font-sans text-[13px] leading-[1.5] text-[#9a958c]">{t('acct.sess.text')}</span>
         </span>
         {count ? <span className="shrink-0 font-sans text-[12px] text-[#9a958c]">{count}</span> : null}
         <ChevronDownIcon size={16} className="shrink-0 text-[#9a958c] transition-transform group-open:rotate-180" />
       </summary>
       <div className="grid gap-3 border-t border-[#26262a] px-4 pb-4 pt-3">
         {problem ? <p className="m-0 font-sans text-[13px] text-[#f87171]">{problem}</p> : null}
-        {sessions === null && !problem ? <p className="m-0 font-sans text-[13px] text-[#9a958c]">Loading sessions.</p> : null}
+        {sessions === null && !problem ? <p className="m-0 font-sans text-[13px] text-[#9a958c]">{t('acct.sess.loading')}</p> : null}
         {sessions && sessions.length > 0 ? (
           <ul className="m-0 grid list-none gap-2 p-0">
             {sessions.map((row) => {
-              const when = signedInOn(row.createdAt);
-              const active = row.current ? 'Active now' : activeAgo(row.lastSeenAt, now);
-              const title = deviceTitle(row);
-              const times = [when ? `Signed in ${when}` : '', active].filter(Boolean).join(' · ');
+              const when = signedInOn(row.createdAt, locale);
+              const active = row.current ? t('acct.sess.now') : activeAgo(row.lastSeenAt, now, t);
+              const title = deviceTitle(row, t);
+              const times = [when ? t('acct.sess.signedIn', { date: when }) : '', active].filter(Boolean).join(' · ');
               return (
                 <li key={row.id} className="rounded-[12px] border border-[#26262a] bg-[#141416] px-3 py-2.5">
                   <span className="flex items-center justify-between gap-3">
                     <span className="min-w-0 break-words font-sans text-[14px] font-medium text-white">{title}</span>
                     {row.current ? (
                       <span className="shrink-0 rounded-full border border-[#5a4a1f] px-2 py-0.5 font-sans text-[11px] text-sun">
-                        This device
+                        {t('acct.sess.thisDevice')}
                       </span>
                     ) : null}
                   </span>
@@ -871,7 +878,7 @@ function ActiveSessions() {
                   ) : null}
                   {row.place ? <span className="mt-0.5 block font-sans text-[13px] text-[#d9d4ca]">{row.place}</span> : null}
                   {row.networkPlace ? (
-                    <span className="mt-0.5 block font-sans text-[12px] text-[#9a958c]">Network shows {row.networkPlace}</span>
+                    <span className="mt-0.5 block font-sans text-[12px] text-[#9a958c]">{t('acct.sess.network', { place: row.networkPlace })}</span>
                   ) : null}
                   {times ? <span className="mt-0.5 block font-sans text-[12px] text-[#9a958c]">{times}</span> : null}
                   {row.current ? null : (
@@ -879,10 +886,10 @@ function ActiveSessions() {
                       type="button"
                       onClick={() => void signOutOne(row.id)}
                       disabled={busy || Boolean(ending)}
-                      aria-label={`Sign out ${title}`}
+                      aria-label={t('acct.sess.signOutAria', { device: title })}
                       className="mt-2 inline-flex h-[44px] items-center justify-center rounded-[10px] border border-[#2e2e33] px-4 font-sans text-[13px] font-medium text-[#d9d4ca] hover:border-[#5a4a1f] hover:text-sun disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {ending === row.id ? 'Signing out...' : 'Sign out'}
+                      {t(ending === row.id ? 'acct.sec.signingOut' : 'acct.sec.signOut')}
                     </button>
                   )}
                 </li>
@@ -890,7 +897,7 @@ function ActiveSessions() {
             })}
           </ul>
         ) : null}
-        {onlyHere ? <p className="m-0 font-sans text-[13px] text-[#9a958c]">This is the only signed-in device.</p> : null}
+        {onlyHere ? <p className="m-0 font-sans text-[13px] text-[#9a958c]">{t('acct.sess.onlyHere')}</p> : null}
         {note ? <p className="m-0 font-sans text-[13px] text-[#d9d4ca]">{note}</p> : null}
         <button
           type="button"
@@ -898,7 +905,7 @@ function ActiveSessions() {
           disabled={busy || Boolean(ending) || sessions === null || onlyHere}
           className="inline-flex h-[44px] w-full items-center justify-center rounded-[10px] border border-[#5a4a1f] px-4 font-sans text-[14px] font-medium text-sun hover:border-sun/70 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? 'Signing out...' : 'Disconnect all other sessions'}
+          {t(busy ? 'acct.sec.signingOut' : 'acct.sess.disconnect')}
         </button>
       </div>
     </details>

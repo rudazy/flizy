@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SecretInput } from './AccountConnections';
 import { ChevronDownIcon } from './ExploreIcons';
+import { useLocale } from './LocaleProvider';
+import { DATE_LOCALE } from '../lib/locale';
 
 /**
  * Secure this wallet, steps 1 and 2: a passkey on the wallet, then Flizy's
@@ -34,14 +36,16 @@ const fromB64 = (text: string) => {
 
 const LABEL: Record<string, string> = { ETH: '0.1 ETH', FLZ: '1,000 FLZ', TUSD: '50 tUSD' };
 
-async function post(path: string, body: unknown): Promise<Record<string, unknown>> {
+/** `fallback` is the reader's own wording for a refusal that came with no reason. */
+async function post(path: string, body: unknown, fallback: string): Promise<Record<string, unknown>> {
   const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Something went wrong. Try again.');
+  if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : fallback);
   return data;
 }
 
 export function SecureWalletPanel() {
+  const { t, locale } = useLocale();
   const [status, setStatus] = useState<Status | null>(null);
   const [password, setPassword] = useState('');
   const [asking, setAsking] = useState(false);
@@ -73,8 +77,8 @@ export function SecureWalletPanel() {
     setError('');
     setBusy('passkey');
     try {
-      if (!window.PublicKeyCredential) throw new Error('This browser cannot make a passkey.');
-      const o = (await post('/api/custody/passkey', { action: 'begin', password })) as {
+      if (!window.PublicKeyCredential) throw new Error(t('acct.wallet.noBrowser'));
+      const o = (await post('/api/custody/passkey', { action: 'begin', password }, t('acct.wallet.error'))) as {
         challenge: string;
         rpName: string;
         userId: string;
@@ -94,10 +98,10 @@ export function SecureWalletPanel() {
           excludeCredentials: o.excludeKeyIds.map((id) => ({ type: 'public-key' as const, id: fromB64(id) })),
         },
       })) as PublicKeyCredential | null;
-      if (!cred) throw new Error('No passkey was made.');
+      if (!cred) throw new Error(t('acct.wallet.noneMade'));
       const response = cred.response as AuthenticatorAttestationResponse;
       const spki = typeof response.getPublicKey === 'function' ? response.getPublicKey() : null;
-      if (!spki) throw new Error('This browser cannot add a passkey to a wallet. Try Chrome or Safari.');
+      if (!spki) throw new Error(t('acct.wallet.noKey'));
       setPassword('');
       setAsking(false);
       await post('/api/custody/passkey', {
@@ -106,9 +110,9 @@ export function SecureWalletPanel() {
         clientDataJSON: b64(response.clientDataJSON),
         publicKey: b64(spki),
         publicKeyAlgorithm: response.getPublicKeyAlgorithm(),
-      });
+      }, t('acct.wallet.error'));
     } catch (err) {
-      setError(err instanceof Error && err.name !== 'NotAllowedError' ? err.message : 'The passkey was not made.');
+      setError(err instanceof Error && err.name !== 'NotAllowedError' ? err.message : t('acct.wallet.notMade'));
     } finally {
       setBusy('');
       await load();
@@ -119,7 +123,7 @@ export function SecureWalletPanel() {
     setError('');
     setBusy('sign');
     try {
-      const { keyIds, requests } = (await post('/api/custody/delegations', { action: 'begin' })) as {
+      const { keyIds, requests } = (await post('/api/custody/delegations', { action: 'begin' }, t('acct.wallet.error'))) as {
         keyIds: string[];
         requests: Array<{ id: string; symbol: string; challenge: string }>;
       };
@@ -134,7 +138,7 @@ export function SecureWalletPanel() {
             userVerification: 'required',
           },
         })) as PublicKeyCredential | null;
-        if (!got) throw new Error('The permissions were not signed.');
+        if (!got) throw new Error(t('acct.wallet.notSigned'));
         const a = got.response as AuthenticatorAssertionResponse;
         answers.push({
           id: r.id,
@@ -144,9 +148,9 @@ export function SecureWalletPanel() {
           signature: b64(a.signature),
         });
       }
-      await post('/api/custody/delegations', { action: 'finish', answers });
+      await post('/api/custody/delegations', { action: 'finish', answers }, t('acct.wallet.error'));
     } catch (err) {
-      setError(err instanceof Error && err.name !== 'NotAllowedError' ? err.message : 'The permissions were not signed.');
+      setError(err instanceof Error && err.name !== 'NotAllowedError' ? err.message : t('acct.wallet.notSigned'));
     } finally {
       setBusy('');
       await load();
@@ -160,36 +164,33 @@ export function SecureWalletPanel() {
           <KeyGlyph />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-sans text-[15.5px] font-semibold text-white">Secure your wallet</span>
-          <span className="mt-0.5 block font-sans text-[13px] leading-[1.5] text-[#9a958c]">A passkey, then the daily amount Flizy may spend.</span>
+          <span className="block font-sans text-[15.5px] font-semibold text-white">{t('acct.wallet.title')}</span>
+          <span className="mt-0.5 block font-sans text-[13px] leading-[1.5] text-[#9a958c]">{t('acct.wallet.sub')}</span>
         </span>
         <ChevronDownIcon size={16} className="shrink-0 text-[#9a958c] transition-transform group-open/wallet:rotate-180" />
       </summary>
       <div className="grid gap-3 border-t border-[#26262a] px-4 pb-4 pt-3">
-        <p className="m-0 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">
-          Put your own passkey on your wallet and sign the small daily amount Flizy may spend for you. Until the last step Flizy still
-          holds the owner key, so that limit does not bind Flizy yet.
-        </p>
+        <p className="m-0 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">{t('acct.wallet.intro')}</p>
         {!status.walletReady ? (
-          <p className="m-0 font-sans text-[13.5px] text-[#e0b070]">This account&apos;s wallet cannot take a passkey yet.</p>
+          <p className="m-0 font-sans text-[13.5px] text-[#e0b070]">{t('acct.wallet.notReady')}</p>
         ) : null}
 
-        <Step n={1} title="Passkey on your wallet" done={added.length > 0}>
+        <Step n={1} title={t('acct.wallet.step1')} done={added.length > 0}>
           {added.length ? (
             <p className="m-0 font-sans text-[13.5px] text-[#b7b1a8]">
-              {added.length === 1 ? 'One passkey' : `${added.length} passkeys`} on your wallet.
+              {added.length === 1 ? t('acct.wallet.onePasskey') : t('acct.wallet.passkeys', { n: String(added.length) })}
             </p>
           ) : pending ? (
-            <p className="m-0 font-sans text-[13.5px] text-[#b7b1a8]">Sent to your wallet. Waiting for the network.</p>
+            <p className="m-0 font-sans text-[13.5px] text-[#b7b1a8]">{t('acct.wallet.pending')}</p>
           ) : asking ? (
             <form onSubmit={(e) => void addPasskey(e)} className="grid gap-3">
-              <SecretInput value={password} onChange={setPassword} placeholder="Account password" autoFocus />
+              <SecretInput value={password} onChange={setPassword} placeholder={t('acct.password')} autoFocus />
               <button
                 type="submit"
                 disabled={busy !== '' || !password}
                 className="btn-sun h-[44px] rounded-[10px] font-sans text-[14px] font-semibold disabled:opacity-50"
               >
-                {busy === 'passkey' ? 'Adding to your wallet' : 'Make a passkey'}
+                {t(busy === 'passkey' ? 'acct.wallet.adding' : 'acct.wallet.make')}
               </button>
             </form>
           ) : (
@@ -199,16 +200,19 @@ export function SecureWalletPanel() {
               onClick={() => setAsking(true)}
               className="btn-sun h-[44px] rounded-[10px] font-sans text-[14px] font-semibold disabled:opacity-50"
             >
-              Add a passkey
+              {t('acct.wallet.add')}
             </button>
           )}
         </Step>
 
-        <Step n={2} title="Daily spending permissions" done={live.size === 3}>
+        <Step n={2} title={t('acct.wallet.step2')} done={live.size === 3}>
           <p className="m-0 font-sans text-[13.5px] leading-relaxed text-[#b7b1a8]">
-            Your passkey signs permissions for chat payments of up to {Object.values(LABEL).join(', ')} a day. Chat starts using them,
-            and asking for your passkey on larger sends, in the next update.{' '}
-            {expires ? `Signed until ${new Date(expires).toLocaleDateString('en-GB', { dateStyle: 'medium' })}.` : ''}
+            {t('acct.wallet.step2Text', { amounts: Object.values(LABEL).join(', ') })}{' '}
+            {expires
+              ? t('acct.wallet.signedUntil', {
+                  date: new Date(expires).toLocaleDateString(DATE_LOCALE[locale], { dateStyle: 'medium' }),
+                })
+              : ''}
           </p>
           <button
             type="button"
@@ -216,12 +220,12 @@ export function SecureWalletPanel() {
             onClick={() => void signPermissions()}
             className="h-[44px] rounded-[10px] border border-[#3a3833] bg-[#0c0b0a] font-sans text-[14px] text-white hover:opacity-80 disabled:opacity-50"
           >
-            {busy === 'sign' ? 'Waiting for your passkey' : live.size ? 'Sign again' : 'Sign with your passkey'}
+            {t(busy === 'sign' ? 'acct.wallet.waiting' : live.size ? 'acct.wallet.signAgain' : 'acct.wallet.sign')}
           </button>
         </Step>
 
-        <Step n={3} title="Your wallet, your key" done={false}>
-          <p className="m-0 font-sans text-[13.5px] text-[#8f877c]">Moving ownership to you comes next. Not open yet.</p>
+        <Step n={3} title={t('acct.wallet.step3')} done={false}>
+          <p className="m-0 font-sans text-[13.5px] text-[#8f877c]">{t('acct.wallet.step3Text')}</p>
         </Step>
 
         {error ? (
@@ -235,6 +239,7 @@ export function SecureWalletPanel() {
 }
 
 function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
+  const { t } = useLocale();
   return (
     <details className="group/step rounded-[14px] border border-[#2e2e33] bg-[#0f0f10]">
       <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-3 p-4 text-left [&::-webkit-details-marker]:hidden">
@@ -244,7 +249,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done: bo
           }`}
         >
           {done ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-label="Done">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-label={t('acct.wallet.done')}>
               <path d="M5 12.5l4.5 4.5L19 7.5" />
             </svg>
           ) : (

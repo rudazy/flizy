@@ -113,6 +113,8 @@ describe('translated screens text', () => {
     'components/AccountPrefs.tsx',
     'components/AccountConnections.tsx',
     'components/LinkedAccounts.tsx',
+    'components/AccountSecurity.tsx',
+    'components/SecureWalletPanel.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {
@@ -305,6 +307,18 @@ describe('Account country list', () => {
     assert.match(prefs, /country\.english\.toLowerCase\(\)\.includes\(q\)/);
     // The runtime this ships to has Indonesian region names.
     assert.equal(new Intl.DisplayNames(['id'], { type: 'region' }).of('KR'), 'Korea Selatan');
+  });
+});
+
+describe('Password policy errors match lib/passwordPolicy.ts', () => {
+  it('has a key for every error the policy returns, in the same English', async () => {
+    const M = await import(pathToFileURL(path.join(I18N, 'messages.ts')).href);
+    const W = await import(pathToFileURL(path.join(I18N, 'accountWords.ts')).href);
+    const source = require('fs').readFileSync(path.join(__dirname, '..', 'web', 'lib', 'passwordPolicy.ts'), 'utf8');
+    const errors = [...source.matchAll(/error:\s*'([^']+)'/g)].map((m) => m[1]);
+    assert.ok(errors.length >= 5, 'the policy no longer returns the errors this test expects');
+    assert.deepEqual(Object.keys(W.PASSWORD_ERROR_KEYS).sort(), [...new Set(errors)].sort());
+    for (const [english, key] of Object.entries(W.PASSWORD_ERROR_KEYS)) assert.equal(M.en[key], english);
   });
 });
 

@@ -292,13 +292,13 @@ export default function AccountPage() {
       const res = await fetch('/api/auth/logout', { method: 'POST' });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setMsg(json.error || 'Could not sign out. Try again.');
+        setMsg(json.error || t('acct.errSignOut'));
         return;
       }
       clearAppearanceCache();
       window.location.href = '/login';
     } catch {
-      setMsg('Could not sign out. Try again.');
+      setMsg(t('acct.errSignOut'));
     } finally {
       setBusy('');
     }
@@ -404,7 +404,7 @@ export default function AccountPage() {
         body: JSON.stringify({ currentPassword, newPassword }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) return typeof json.error === 'string' ? json.error : 'Could not change the password.';
+      if (!res.ok) return typeof json.error === 'string' ? json.error : t('acct.errPasswordChange');
       if (json.stillSignedIn === false) {
         clearAppearanceCache();
         window.location.href = '/login';
@@ -412,11 +412,11 @@ export default function AccountPage() {
       }
       // Silent on success. Other devices still signed in is a warning to act on, so it is said.
       if (json.signedOutElsewhere === false) {
-        setMsg('Password changed, but other devices could not be signed out: sign out on them yourself.');
+        setMsg(t('acct.passwordElsewhere'));
       }
       return null;
     } catch {
-      return 'Could not change the password. Try again.';
+      return t('acct.errPasswordChangeRetry');
     } finally {
       setBusy('');
     }
@@ -550,8 +550,8 @@ export default function AccountPage() {
 
   const currentLimit =
     data.account.daily_send_limit_eth == null || data.account.daily_send_limit_eth === ''
-      ? 'App default'
-      : `${data.account.daily_send_limit_eth} ETH / UTC day`;
+      ? t('acct.lim.appDefault')
+      : `${data.account.daily_send_limit_eth} ETH / ${t('acct.lim.utcDay')}`;
 
   return (
     <AppPage lang={locale}>
