@@ -60,12 +60,13 @@ describe('keys', () => {
     assert.equal(K.bearerApiKey(`Bearer ${k} extra`), null);
   });
 
-  it('can never be given payout from the site, and refuses unknown permissions instead of dropping them', () => {
+  it('gives any of the three permissions from the site, and refuses unknown ones instead of dropping them', () => {
     assert.deepEqual(K.cleanScopes(['collect', 'read', 'read']), ['read', 'collect']);
-    assert.equal(K.cleanScopes(['read', 'payout']), null);
+    assert.deepEqual(K.cleanScopes(['read', 'payout']), ['read', 'payout']);
     assert.equal(K.cleanScopes(['admin']), null);
+    assert.equal(K.cleanScopes(['read', 'admin']), null);
     assert.equal(K.cleanScopes([]), null);
-    assert.deepEqual(K.SITE_GRANTABLE_SCOPES, ['read', 'collect']);
+    assert.deepEqual(K.SITE_GRANTABLE_SCOPES, ['read', 'collect', 'payout']);
   });
 
   it('take an IP allowlist of real addresses, at most 20', () => {
@@ -257,14 +258,13 @@ describe('platform keys from the Developers page', () => {
     fake = createFakeSupabase({ api_platforms: [platform, { ...platform, id: 'plat-2', account_id: 'acc-2' }], api_keys: [], api_key_events: [] });
   });
 
-  it('creates a key with read or collect, never payout, and returns the secret once', async () => {
+  it('creates a key and returns the secret once', async () => {
     const made = await P.createKey(fake.client, platform, { label: 'Prod\nserver', scopes: ['read'], ipAllowlist: [], mode: 'test' });
     assert.match(made.secret, /^fz_test_/);
     const row = fake.db.tables.api_keys[0];
     assert.equal(row.key_hash, K.hashApiKey(made.secret));
     assert.ok(!JSON.stringify(row).includes(made.secret));
     assert.equal(row.label, 'Prod server');
-    await assert.rejects(P.createKey(fake.client, platform, { label: '', scopes: ['payout'], ipAllowlist: [], mode: 'test' }), /granted by Flizy/);
   });
 
   it('caps active keys per platform', async () => {
@@ -435,10 +435,10 @@ describe('routes', () => {
     assert.doesNotMatch(env, /NEXT_PUBLIC_(API_PAYOUTS|FLIZY_API)/);
   });
 
-  it('shows the Developers section only to an approved platform', () => {
+  it('shows the Developers section to every signed-in account (test/apiSelfServe.test.js covers the create card)', () => {
     const page = read('web/app/dashboard/account/page.tsx');
-    assert.match(page, /\.\.\.\(isPlatform \? \[\{ id: 'developers', label: t\('acct\.tab\.developers'\) \}\] : \[\]\)/);
-    assert.match(page, /\{slide === 'developers' && isPlatform \? <AccountDevelopers \/> : null\}/);
+    assert.match(page, /\{ id: 'developers', label: t\('acct\.tab\.developers'\) \},/);
+    assert.match(page, /\{slide === 'developers' \? <AccountDevelopers \/> : null\}/);
   });
 });
 

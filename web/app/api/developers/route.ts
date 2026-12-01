@@ -1,10 +1,10 @@
 /**
- * The Developers section of Account: the approved platform behind this account,
- * its API keys (prefixes only; secrets are never stored to return), the payout
- * limits Flizy set per asset, the live payout allowance, the latest payouts and
+ * The Developers section of Account: the platform behind this account, its API
+ * keys (prefixes only; secrets are never stored to return), the payout limits
+ * it set per asset, the live payout allowance, the latest payouts and
  * payments, the sites checkouts may return to, the webhook endpoints (never
- * their secrets) and the latest deliveries. 404
- * for an account Flizy has not approved, which is what hides the section.
+ * their secrets) and the latest deliveries. 404 for an account with no
+ * platform yet, with whether it can create one and, if not, what it needs.
  */
 
 import { NextResponse } from 'next/server';
@@ -19,6 +19,7 @@ import { listDeliveries, listEndpoints } from '../../../lib/apiWebhooks.ts';
 import { PAYMENT_COLUMNS, listOrigins, paymentView, type PaymentRow } from '../../../lib/apiPayments.ts';
 import { siteOrigin } from '../../../lib/siteOrigin';
 import { payoutFeeText } from '../../../lib/payoutFeeText.ts';
+import { platformEligibility } from '../../../lib/apiEligibility.ts';
 
 const ROUTE = 'GET /api/developers';
 
@@ -28,7 +29,19 @@ export async function GET() {
     if (!accountId) return NextResponse.json({ error: 'Not logged in' }, { status: 401 });
     const db = getSupabase();
     const platform = await platformForAccount(db, accountId);
-    if (!platform) return NextResponse.json({ error: 'Not an approved platform' }, { status: 404 });
+    if (!platform) {
+      const eligible = await platformEligibility(db, accountId);
+      return NextResponse.json(
+        {
+          error: 'No platform yet',
+          code: 'no_platform',
+          canCreate: eligible.ok,
+          needs: eligible.ok ? null : eligible.needs,
+          message: eligible.ok ? null : eligible.message,
+        },
+        { status: 404, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
     const [keys, payouts, allowances, limitsRes, recentRes, endpoints, deliveries, paymentsRes, origins] = await Promise.all([
       listKeys(db, platform.id),
       payoutsEnabled(db),
@@ -62,6 +75,7 @@ export async function GET() {
         payoutsEnabled: payouts,
         keys,
         limits: (limitsRes.data || []).map((l) => ({ symbol: l.symbol, maxPayout: show(l.symbol, l.max_payout), dailyMax: show(l.symbol, l.daily_max) })),
+        assets: Object.values(PAYOUT_ASSETS).map((a) => ({ symbol: a.symbol, label: a.label, decimals: a.decimals })),
         allowances: allowances.map((a) => ({ symbol: a.symbol, perDay: show(a.symbol, a.periodAmount), expiresAt: a.expiresAt })),
         payouts: ((recentRes.data as PayoutRow[]) || []).map(payoutView),
         endpoints,

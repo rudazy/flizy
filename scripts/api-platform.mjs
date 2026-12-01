@@ -1,7 +1,9 @@
 /**
- * Flizy Pay API administration: the approval list, payout permission and the
- * database half of the global payout switch. Flizy-side only; no platform can
- * do any of this through the API or the site.
+ * Flizy Pay API administration, Flizy-side only. Accounts create their own
+ * platforms, keys and payout limits in Account, Developers; this script is what
+ * Flizy keeps on top: approving a platform for an account, pausing or enabling
+ * one, a key's payout permission, a platform's fee mode and limits, and the
+ * database half of the global payout switch.
  *
  * The database is named explicitly: --env-file is the only place SUPABASE_URL
  * and SUPABASE_KEY are read from. Without --confirm nothing is written; the
@@ -167,7 +169,7 @@ async function main() {
           .eq('account_id', account.id)
           .select('id');
         if (error) throw new Error(error.message);
-        if (!data || data.length === 0) throw new Error(`@${account.username} is not an approved platform`);
+        if (!data || data.length === 0) throw new Error(`@${account.username} has no platform`);
       });
       return;
     }
@@ -182,7 +184,7 @@ async function main() {
       await write(`set the payout fee of @${account.username} to ${label}`, async () => {
         const { data, error } = await db.from('api_platforms').update(patch).eq('account_id', account.id).select('id');
         if (error) throw new Error(error.message);
-        if (!data || data.length === 0) throw new Error(`@${account.username} is not an approved platform`);
+        if (!data || data.length === 0) throw new Error(`@${account.username} has no platform`);
       });
       return;
     }
@@ -209,7 +211,7 @@ async function main() {
       if (!asset) throw new Error('--asset must be ETH, FLZ or tUSD');
       const { data: platform, error: pErr } = await db.from('api_platforms').select('id').eq('account_id', account.id).maybeSingle();
       if (pErr) throw new Error(pErr.message);
-      if (!platform) throw new Error(`@${account.username} is not an approved platform`);
+      if (!platform) throw new Error(`@${account.username} has no platform`);
       if (argv.includes('--remove')) {
         await write(`remove ${asset.label} payouts for @${account.username}`, async () => {
           const { error } = await db.from('api_platform_limits').delete().eq('platform_id', platform.id).eq('symbol', symbol);

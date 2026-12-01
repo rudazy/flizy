@@ -497,7 +497,9 @@ a page-level animation.
 
 ## Flizy Pay API
 
-For approved platforms that collect from or pay out to their users. Another adapter on the
+For platforms that collect from or pay out to their users. Any account with a verified email
+creates its own platform under Account, Developers (`web/lib/apiPlatforms.ts` createPlatform);
+Flizy can pause any of them. Another adapter on the
 same engine: AI and third parties are clients of this API, never second engines, and no
 server action may move money around Policy.
 

@@ -680,7 +680,7 @@ phone, email, name or address reaches the page.
 
 ### Flizy Pay API payouts
 
-An approved platform pays out from its own Flizy wallet over `POST /api/v1/payouts`. The site
+A platform pays out from its own Flizy wallet over `POST /api/v1/payouts`. The site
 only validates and records the payout as `accepted`; the WhatsApp process
 (`startApiPayoutWorker` in `index.js`, `lib/api/payoutWorker.js`) takes one at a time and runs
 it through the same engine steps as a chat send. The money moves only through the platform's
@@ -697,14 +697,20 @@ startup check and the site build both refuse without it.
   where new payouts are refused while it is off) and the database switch is on
   (`node scripts/api-platform.mjs --env-file .env payouts on --confirm`). Either one off
   stops new payouts at once; queued ones wait, unrefused, until both are on.
-- **Turning a platform on.**
-  1. Approve it and grant `payout` to one key (`approve`, `grant-payout`).
-  2. Add its account to `CUSTODY_PILOT_ACCOUNTS`; its owner adds a passkey under Account,
-     Security.
-  3. Set its limits per asset: `limits --username <name> --asset tUSD --max 50 --daily 500
-     --confirm`. No limits row means that asset is refused.
-  4. Its owner signs the allowance on Account, Developers; the allowance is for the daily
-     amount, so changing `--daily` takes effect on chain only after they sign again.
+- **Turning a platform on.** The owner does it under Account, Developers; Flizy approves
+  nothing.
+  1. Create the platform (verified email, Terms of service, account password) and a key with
+     `payout`.
+  2. Set limits per asset: the most per payout and the most per day. No limits row means
+     that asset is refused.
+  3. Add a passkey under Account, Security. Until API platforms are allowed in, the account
+     must be in `CUSTODY_PILOT_ACCOUNTS`.
+  4. Sign the allowance on Account, Developers. It is for the daily amount, so a new daily
+     amount binds on chain only after they sign again.
+
+  Flizy keeps `scripts/api-platform.mjs` for its side: `disable`/`enable` a platform,
+  `revoke-payout` on a key, `payout-fee`, `limits` overrides and the database payout
+  switch. `approve` still creates a platform for an account directly.
 - **Unknown outcome.** The transaction hash is stored on the payout before the broadcast. A
   payout with a hash is never taken again; the worker settles it from its receipt.
 - **Claims.** A payout to a phone, an email or a Telegram, Discord or GitHub id (numeric id
@@ -832,7 +838,7 @@ These are enforced in code review and by tests:
 | Payment fees, Business accounts, Rewards (points) | Live when `FEES_ENABLED=true` |
 | Gas top-up | Live when `GAS_TOPUP_ENABLED=true` (testnet only) |
 | Flizy Pay API checkouts and webhooks | Live |
-| Flizy Pay API payouts | Built; on with `API_PAYOUTS_ENABLED=true` and per approved platform |
+| Flizy Pay API payouts | Built; on with `API_PAYOUTS_ENABLED=true`, for any platform that set limits and signed its allowance |
 | Phone join key for LID-only WhatsApp sessions | Live |
 | DEX, FLZ, IZY, MAKI, tUSD, fee router | Live on GIWA Sepolia; the tUSD / WETH pair is verified only through its twin |
 | Site swap and liquidity add/remove (FLZ, IZY, MAKI, tUSD, DCAT) | Live |

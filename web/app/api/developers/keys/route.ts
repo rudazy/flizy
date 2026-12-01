@@ -1,9 +1,8 @@
 /**
- * Create an API key for this account's approved platform. Takes the account
- * password: a key is a credential for the account's money, so a stolen session
- * cookie alone must not be enough to mint one. Permissions `read` and `collect`
- * only; `payout` is granted by Flizy. The secret is in this response and
- * nowhere else, ever.
+ * Create an API key for this account's platform. Takes the account password: a
+ * key is a credential for the account's money, so a stolen session cookie
+ * alone must not be enough to mint one. Any of `read`, `collect` and `payout`.
+ * The secret is in this response and nowhere else, ever.
  */
 
 import { NextResponse } from 'next/server';
@@ -32,11 +31,11 @@ export async function POST(req: Request) {
     if (!auth.ok) return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
 
     const platform = await platformForAccount(db, accountId);
-    if (!platform) return NextResponse.json({ error: 'Not an approved platform' }, { status: 404 });
+    if (!platform) return NextResponse.json({ error: 'Create your platform first.' }, { status: 404 });
     if (!platform.enabled) return NextResponse.json({ error: 'This platform is paused by Flizy.' }, { status: 403 });
 
     const scopes = cleanScopes(body.scopes);
-    if (!scopes) return NextResponse.json({ error: 'Choose read and/or collect. Payout is granted by Flizy.' }, { status: 400 });
+    if (!scopes) return NextResponse.json({ error: 'Choose at least one permission: read, collect or payout.' }, { status: 400 });
     const ipAllowlist = cleanIpAllowlist(body.ipAllowlist);
     if (!ipAllowlist) return NextResponse.json({ error: 'The IP allowlist takes up to 20 IPv4 or IPv6 addresses.' }, { status: 400 });
 

@@ -1,14 +1,19 @@
+import { parseUnits } from 'ethers';
 import { generateApiKey, type ApiMode, type ApiScope } from './apiKeys.ts';
 import { displaySafeLabel } from './sanitize.ts';
+import { PAYOUT_ASSETS, type PayoutSymbol } from './apiPayouts.ts';
 
 /**
- * The approved platform behind a Flizy account, and its API keys, for the
- * Developers section of Account.
+ * The platform behind a Flizy account, its API keys and its payout limits, for
+ * the Developers section of Account.
  *
- * A platform exists only when Flizy approved it (scripts/api-platform.mjs);
- * nothing here creates one. Keys are created with `read` and `collect` at most;
- * `payout` is granted by Flizy alone. A key is always looked up through its
- * platform, so a session can only ever touch its own platform's keys.
+ * Any account with a verified email and a Flizy wallet creates its own platform
+ * (createPlatform), accepting the Terms of service once; Flizy can also approve
+ * one (scripts/api-platform.mjs). Keys may carry any permission, `payout`
+ * included, and the platform sets its own payout limits per asset. Flizy keeps
+ * the switches: it can pause a platform, and stop every API payout. A key is
+ * always looked up through its platform, so a session can only ever touch its
+ * own platform's keys.
  *
  * Every key change is recorded by the database trigger in api_key_events and
  * mailed to the owner (mailKeyEvents), including changes Flizy makes directly
@@ -20,7 +25,9 @@ type DbError = { code?: string; message?: string } | null;
 type Query = PromiseLike<{ data: unknown; error: DbError }> & {
   select(cols: string): Query;
   insert(values: Record<string, unknown>): Query;
+  upsert(values: Record<string, unknown>, opts: { onConflict: string }): Query;
   update(values: Record<string, unknown>): Query;
+  delete(): Query;
   eq(col: string, value: unknown): Query;
   is(col: string, value: null): Query;
   order(col: string, opts: { ascending: boolean }): Query;
@@ -50,6 +57,8 @@ export type Platform = {
   payout_fee_mode: string;
   claim_expiry_default_days: number;
   claim_expiry_max_days: number;
+  /** 'owner' when the account created it, 'flizy' when Flizy approved it. */
+  created_by: string;
 };
 
 export type KeyView = {
@@ -64,7 +73,8 @@ export type KeyView = {
   revokedAt: string | null;
 };
 
-const PLATFORM_COLS = 'id, account_id, display_name, wallet_address, enabled, fee_bps, payout_fee_mode, claim_expiry_default_days, claim_expiry_max_days';
+const PLATFORM_COLS =
+  'id, account_id, display_name, wallet_address, enabled, fee_bps, payout_fee_mode, claim_expiry_default_days, claim_expiry_max_days, created_by';
 const KEY_COLS = 'id, label, prefix, mode, scopes, ip_allowlist, created_at, last_used_at, revoked_at';
 /** Live keys a platform may hold at once. The api_keys_cap trigger enforces the same number. */
 export const MAX_ACTIVE_KEYS = 10;
@@ -72,6 +82,13 @@ export const MAX_ACTIVE_KEYS = 10;
 const KEY_CAP_CODE = '23514';
 /** unique_violation: a key that was already rotated (api_keys_cap trigger, backed by api_keys_rotated_from_idx). */
 const UNIQUE_CODE = '23505';
+
+/**
+ * The Terms of service version a new platform accepts: the date on /terms
+ * (web/app/terms/page.tsx UPDATED). test/apiSelfServe.test.js holds the two
+ * equal, so changed terms cannot be accepted under the old version.
+ */
+export const API_TERMS_VERSION = 'terms-2026-10-05';
 
 export async function platformForAccount(db: PlatformDb, accountId: string): Promise<Platform | null> {
   const { data, error } = await platforms(db).select(PLATFORM_COLS).eq('account_id', accountId).maybeSingle();
@@ -101,13 +118,102 @@ export async function listKeys(db: PlatformDb, platformId: string): Promise<KeyV
 
 export class KeyRequestError extends Error {}
 
+/**
+ * Create this account's platform: enabled at once, the standard payout fee
+ * (the person-to-person tiers), claims expiring after 30 days, bound to the
+ * account's Flizy wallet. One per account (the unique account_id). The caller
+ * has already checked the password and the verified email.
+ */
+export async function createPlatform(
+  db: PlatformDb,
+  account: { id: string; wallet: string },
+  input: { name: string; acceptTerms: boolean }
+): Promise<Platform> {
+  const name = displaySafeLabel(input.name, 60).trim();
+  if (!name) throw new KeyRequestError('Give your platform a name, up to 60 characters. Recipients see it.');
+  if (!input.acceptTerms) throw new KeyRequestError('Accept the Terms of service to create a platform.');
+  const wallet = String(account.wallet || '').toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(wallet)) throw new KeyRequestError('Your Flizy wallet is not ready yet. Try again in a minute.');
+  const { data, error } = await platforms(db)
+    .insert({
+      account_id: account.id,
+      display_name: name,
+      wallet_address: wallet,
+      enabled: true,
+      fee_bps: 0,
+      payout_fee_mode: 'tier',
+      claim_expiry_default_days: 30,
+      claim_expiry_max_days: 30,
+      created_by: 'owner',
+      terms_version: API_TERMS_VERSION,
+      terms_accepted_at: new Date().toISOString(),
+    })
+    .select(PLATFORM_COLS)
+    .single();
+  if (error?.code === UNIQUE_CODE) throw new KeyRequestError('This account already has a platform.');
+  if (error || !data) throw new Error(error?.message || 'platform insert failed');
+  return data as Platform;
+}
+
+function limitsTable(db: PlatformDb): Query {
+  return db.from('api_platform_limits') as Query;
+}
+
+/**
+ * An amount the owner typed for one asset, in its base units, or null when it
+ * is not a positive number with at most the asset's decimals.
+ */
+export function limitUnits(symbol: PayoutSymbol, raw: unknown): bigint | null {
+  const s = String(raw ?? '').trim();
+  if (!/^[0-9]+(\.[0-9]+)?$/.test(s) || s.length > 40) return null;
+  try {
+    const v = parseUnits(s, PAYOUT_ASSETS[symbol].decimals);
+    return v > 0n ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Set one asset's payout limits: the most one payout may move and the most a
+ * rolling day may move. The owner chooses both; a new daily amount binds on
+ * chain once the owner signs the allowance again.
+ */
+export async function setLimit(
+  db: PlatformDb,
+  platform: Platform,
+  input: { symbol: PayoutSymbol; maxPayout: bigint; dailyMax: bigint }
+): Promise<void> {
+  if (input.maxPayout <= 0n || input.dailyMax <= 0n) throw new KeyRequestError('Both limits must be more than 0.');
+  if (input.maxPayout > input.dailyMax) throw new KeyRequestError('The most per payout cannot be more than the most per day.');
+  const { error } = await limitsTable(db).upsert(
+    {
+      platform_id: platform.id,
+      symbol: input.symbol,
+      max_payout: input.maxPayout.toString(),
+      daily_max: input.dailyMax.toString(),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'platform_id,symbol' }
+  );
+  if (error) throw new Error(error.message || 'limit write failed');
+}
+
+/** Stop payouts in one asset: without a limits row, that asset is refused. */
+export async function removeLimit(db: PlatformDb, platform: Platform, symbol: PayoutSymbol): Promise<void> {
+  const { error } = await limitsTable(db)
+    .delete()
+    .eq('platform_id', platform.id)
+    .eq('symbol', symbol);
+  if (error) throw new Error(error.message || 'limit delete failed');
+}
+
 /** A new key. The secret is returned once, to show once; only its digest is stored. */
 export async function createKey(
   db: PlatformDb,
   platform: Platform,
   input: { label: string; scopes: ApiScope[]; ipAllowlist: string[]; mode: ApiMode; rotatedFrom?: string | null }
 ): Promise<{ key: KeyView; secret: string }> {
-  if (input.scopes.includes('payout')) throw new KeyRequestError('Payout permission is granted by Flizy, not here.');
   const active = (await listKeys(db, platform.id)).filter((k) => !k.revokedAt).length;
   if (active >= MAX_ACTIVE_KEYS) throw new KeyRequestError(`A platform can hold ${MAX_ACTIVE_KEYS} active keys. Revoke one first.`);
   const made = generateApiKey(input.mode);
@@ -156,8 +262,8 @@ export async function revokeKey(db: PlatformDb, platform: Platform, keyId: strin
 /**
  * Replace one key: a new key with the same label, permissions and allowlist,
  * then the old one revoked. Other keys are untouched. The new secret is shown
- * once. A payout permission carries over only because Flizy granted it to the
- * old key; this path never adds one. A key can be rotated once: the unique
+ * once. The new key carries exactly the old key's permissions, never more. A
+ * key can be rotated once: the unique
  * index on rotated_from refuses a second new key from the same old one, so two
  * rotations at once cannot leave two live copies of its permissions.
  */

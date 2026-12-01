@@ -220,6 +220,12 @@
     },
     {
       "kind": "check",
+      "name": "api_platforms.api_platforms_created_by_check",
+      "providedBy": "20261201120000_api_self_serve.sql",
+      "requiredBy": "check on api_platforms"
+    },
+    {
+      "kind": "check",
       "name": "api_platforms.api_platforms_expiry_check",
       "providedBy": "20261104120000_api_foundation.sql",
       "requiredBy": "check on api_platforms"
@@ -240,6 +246,12 @@
       "kind": "check",
       "name": "api_platforms.api_platforms_payout_fee_mode_check",
       "providedBy": "20261116150000_api_payout_fee.sql",
+      "requiredBy": "check on api_platforms"
+    },
+    {
+      "kind": "check",
+      "name": "api_platforms.api_platforms_terms_check",
+      "providedBy": "20261201120000_api_self_serve.sql",
       "requiredBy": "check on api_platforms"
     },
     {

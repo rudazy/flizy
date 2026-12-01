@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     const auth = await requirePassword(db, accountId, String(body.password || ''), 'remove a site for checkouts');
     if (!auth.ok) return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
     const platform = await platformForAccount(db, accountId);
-    if (!platform) return NextResponse.json({ error: 'Not an approved platform' }, { status: 404 });
+    if (!platform) return NextResponse.json({ error: 'Create your platform first.' }, { status: 404 });
     if (!(await removeOrigin(db, platform.id, body.origin))) return NextResponse.json({ error: 'Site not found' }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (err) {

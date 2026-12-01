@@ -124,13 +124,13 @@ another adapter, not a second product.
 
 ### Flizy Pay API
 
-For platforms that pay or collect from their users. Keys, webhooks and limits live under
-Account, Developers, which appears once Flizy approves the platform.
+For platforms that pay or collect from their users. Any account with a verified email creates
+its platform under Account, Developers, where its keys, payout limits and webhooks live.
 
 | Area | What a platform can do | Status |
 | --- | --- | --- |
 | **Checkouts** | `POST /api/v1/payments` returns a `flizy.app/checkout/<id>` link. The customer pays from any wallet, from their Flizy wallet signed in, or in chat; the money goes straight to the platform's wallet and Flizy never holds it | Live |
-| **Payouts** | `POST /api/v1/payouts` pays a Flizy user, a wallet, or a phone, email or platform identity as a claim. Payouts run through the same engine as a chat send, from the platform's own wallet, inside a daily allowance the platform signed with its passkey | Built; switched on per approved platform |
+| **Payouts** | `POST /api/v1/payouts` pays a Flizy user, a wallet, or a phone, email or platform identity as a claim. Payouts run through the same engine as a chat send, from the platform's own wallet, inside daily limits the platform sets and an allowance it signed with its passkey | Built; on once the platform signs its allowance |
 | **Webhooks** | Up to five signed https endpoints per platform, with an email notice for payouts above a set size | Live |
 
 ### Trading and tokens
@@ -452,7 +452,7 @@ WhatsApp uses the `flizy` prefix. Telegram uses `/command` and also accepts the 
 | [/dashboard/history](https://flizy.app/dashboard/history) · [/dashboard/received](https://flizy.app/dashboard/received) | Every payment and claim; payments received, totals and CSV |
 | [/dashboard/swap](https://flizy.app/dashboard/swap) | Swap and add liquidity for any listed token against ETH; FLZ limit orders |
 | [/dashboard/explore](https://flizy.app/dashboard/explore) | Listed tokens, their pools and Ammora launches |
-| [/dashboard/account](https://flizy.app/dashboard/account) | Profile and privacy, Pay me, Business, Rewards, language, country, chat, platforms, trusted wallets, PIN, limits, security, and Developers for approved platforms |
+| [/dashboard/account](https://flizy.app/dashboard/account) | Profile and privacy, Pay me, Business, Rewards, language, country, chat, platforms, trusted wallets, PIN, limits, security, and Developers (the Flizy Pay API platform) |
 | `/pay/[username]` · `/claim/[token]` · `/checkout/[id]` · `/r/[token]` · `/i/[username]` | Pay link, claim, checkout, receipt, personal invite |
 
 Swap fee mechanics: [docs/swap-fees.md](docs/swap-fees.md). Trusted wallets in depth:

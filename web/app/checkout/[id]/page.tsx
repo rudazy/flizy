@@ -72,6 +72,12 @@ export default async function CheckoutPage(props: Props) {
         <p className="m-0 text-xs text-muted">
           {t('checkout.paidOn', { platform, payee: `${view.payee.slice(0, 6)}...${view.payee.slice(-4)}` })}
         </p>
+        {view.platformReviewed ? null : (
+          // Anyone can create a platform, so its name alone is no proof of who it is.
+          <p className="m-0 text-xs text-[#e0b070]">
+            {view.platformOwner ? t('checkout.unreviewed', { owner: `@${view.platformOwner}` }) : t('checkout.unreviewedAnon')}
+          </p>
+        )}
       </div>
 
       {paid ? (

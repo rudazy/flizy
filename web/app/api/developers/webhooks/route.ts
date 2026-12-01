@@ -1,5 +1,5 @@
 /**
- * Add a webhook endpoint for this account's approved platform. Takes the
+ * Add a webhook endpoint for this account's platform. Takes the
  * account password: the endpoint receives every payout event it asks for. The
  * secret that signs them is in this response and nowhere else, ever.
  */
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     if (!auth.ok) return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
 
     const platform = await platformForAccount(db, accountId);
-    if (!platform) return NextResponse.json({ error: 'Not an approved platform' }, { status: 404 });
+    if (!platform) return NextResponse.json({ error: 'Create your platform first.' }, { status: 404 });
     if (!platform.enabled) return NextResponse.json({ error: 'This platform is paused by Flizy.' }, { status: 403 });
 
     const made = await createEndpoint(db, platform, { url: body.url, label: body.label, events: body.events });

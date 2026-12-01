@@ -168,7 +168,19 @@ describe('no route sends a raw error message', () => {
         file: 'developers/keys/route.ts',
         // KeyRequestError: messages set in web/lib/apiPlatforms.ts createKey, not DB errors.
         lineMustMatch: /err instanceof KeyRequestError\) return NextResponse\.json\(\{ error: err\.message \}/,
-        reason: 'KeyRequestError product copy (payout granted by Flizy, active key cap)',
+        reason: 'KeyRequestError product copy (no permission chosen, active key cap)',
+      },
+      {
+        file: 'developers/platform/route.ts',
+        // KeyRequestError: messages set in web/lib/apiPlatforms.ts createPlatform, not DB errors.
+        lineMustMatch: /err instanceof KeyRequestError\) return NextResponse\.json\(\{ error: err\.message \}/,
+        reason: 'KeyRequestError product copy (name, terms, wallet, one platform per account)',
+      },
+      {
+        file: 'developers/limits/route.ts',
+        // KeyRequestError: messages set in web/lib/apiPlatforms.ts setLimit, not DB errors.
+        lineMustMatch: /err instanceof KeyRequestError\) return NextResponse\.json\(\{ error: err\.message \}/,
+        reason: 'KeyRequestError product copy (limits above 0, per payout within per day)',
       },
       {
         file: 'developers/webhooks/route.ts',

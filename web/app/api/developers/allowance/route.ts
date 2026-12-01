@@ -1,7 +1,7 @@
 /**
  * POST /api/developers/allowance: the platform account's passkey signs its
- * Flizy Pay API payout allowance, one per asset Flizy enabled, for that asset's
- * daily maximum, delegated to the API relayer, for 30 days.
+ * Flizy Pay API payout allowance, one per asset with payout limits, for that
+ * asset's daily maximum, delegated to the API relayer, for 30 days.
  *
  *   { action: 'begin' }             fresh allowances; their digests to sign
  *   { action: 'finish', answers }   one passkey answer per allowance; each is
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     if (!accountId) return NextResponse.json({ error: 'Not logged in' }, { status: 401 });
     const supabase = getSupabase();
     const platform = await platformForAccount(supabase, accountId);
-    if (!platform) return NextResponse.json({ error: 'Not an approved platform' }, { status: 404 });
+    if (!platform) return NextResponse.json({ error: 'Create your platform first.' }, { status: 404 });
 
     const body = await req.json().catch(() => ({}));
     const deps = liveCeremonyDeps(supabase);

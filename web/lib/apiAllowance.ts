@@ -11,7 +11,7 @@ import type { Platform } from './apiPlatforms.ts';
  * A platform's Flizy Pay API payout allowance, signed with the account's
  * passkey on the Developers page.
  *
- * One period allowance per asset Flizy enabled for the platform
+ * One period allowance per asset the platform set payout limits for
  * (api_platform_limits), for that asset's daily maximum, delegated to the API
  * relayer (API_DELEGATE_ADDRESS here, API_RELAYER_KEY on the VPS) and valid 30
  * days. API payouts spend only through it (lib/api/allowanceSend.js), so the
@@ -64,7 +64,7 @@ export async function beginAllowance(
   for (const l of limits || []) {
     if ((ASSET_ORDER as readonly string[]).includes(l.symbol)) periodAmounts[l.symbol as AssetSymbol] = BigInt(l.daily_max);
   }
-  if (!Object.keys(periodAmounts).length) throw new ClientError('Flizy has not enabled payouts in any asset for your platform yet.');
+  if (!Object.keys(periodAmounts).length) throw new ClientError('Set payout limits for at least one asset first.');
 
   const { data: keys, error: keysErr } = await supabase
     .from('custody_passkeys')

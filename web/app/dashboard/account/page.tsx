@@ -26,7 +26,7 @@ import { CountryPanel, LanguagePanel } from '../../../components/AccountPrefs';
 import { ChatAppsPanel, SecretInput, TrustedPanel } from '../../../components/AccountConnections';
 import { LimitsPanel, PinPanel, QuickSendPanel, SecurityPanel } from '../../../components/AccountSecurity';
 import { AccountProjects } from '../../../components/AccountProjects';
-import { AccountDevelopers, loadDevelopers } from '../../../components/AccountDevelopers';
+import { AccountDevelopers } from '../../../components/AccountDevelopers';
 import type { LocaleCode } from '../../../lib/locale';
 import { SITE_PHONE_COUNTRIES, countryByIso, countryFlag } from '../../../lib/phoneFormat';
 import {
@@ -123,18 +123,6 @@ export default function AccountPage() {
   const { projects: projectsOn } = useFeatures();
   const slides = useMemo(() => SLIDES.filter((id) => id !== 'projects' || projectsOn), [projectsOn]);
   const [slide, setSlide] = useSlide(slides, defaultSlide);
-
-  // Developers shows only for an account Flizy approved as an API platform.
-  const [isPlatform, setIsPlatform] = useState(false);
-  useEffect(() => {
-    let live = true;
-    loadDevelopers()
-      .then((d) => live && setIsPlatform(d != null))
-      .catch(() => live && setIsPlatform(false));
-    return () => {
-      live = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (data?.account?.username) {
@@ -592,7 +580,7 @@ export default function AccountPage() {
           { id: 'pin', label: t('acct.tab.pin'), badge: data.account.has_pin ? undefined : '!' },
           { id: 'limits', label: t('acct.tab.limits') },
           { id: 'security', label: t('acct.tab.security') },
-          ...(isPlatform ? [{ id: 'developers', label: t('acct.tab.developers') }] : []),
+          { id: 'developers', label: t('acct.tab.developers') },
         ]}
         activeId={slide}
         onSelect={setSlide}
@@ -1050,7 +1038,7 @@ export default function AccountPage() {
         />
       ) : null}
 
-      {slide === 'developers' && isPlatform ? <AccountDevelopers /> : null}
+      {slide === 'developers' ? <AccountDevelopers /> : null}
     </AppPage>
   );
 }

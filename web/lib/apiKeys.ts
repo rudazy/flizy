@@ -24,8 +24,8 @@ export const KEY_PREFIX: Readonly<Record<ApiMode, string>> = { test: 'fz_test_',
 export const API_SCOPES = ['read', 'collect', 'payout'] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 
-/** What a platform may give its own keys from the Developers page. */
-export const SITE_GRANTABLE_SCOPES: readonly ApiScope[] = ['read', 'collect'];
+/** What a platform may give its own keys from the Developers page: every permission. */
+export const SITE_GRANTABLE_SCOPES: readonly ApiScope[] = API_SCOPES;
 
 const KEY_RE = /^fz_(test|live)_[A-Za-z0-9_-]{43}$/;
 

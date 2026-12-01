@@ -1,6 +1,6 @@
 /**
  * Register a site a checkout may send the payer back to, for this account's
- * approved platform. Takes the account password: a checkout's return link is
+ * platform. Takes the account password: a checkout's return link is
  * accepted only on a registered origin, so this decides where Flizy's
  * checkout page may send people.
  */
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     const auth = await requirePassword(db, accountId, String(body.password || ''), 'register a site for checkouts');
     if (!auth.ok) return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
     const platform = await platformForAccount(db, accountId);
-    if (!platform) return NextResponse.json({ error: 'Not an approved platform' }, { status: 404 });
+    if (!platform) return NextResponse.json({ error: 'Create your platform first.' }, { status: 404 });
     if (!platform.enabled) return NextResponse.json({ error: 'This platform is paused by Flizy.' }, { status: 403 });
     return NextResponse.json({ origin: await addOrigin(db, platform.id, body.origin) });
   } catch (err) {

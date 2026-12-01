@@ -6,17 +6,19 @@ import { SecretInput } from './AccountConnections';
 import { displaySafeLabel } from '../lib/sanitize';
 
 /**
- * Account, Developers: an approved platform's Flizy Pay API keys.
+ * Account, Developers: the account's Flizy Pay API platform.
  *
- * Shown only to accounts Flizy approved as platforms (the page asks
- * /api/developers and hides the section on 404). A key can be created with
- * `read` and `collect`; `payout` is granted by Flizy and shown here once it is.
- * A new or rotated key's secret is shown once, in this session only, and never
- * again. Creating, rotating and revoking take the account password.
+ * Every signed-in account sees it. Without a platform it offers to create one
+ * (name, Terms of service, account password), or says what is missing first: a
+ * verified email or the Flizy wallet. With one, it holds the keys: any of
+ * `read`, `collect` and `payout`. A new or rotated key's secret is shown once,
+ * in this session only, and never again. Creating, rotating and revoking take
+ * the account password.
  *
- * Payout allowance: API payouts spend only through an allowance the account's
- * passkey signs here, one per asset Flizy enabled, up to that asset's daily
- * maximum, for 30 days (web/lib/apiAllowance.ts).
+ * Payout limits: the owner sets, per asset, the most one payout may move and
+ * the most a day may move. API payouts spend only through an allowance the
+ * account's passkey signs here, one per asset with limits, up to that daily
+ * amount, for 30 days (web/lib/apiAllowance.ts).
  *
  * Webhooks: endpoints are added and removed with the account password; a new
  * endpoint's signing secret is shown once. The latest payouts and webhook
@@ -50,7 +52,11 @@ type DevData = {
   deliveries: Array<{ id: string; eventType: string; status: string; attempts: number; lastStatus: number | null; lastError: string | null; createdAt: string }>;
   payments: Array<{ id: string; state: string; amount: string; asset: string; received: string; overpaid: boolean; reference: string | null; created_at: string }>;
   origins: string[];
+  assets: Array<{ symbol: string; label: string; decimals: number }>;
 };
+
+/** An account with no platform yet: whether it can create one, and if not, why. */
+type NoPlatform = { canCreate: boolean; needs: string | null; message: string | null };
 
 const b64 = (buf: ArrayBuffer | Uint8Array) => {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -72,20 +78,30 @@ function when(iso: string | null): string {
   return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/** Load the Developers data. 404 means this account is not an approved platform. */
-export async function loadDevelopers(): Promise<DevData | null> {
+/** Load the Developers data, or, on 404, whether this account can create its platform. */
+async function loadDevelopers(): Promise<{ data: DevData | null; none: NoPlatform | null }> {
   const res = await fetch('/api/developers', { cache: 'no-store' });
-  if (res.status === 404 || res.status === 401) return null;
-  if (!res.ok) throw new Error('Could not load your API keys.');
-  return (await res.json()) as DevData;
+  if (res.status === 404) {
+    const body = (await res.json().catch(() => ({}))) as Partial<NoPlatform>;
+    return { data: null, none: { canCreate: body.canCreate === true, needs: body.needs ?? null, message: body.message ?? null } };
+  }
+  if (!res.ok) throw new Error('Could not load your API platform.');
+  return { data: (await res.json()) as DevData, none: null };
 }
 
 export function AccountDevelopers() {
   const [data, setData] = useState<DevData | null>(null);
+  const [none, setNone] = useState<NoPlatform | null>(null);
   const [error, setError] = useState('');
   const [label, setLabel] = useState('');
   const [read, setRead] = useState(true);
   const [collect, setCollect] = useState(false);
+  const [payout, setPayout] = useState(false);
+  const [platformName, setPlatformName] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [limitAsset, setLimitAsset] = useState('TUSD');
+  const [limitMax, setLimitMax] = useState('');
+  const [limitDaily, setLimitDaily] = useState('');
   const [ips, setIps] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -100,10 +116,12 @@ export function AccountDevelopers() {
 
   const reload = useCallback(async () => {
     try {
-      setData(await loadDevelopers());
+      const loaded = await loadDevelopers();
+      setData(loaded.data);
+      setNone(loaded.none);
       setError('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load your API keys.');
+      setError(e instanceof Error ? e.message : 'Could not load your API platform.');
     }
   }, []);
 
@@ -117,10 +135,43 @@ export function AccountDevelopers() {
     return { ok: res.ok, data: json };
   }
 
+  async function createPlatform() {
+    setBusy('platform');
+    setError('');
+    const { ok, data: out } = await post('/api/developers/platform', { name: platformName, acceptTerms, password });
+    setBusy(null);
+    if (!ok) {
+      setError(typeof out.error === 'string' ? out.error : 'Could not create the platform.');
+      return;
+    }
+    setPlatformName('');
+    setAcceptTerms(false);
+    setPassword('');
+    await reload();
+  }
+
+  async function saveLimit(remove: boolean) {
+    setBusy(remove ? 'limit-remove' : 'limit');
+    setError('');
+    const { ok, data: out } = await post(
+      '/api/developers/limits',
+      remove ? { asset: limitAsset, remove: true, password } : { asset: limitAsset, maxPayout: limitMax, dailyMax: limitDaily, password }
+    );
+    setBusy(null);
+    if (!ok) {
+      setError(typeof out.error === 'string' ? out.error : 'Could not save the limits.');
+      return;
+    }
+    setLimitMax('');
+    setLimitDaily('');
+    setPassword('');
+    await reload();
+  }
+
   async function create() {
     setBusy('create');
     setError('');
-    const scopes = [read ? 'read' : null, collect ? 'collect' : null].filter(Boolean);
+    const scopes = [read ? 'read' : null, collect ? 'collect' : null, payout ? 'payout' : null].filter(Boolean);
     const { ok, data: out } = await post('/api/developers/keys', { label, scopes, ipAllowlist: ips, password });
     setBusy(null);
     if (!ok) {
@@ -132,6 +183,7 @@ export function AccountDevelopers() {
     setCopied(false);
     setLabel('');
     setIps('');
+    setPayout(false);
     setPassword('');
     await reload();
   }
@@ -271,6 +323,59 @@ export function AccountDevelopers() {
     }
   }
 
+  if (none) {
+    return (
+      <div className="grid gap-4">
+        <section className={PREF_CARD}>
+          <PrefHero
+            eyebrow="Flizy Pay API"
+            title="Developers"
+            text="Accept payments and send payouts from your own app, site or bot with the Flizy Pay API."
+          />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-5 pb-5">
+            <p className="m-0 font-sans text-[13px] leading-relaxed text-[#cfcfcf]">
+              Create your platform to get API keys. Payments are paid into your Flizy wallet and payouts are sent from it. Test
+              keys run on GIWA Sepolia.
+            </p>
+            {none.canCreate ? (
+              <>
+                <input
+                  value={platformName}
+                  onChange={(e) => setPlatformName(e.target.value)}
+                  placeholder="Platform name, seen by recipients"
+                  maxLength={60}
+                  className={FIELD}
+                />
+                <label className="flex min-h-[44px] items-start gap-2 font-sans text-[13px] leading-relaxed text-white">
+                  <input type="checkbox" className="mt-1" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
+                  <span>
+                    I accept the{' '}
+                    <a href="/terms" target="_blank" rel="noreferrer" className="text-sun underline-offset-2 hover:underline">
+                      Terms of service
+                    </a>{' '}
+                    for my use of the API, and I keep my keys secret.
+                  </span>
+                </label>
+                <SecretInput value={password} onChange={setPassword} placeholder="Account password" label="Account password" />
+                <button
+                  type="button"
+                  disabled={busy != null || !platformName.trim() || !acceptTerms || !password}
+                  onClick={() => void createPlatform()}
+                  className={BUTTON}
+                >
+                  {busy === 'platform' ? 'Creating...' : 'Create platform'}
+                </button>
+              </>
+            ) : (
+              <p className="m-0 font-sans text-[13px] text-[#e0b070]">{none.message || 'Your account cannot create a platform yet.'}</p>
+            )}
+          </div>
+        </section>
+        {error ? <p className="alert alert-error m-0">{error}</p> : null}
+      </div>
+    );
+  }
+
   if (!data) {
     return error ? <p className="alert alert-error m-0">{error}</p> : <p className="m-0 font-sans text-[13px] text-[#a9a9a9]">Loading...</p>;
   }
@@ -287,9 +392,9 @@ export function AccountDevelopers() {
           title="Developers"
           text={`API keys for ${displaySafeLabel(platform.name, 60)}. Your platform pays out and collects through Flizy with these keys.`}
         />
-        <dl className="m-0 grid gap-2 px-5 pb-5 font-sans text-[13.5px]">
+        <dl className="m-0 grid grid-cols-[minmax(0,1fr)] gap-2 px-5 pb-5 font-sans text-[13.5px]">
           <Row name="Platform" value={displaySafeLabel(platform.name, 60)} />
-          <Row name="Status" value={platform.enabled ? 'Approved' : 'Paused by Flizy'} />
+          <Row name="Status" value={platform.enabled ? 'Active' : 'Paused by Flizy'} />
           <Row name="Payout wallet" value={`${platform.wallet.slice(0, 6)}...${platform.wallet.slice(-4)}`} />
           <Row name="Mode" value={data.mode === 'test' ? 'Test (GIWA Sepolia)' : 'Live'} />
           <Row name="Payout fee" value={platform.payoutFee} />
@@ -323,13 +428,14 @@ export function AccountDevelopers() {
       {error ? <p className="alert alert-error m-0">{error}</p> : null}
 
       <section className="rounded-[14px] border border-[#2a2b30] bg-[#0f0f10] p-4">
-        <p className="m-0 font-sans text-[15px] font-semibold text-white">Payout allowance</p>
+        <p className="m-0 font-sans text-[15px] font-semibold text-white">Payout limits and allowance</p>
         <p className="m-0 mt-1 font-sans text-[12.5px] leading-relaxed text-[#cfcfcf]">
-          API payouts spend only through an allowance your passkey signs, up to the daily maximum for each asset. The chain enforces
-          it. A payout over what is left today fails; it is never sent another way.
+          You set, for each asset, the most one payout may move and the most a day may move. API payouts spend only through an
+          allowance your passkey signs for that daily amount; the chain enforces it. A payout over what is left today fails; it is
+          never sent another way. After changing a daily amount, sign again.
         </p>
         {data.limits.length === 0 ? (
-          <p className="m-0 mt-3 font-sans text-[13px] text-[#a9a9a9]">Flizy has not enabled payouts in any asset for your platform yet.</p>
+          <p className="m-0 mt-3 font-sans text-[13px] text-[#a9a9a9]">No payout limits yet. Set them for an asset to send payouts in it.</p>
         ) : (
           <ul className="m-0 mt-3 grid list-none gap-2 p-0 font-sans text-[13px]">
             {data.limits.map((l) => {
@@ -337,7 +443,7 @@ export function AccountDevelopers() {
               return (
                 <li key={l.symbol} className="rounded-[10px] border border-[#24252a] p-3">
                   <p className="m-0 text-white">
-                    Up to {l.maxPayout} per payout, {l.dailyMax} a day
+                    {l.symbol === 'TUSD' ? 'tUSD' : l.symbol}: up to {l.maxPayout} per payout, {l.dailyMax} a day
                   </p>
                   <p className="m-0 mt-1 text-[12px] text-[#8a8a8a]">
                     {live ? `Allowance signed: ${live.perDay} a day, until ${when(live.expiresAt)}` : 'No allowance signed'}
@@ -351,6 +457,38 @@ export function AccountDevelopers() {
           <button type="button" disabled={busy != null} onClick={() => void signAllowance()} className={`${BUTTON} mt-3`}>
             {busy === 'allowance' ? 'Waiting for your passkey...' : data.allowances.length ? 'Renew with passkey' : 'Sign with passkey'}
           </button>
+        ) : null}
+        {platform.enabled ? (
+          <div className="mt-4 grid gap-3 border-t border-[#1f2024] pt-4">
+            <p className="m-0 font-sans text-[13.5px] font-semibold text-white">Set limits</p>
+            <select value={limitAsset} onChange={(e) => setLimitAsset(e.target.value)} className={FIELD} aria-label="Asset">
+              {data.assets.map((a) => (
+                <option key={a.symbol} value={a.symbol}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+            <input value={limitMax} onChange={(e) => setLimitMax(e.target.value)} inputMode="decimal" placeholder="Most per payout" className={FIELD} />
+            <input value={limitDaily} onChange={(e) => setLimitDaily(e.target.value)} inputMode="decimal" placeholder="Most per day" className={FIELD} />
+            {confirming || removing || removingOrigin ? null : (
+              <SecretInput value={password} onChange={setPassword} placeholder="Account password" label="Account password" />
+            )}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={busy != null || !password || !limitMax || !limitDaily || confirming != null}
+                onClick={() => void saveLimit(false)}
+                className={BUTTON}
+              >
+                {busy === 'limit' ? 'Saving...' : 'Save limits'}
+              </button>
+              {data.limits.some((l) => l.symbol === limitAsset) ? (
+                <button type="button" disabled={busy != null || !password || confirming != null} onClick={() => void saveLimit(true)} className={BUTTON}>
+                  {busy === 'limit-remove' ? 'Stopping...' : 'Stop payouts in this asset'}
+                </button>
+              ) : null}
+            </div>
+          </div>
         ) : null}
       </section>
 
@@ -425,11 +563,17 @@ export function AccountDevelopers() {
               <label className="flex min-h-[44px] items-center gap-2">
                 <input type="checkbox" checked={collect} onChange={(e) => setCollect(e.target.checked)} /> Collect
               </label>
+              <label className="flex min-h-[44px] items-center gap-2">
+                <input type="checkbox" checked={payout} onChange={(e) => setPayout(e.target.checked)} /> Payout
+              </label>
             </div>
-            <p className="m-0 font-sans text-[12px] text-[#8a8a8a]">Payout permission is granted per key by Flizy after review.</p>
+            <p className="m-0 font-sans text-[12px] text-[#8a8a8a]">
+              Payout lets the key send money from your platform wallet, within your limits and the allowance your passkey signs. Give
+              it only to keys on servers you control.
+            </p>
             <input value={ips} onChange={(e) => setIps(e.target.value)} placeholder="IP allowlist (optional, comma separated)" className={FIELD} />
             {confirming ? null : <SecretInput value={password} onChange={setPassword} placeholder="Account password" label="Account password" />}
-            <button type="button" disabled={busy != null || !password || (!read && !collect) || confirming != null} onClick={() => void create()} className={BUTTON}>
+            <button type="button" disabled={busy != null || !password || (!read && !collect && !payout) || confirming != null} onClick={() => void create()} className={BUTTON}>
               {busy === 'create' ? 'Creating...' : 'Create key'}
             </button>
           </div>

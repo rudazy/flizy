@@ -40,6 +40,10 @@ type CheckoutView = {
   returnUrl: string | null;
   /** False while Flizy has paused the platform: the page then offers no way to pay. */
   platformEnabled: boolean;
+  /** True only for a platform Flizy approved; one an account created itself has not been reviewed. */
+  platformReviewed: boolean;
+  /** The platform owner's @username, shown beside an unreviewed platform's name; null without one. */
+  platformOwner: string | null;
   /** Server only, for paying from a Flizy account: base units, and the platform's own account. */
   amountUnits: bigint;
   receivedUnits: bigint;
@@ -66,7 +70,9 @@ function checkoutToken(asset: PayoutSymbol): string | null {
   return ethers.getAddress(getDexAddresses().flz);
 }
 
-async function loadRow(db: SupabaseClient, id: string): Promise<{ row: Row; platform: { account_id: string; display_name: string; wallet_address: string; enabled: boolean } } | null> {
+type PlatformRow = { account_id: string; display_name: string; wallet_address: string; enabled: boolean; created_by: string };
+
+async function loadRow(db: SupabaseClient, id: string): Promise<{ row: Row; platform: PlatformRow; owner: string | null } | null> {
   const { data: row, error } = await db
     .from('api_transactions')
     .select('id, platform_id, state, amount, asset, received_units, overpaid, invoice_id, expires_at, return_url')
@@ -77,25 +83,28 @@ async function loadRow(db: SupabaseClient, id: string): Promise<{ row: Row; plat
   if (!row) return null;
   const { data: platform, error: pErr } = await db
     .from('api_platforms')
-    .select('account_id, display_name, wallet_address, enabled')
+    .select('account_id, display_name, wallet_address, enabled, created_by')
     .eq('id', (row as Row).platform_id)
     .maybeSingle();
   if (pErr) throw new Error(pErr.message);
   if (!platform) return null;
-  return { row: row as Row, platform };
+  const { data: account, error: aErr } = await db.from('accounts').select('username').eq('id', platform.account_id).maybeSingle();
+  if (aErr) throw new Error(aErr.message);
+  const username = String(account?.username || '');
+  return { row: row as Row, platform: platform as PlatformRow, owner: /^[a-z0-9_]{2,32}$/.test(username) ? username : null };
 }
 
 export async function loadCheckout(db: SupabaseClient, id: string): Promise<CheckoutView | null> {
   const found = await loadRow(db, id);
   if (!found) return null;
-  const { row, platform } = found;
+  const { row, platform, owner } = found;
   const asset = row.asset as PayoutSymbol;
   const meta = PAYOUT_ASSETS[asset];
   if (!meta) return null;
   return {
     id: row.id,
     state: row.state,
-    platformName: displaySafeLabel(platform.display_name, 60) || 'A Flizy partner',
+    platformName: displaySafeLabel(platform.display_name, 60) || 'A Flizy platform',
     amount: plainAmount(BigInt(row.amount), meta.decimals),
     asset,
     assetLabel: meta.label,
@@ -107,6 +116,8 @@ export async function loadCheckout(db: SupabaseClient, id: string): Promise<Chec
     expiresAt: row.expires_at,
     returnUrl: row.return_url,
     platformEnabled: platform.enabled === true,
+    platformReviewed: platform.created_by !== 'owner',
+    platformOwner: owner,
     amountUnits: BigInt(row.amount),
     receivedUnits: BigInt(String(row.received_units ?? 0)),
     platformAccountId: platform.account_id,
