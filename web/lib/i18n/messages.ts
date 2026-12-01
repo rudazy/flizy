@@ -19,11 +19,12 @@ import { tasksEn, tasksId, type TasksKey } from './tasks.ts';
 import { projectsEn, projectsId, type ProjectsKey } from './projects.ts';
 import { accountTabsEn, accountTabsId, type AccountTabsKey } from './accountTabs.ts';
 import { chromeEn, chromeId, type ChromeKey } from './chrome.ts';
+import { titlesEn, titlesId, type TitlesKey } from './titles.ts';
 
 export type MessageKey = keyof typeof en;
 
 /** Keys Korean and Chinese carry. The rest fall back to English for them. */
-type KoZhKey = Exclude<MessageKey, PayerKey | WalletKey | SwapKey | BusinessKey | ExploreKey | TradeKey | TasksKey | ProjectsKey | AccountTabsKey | ChromeKey>;
+type KoZhKey = Exclude<MessageKey, PayerKey | WalletKey | SwapKey | BusinessKey | ExploreKey | TradeKey | TasksKey | ProjectsKey | AccountTabsKey | ChromeKey | TitlesKey>;
 
 const en = {
   // Auth
@@ -120,6 +121,7 @@ const en = {
   ...projectsEn,
   ...accountTabsEn,
   ...chromeEn,
+  ...titlesEn,
 } as const;
 
 const ko: Record<KoZhKey, string> = {
@@ -375,6 +377,7 @@ const id: Record<MessageKey, string> = {
   ...projectsId,
   ...accountTabsId,
   ...chromeId,
+  ...titlesId,
 };
 
 const TABLE: Record<LocaleCode, Partial<Record<MessageKey, string>>> = {

@@ -3,6 +3,7 @@ import { getSupabase } from '../../../../lib/supabase';
 import { resolvePayCode } from '../../../../lib/payCode.ts';
 import { decodeRouteParam } from '../../../../lib/routeParam.ts';
 import { pageMetadata } from '../../../../lib/seo';
+import { localTitle } from '../../../../lib/i18n/server';
 import { PayLanding } from '../../../../components/PayLanding';
 import { PayNotFound } from '../../../../components/PayNotFound';
 import { ExternalWalletProvider } from '../../../../components/ExternalWalletProvider';
@@ -34,6 +35,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const preset = parsePayPreset(searchParams);
   return pageMetadata({
     title: 'Pay on Flizy',
+    tabTitle: await localTitle('title.pay'),
     description: preset.amount
       ? `A request for ${preset.amount} ${symbolLabel(preset.asset)} on Flizy. Open to review and pay.`
       : 'Pay a Flizy account. Scan the QR or open this link.',

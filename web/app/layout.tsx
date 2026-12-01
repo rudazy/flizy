@@ -15,6 +15,7 @@ import { featureFlags } from '../lib/features.ts';
 import { FeaturesProvider } from '../components/FeaturesProvider';
 import { INSTALL_CAPTURE_JS } from '../lib/installCapture';
 import { OG_IMAGE } from '../lib/seo';
+import { localTitle } from '../lib/i18n/server';
 import './globals.css';
 
 function siteOrigin() {
@@ -32,7 +33,7 @@ const SITE_TITLE = 'Flizy | Pay anyone with a phone number';
 const SITE_DESCRIPTION =
   'Pay and get paid by phone number, email or username, from WhatsApp, Telegram or the web. Pay links, requests and receipts.';
 
-export const metadata: Metadata = {
+const SITE_METADATA: Metadata = {
   metadataBase: new URL(origin),
   title: {
     default: SITE_TITLE,
@@ -95,6 +96,11 @@ export const metadata: Metadata = {
     'mobile-web-app-capable': 'yes',
   },
 };
+
+/** The site's metadata, with the default tab title in the visitor's language. Link previews keep SITE_TITLE. */
+export async function generateMetadata(): Promise<Metadata> {
+  return { ...SITE_METADATA, title: { default: await localTitle('title.site'), template: '%s | Flizy' } };
+}
 
 export const viewport: Viewport = {
   themeColor: '#0b0a09',

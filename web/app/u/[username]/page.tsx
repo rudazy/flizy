@@ -5,6 +5,7 @@ import { ClientError } from '../../../lib/apiError';
 import { getAccountIdFromCookie } from '../../../lib/cookies';
 import { loadProfile } from '../../../lib/followStore.ts';
 import { pageMetadata } from '../../../lib/seo';
+import { localTitle } from '../../../lib/i18n/server';
 import { validateUsername } from '../../../lib/username.ts';
 
 /**
@@ -22,6 +23,7 @@ export async function generateMetadata({ params: paramsIn }: Props): Promise<Met
   const name = checked.ok ? checked.username : 'profile';
   return pageMetadata({
     title: checked.ok ? `@${checked.username} | Flizy` : 'Profile | Flizy',
+    tabTitle: checked.ok ? undefined : await localTitle('title.profile'),
     description: checked.ok ? `Profile for @${checked.username} on Flizy.` : 'A Flizy profile.',
     path: checked.ok ? `/u/${name}` : '/people',
     noindex: true,

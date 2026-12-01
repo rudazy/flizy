@@ -5,19 +5,25 @@ import { StructuredData, breadcrumbJsonLd } from '../../components/StructuredDat
 import { PublicMailList } from '../../components/PublicMailList';
 import { ENTITY_SENTENCE } from '../../lib/entity';
 import { pageMetadata } from '../../lib/seo';
+import { localTitle, serverT } from '../../lib/i18n/server';
+import { legalNote } from '../../lib/i18n/legalNote';
 import { siteOrigin } from '../../lib/siteOrigin';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Terms of service | Flizy',
-  description:
-    'What Flizy is, that it is testnet with no real-money value, account security, unclaimed escrow, uptime, prohibited use, and termination.',
-  path: '/terms',
-});
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: 'Terms of service | Flizy',
+    tabTitle: await localTitle('title.terms'),
+    description:
+      'What Flizy is, that it is testnet with no real-money value, account security, unclaimed escrow, uptime, prohibited use, and termination.',
+    path: '/terms',
+  });
+}
 
 const UPDATED = '5 October 2026';
 
-export default function TermsPage() {
+export default async function TermsPage() {
   const origin = siteOrigin();
+  const note = legalNote(await serverT());
 
   return (
     <>
@@ -33,6 +39,7 @@ export default function TermsPage() {
         updated={UPDATED}
         otherHref="/privacy"
         otherLabel="Privacy policy"
+        note={note}
       >
         <section className="space-y-3">
           <LegalH id="what">What Flizy is</LegalH>

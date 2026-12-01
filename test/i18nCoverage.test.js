@@ -366,6 +366,55 @@ describe('Search places and Google sign-in words match lib/', () => {
   });
 });
 
+describe('Tab titles follow the language, link previews stay English', () => {
+  const fs = require('fs');
+  const APP = path.join(__dirname, '..', 'web', 'app');
+  const pages = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) return pages(full);
+      return /^(page|layout)\.tsx$/.test(e.name) ? [full] : [];
+    });
+  let M;
+  before(async () => {
+    M = await import(pathToFileURL(path.join(I18N, 'messages.ts')).href);
+  });
+
+  it('gives every fixed English title a tab title with the same English', () => {
+    let seen = 0;
+    for (const file of pages(APP)) {
+      const src = fs.readFileSync(file, 'utf8');
+      for (const m of src.matchAll(/title: '([^']+)',\s*\n\s*tabTitle: await localTitle\('([\w.]+)'\)/g)) {
+        seen += 1;
+        assert.equal(M.en[m[2]], m[1], path.relative(APP, file));
+      }
+    }
+    assert.ok(seen >= 13, `found ${seen} titled pages`);
+  });
+
+  it('keeps the link-preview title English while the tab title changes', async () => {
+    const S = await import(pathToFileURL(path.join(__dirname, '..', 'web', 'lib', 'seo.ts')).href);
+    const meta = S.pageMetadata({ title: 'Log in to Flizy', tabTitle: M.id['title.login'], description: 'x', path: '/login' });
+    assert.deepEqual(meta.title, { absolute: M.id['title.login'] });
+    assert.equal(meta.openGraph.title, 'Log in to Flizy');
+    assert.equal(meta.twitter.title, 'Log in to Flizy');
+    assert.deepEqual(S.pageMetadata({ title: 'Log in to Flizy', description: 'x', path: '/login' }).title, { absolute: 'Log in to Flizy' });
+  });
+
+  it('shows the English-applies note on Terms and Privacy only in a language that has its own text for it', async () => {
+    const L = await import(pathToFileURL(path.join(I18N, 'legalNote.ts')).href);
+    const bound = (locale) => ({ locale, t: (key) => M.t(locale, key) });
+    assert.deepEqual(L.legalNote(bound('id')), { text: M.id['legal.englishApplies'], lang: 'id' });
+    assert.equal(L.legalNote(bound('en')), undefined);
+    assert.equal(L.legalNote(bound('ko')), undefined);
+    for (const page of ['terms', 'privacy']) {
+      const src = fs.readFileSync(path.join(APP, page, 'page.tsx'), 'utf8');
+      assert.match(src, /const note = legalNote\(await serverT\(\)\);/);
+      assert.match(src, /note=\{note\}/);
+    }
+  });
+});
+
 describe('Copy trade paste errors match lib/copyPaste.ts', () => {
   it('words every error the paste can return', async () => {
     const M = await import(pathToFileURL(path.join(I18N, 'messages.ts')).href);

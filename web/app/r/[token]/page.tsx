@@ -6,7 +6,7 @@ import { getWebChain, explorerTxUrl } from '../../../lib/dexServer';
 import { pageMetadata } from '../../../lib/seo';
 import { ethUsd } from '../../../lib/ethUsd.ts';
 import { receiptAmount, receiptHash, receiptUsd, receiptWhen } from '../../../lib/receiptView';
-import { serverT } from '../../../lib/i18n/server';
+import { localTitle, serverT } from '../../../lib/i18n/server';
 import { ReceiptCard } from '../../../components/ReceiptCard';
 
 /**
@@ -31,6 +31,7 @@ export async function generateMetadata({ params: paramsIn }: Props): Promise<Met
   const r = await readReceipt(params.token);
   const base = pageMetadata({
     title: r ? `Paid ${r.amount} ${r.unit} on Flizy` : 'Receipt on Flizy',
+    tabTitle: r ? await localTitle('title.receiptPaid', { amount: `${r.amount} ${r.unit}` }) : await localTitle('title.receipt'),
     description: r ? `A payment of ${r.amount} ${r.unit} on ${r.network}, ${receiptWhen(r.at)}.` : 'A payment receipt on Flizy.',
     path: `/r/${params.token}`,
     noindex: true,

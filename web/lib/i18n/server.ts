@@ -15,6 +15,14 @@ export async function requestLocale(): Promise<LocaleCode> {
   }
 }
 
+/**
+ * A page's tab title in the visitor's language, for generateMetadata. A link
+ * preview fetch has no language cookie, so it gets the English.
+ */
+export async function localTitle(key: MessageKey, vars?: Record<string, string>): Promise<string> {
+  return t(await requestLocale(), key, vars);
+}
+
 /** t() bound to the visitor's language, for server components. */
 export async function serverT(): Promise<{ locale: LocaleCode; t: (key: MessageKey, vars?: Record<string, string>) => string }> {
   const locale = await requestLocale();

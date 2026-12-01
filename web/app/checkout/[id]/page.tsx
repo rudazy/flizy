@@ -23,7 +23,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { id } = await props.params;
-  return pageMetadata({ title: 'Checkout on Flizy', description: 'Pay this checkout from your wallet.', path: `/checkout/${id || ''}`, noindex: true });
+  return pageMetadata({ title: 'Checkout on Flizy', tabTitle: (await serverT()).t('title.checkout'), description: 'Pay this checkout from your wallet.', path: `/checkout/${id || ''}`, noindex: true });
 }
 
 export default async function CheckoutPage(props: Props) {

@@ -24,7 +24,7 @@ import {
 } from '../../../components/ExploreIcons';
 import { LEVEL_TONES } from '../../../lib/taskLabels';
 import { CATEGORY_KEYS, LEVEL_KEYS, REQUIREMENT_KEYS } from '../../../lib/i18n/taskWords';
-import { serverT } from '../../../lib/i18n/server';
+import { localTitle, serverT } from '../../../lib/i18n/server';
 import type { MessageKey } from '../../../lib/i18n/messages';
 import type { LocaleCode } from '../../../lib/locale';
 
@@ -43,7 +43,8 @@ type T = (key: MessageKey, vars?: Record<string, string>) => string;
  * the record: what actually won, not just who.
  *
  * The page reads in the visitor's language (the language cookie). The tab
- * title and link preview stay English: a preview fetch carries no cookie.
+ * title is the task's own title, and the link preview stays English: a
+ * preview fetch carries no cookie.
  */
 
 export const dynamic = 'force-dynamic';
@@ -77,10 +78,10 @@ const viewerId = cache(() => getAccountIdFromCookie().catch(() => null));
 export async function generateMetadata({ params: paramsIn }: { params: Promise<{ ref: string }> }): Promise<Metadata> {
   const params = await paramsIn;
   const ref = refFrom(params.ref);
-  if (ref === null) return { title: 'Task not found' };
+  if (ref === null) return { title: await localTitle('title.taskNotFound') };
 
   const task = await loadTask(ref, await viewerId()).catch(() => null);
-  if (!task) return { title: 'Task not found' };
+  if (!task) return { title: await localTitle('title.taskNotFound') };
 
   const title = `${task.title} - Flizy task #${task.ref}`;
   const description = `${task.rewardDisplay} for ${task.winnersCount} ${

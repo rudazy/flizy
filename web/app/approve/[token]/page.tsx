@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '../../../lib/seo';
+import { localTitle } from '../../../lib/i18n/server';
 import { ethUsd } from '../../../lib/ethUsd.ts';
 import { ApprovePayment } from '../../../components/ApprovePayment';
 
@@ -13,12 +14,15 @@ import { ApprovePayment } from '../../../components/ApprovePayment';
 
 type Props = { params: Promise<{ token: string }> };
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Approve a payment on Flizy',
-  description: 'Approve one payment with your passkey.',
-  path: '/approve',
-  noindex: true,
-});
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: 'Approve a payment on Flizy',
+    tabTitle: await localTitle('title.approvePayment'),
+    description: 'Approve one payment with your passkey.',
+    path: '/approve',
+    noindex: true,
+  });
+}
 
 export default async function ApprovePage({ params: paramsIn }: Props) {
   const params = await paramsIn;

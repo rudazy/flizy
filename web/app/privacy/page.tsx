@@ -7,19 +7,25 @@ import { ENTITY_SENTENCE } from '../../lib/entity';
 import { publicMail } from '../../lib/publicMail';
 import { StructuredData, breadcrumbJsonLd } from '../../components/StructuredData';
 import { pageMetadata } from '../../lib/seo';
+import { localTitle, serverT } from '../../lib/i18n/server';
+import { legalNote } from '../../lib/i18n/legalNote';
 import { siteOrigin } from '../../lib/siteOrigin';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Privacy policy | Flizy',
-  description:
-    'What Flizy collects, why we hold it, who it is shared with, how long we keep it, and how to pause your account.',
-  path: '/privacy',
-});
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: 'Privacy policy | Flizy',
+    tabTitle: await localTitle('title.privacy'),
+    description:
+      'What Flizy collects, why we hold it, who it is shared with, how long we keep it, and how to pause your account.',
+    path: '/privacy',
+  });
+}
 
 const UPDATED = '20 November 2026';
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
   const origin = siteOrigin();
+  const note = legalNote(await serverT());
   const privacyBox = publicMail('privacy');
 
   return (
@@ -36,6 +42,7 @@ export default function PrivacyPage() {
         updated={UPDATED}
         otherHref="/terms"
         otherLabel="Terms of service"
+        note={note}
       >
         <section className="space-y-3">
           <LegalH id="who">Who we are</LegalH>

@@ -5,6 +5,7 @@ import { DashboardGate } from '../../components/DashboardGate';
 import { ExternalWalletProvider } from '../../components/ExternalWalletProvider';
 import { AppBackgroundSync } from '../../components/AppBackgroundSync';
 import { pageMetadata } from '../../lib/seo';
+import { localTitle } from '../../lib/i18n/server';
 import { APPEARANCE_BOOT_SCRIPT } from '../../lib/appearanceCache';
 
 /**
@@ -12,12 +13,15 @@ import { APPEARANCE_BOOT_SCRIPT } from '../../lib/appearanceCache';
  * read the directive and drop the URL instead of indexing it from inbound links
  * alone — /dashboard is linked from the header, footer and homepage.
  */
-export const metadata: Metadata = pageMetadata({
-  title: 'Dashboard | Flizy',
-  description: 'Your Flizy wallet, trusted people, unlock PIN, and chat link codes.',
-  path: '/dashboard',
-  noindex: true,
-});
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: 'Dashboard | Flizy',
+    tabTitle: await localTitle('title.dashboard'),
+    description: 'Your Flizy wallet, trusted people, unlock PIN, and chat link codes.',
+    path: '/dashboard',
+    noindex: true,
+  });
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (

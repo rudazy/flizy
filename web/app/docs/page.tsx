@@ -2,15 +2,19 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { StructuredData, breadcrumbJsonLd } from '../../components/StructuredData';
 import { pageMetadata } from '../../lib/seo';
+import { localTitle } from '../../lib/i18n/server';
 import { siteOrigin } from '../../lib/siteOrigin';
 import { featureOn, type Feature } from '../../lib/features.ts';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'WhatsApp & Telegram crypto commands | Flizy',
-  description:
-    'Send money by phone number, email or username, from WhatsApp, Telegram or the web.',
-  path: '/docs',
-});
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: 'WhatsApp & Telegram crypto commands | Flizy',
+    tabTitle: await localTitle('title.docs'),
+    description:
+      'Send money by phone number, email or username, from WhatsApp, Telegram or the web.',
+    path: '/docs',
+  });
+}
 
 /** A row naming a paused feature (web/lib/features.ts) is listed only while it is on. */
 const CMD_GROUPS: Array<{

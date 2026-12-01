@@ -7,6 +7,7 @@ export function LegalArticle({
   updated,
   otherHref,
   otherLabel,
+  note,
   children,
 }: {
   eyebrow: string;
@@ -14,6 +15,8 @@ export function LegalArticle({
   updated: string;
   otherHref: string;
   otherLabel: string;
+  /** In the reader's language, above the English text: which version applies. */
+  note?: { text: string; lang: string };
   children: ReactNode;
 }) {
   return (
@@ -36,6 +39,11 @@ export function LegalArticle({
         <p className="text-xs uppercase tracking-[0.18em] text-gold">{eyebrow}</p>
         <h1 className="mt-3 font-sans text-3xl tracking-wide text-paper sm:text-4xl">{title}</h1>
         <p className="mt-3 text-sm text-muted">Last updated {updated}</p>
+        {note ? (
+          <p lang={note.lang} className="mt-4 rounded-[8px] border border-border px-4 py-3 text-sm text-paper">
+            {note.text}
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-8 text-sm leading-relaxed text-muted sm:text-base">{children}</div>

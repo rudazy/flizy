@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PeopleFinder } from '../../components/PeopleFinder';
 import { pageMetadata } from '../../lib/seo';
+import { localTitle } from '../../lib/i18n/server';
 import { featureOn } from '../../lib/features.ts';
 
 /**
@@ -12,12 +13,15 @@ import { featureOn } from '../../lib/features.ts';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'People | Flizy',
-  description: 'Find a Flizy username and open their profile.',
-  path: '/people',
-  noindex: true,
-});
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: 'People | Flizy',
+    tabTitle: await localTitle('title.people'),
+    description: 'Find a Flizy username and open their profile.',
+    path: '/people',
+    noindex: true,
+  });
+}
 
 export default async function PeoplePage(props: { searchParams: Promise<{ q?: string }> }) {
   if (!featureOn('follows')) notFound();

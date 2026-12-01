@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getPublicProject, MAX_LIVE_TASKS_PER_PROJECT } from '../../../lib/tasks';
 import { getAccountIdFromCookie } from '../../../lib/cookies';
 import { pageMetadata } from '../../../lib/seo';
+import { localTitle } from '../../../lib/i18n/server';
 import { ProjectPage } from '../../../components/ProjectPage';
 
 /**
@@ -24,6 +25,7 @@ export async function generateMetadata({ params: paramsIn }: Props): Promise<Met
   if (!project) {
     return pageMetadata({
       title: 'Project | Flizy',
+      tabTitle: await localTitle('title.project'),
       description: 'A Flizy project.',
       path: `/project/${params.handle}`,
       noindex: true,

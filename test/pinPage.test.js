@@ -254,7 +254,9 @@ describe('the approval route', () => {
   it('the page is not indexed and its title says nothing about the request', () => {
     const page = fs.readFileSync(path.join(ROOT, 'web/app/a/[token]/page.tsx'), 'utf8');
     assert.match(page, /robots: \{ index: false, follow: false \}/);
-    assert.match(page, /title: 'Approve on Flizy'/);
+    // The tab title follows the visitor's language; its English is in the catalog.
+    assert.match(page, /title: await localTitle\('title\.approve'\)/);
+    assert.match(fs.readFileSync(path.join(ROOT, 'web/lib/i18n/titles.ts'), 'utf8'), /'title\.approve': 'Approve on Flizy',/);
     assert.match(fs.readFileSync(path.join(ROOT, 'web/app/robots.ts'), 'utf8'), /'\/a\/'/);
   });
 });

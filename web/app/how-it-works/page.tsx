@@ -8,14 +8,18 @@ import {
 } from '../../components/StructuredData';
 import { FLIZY_FAQ, faqAnchor } from '../../lib/flizyFaq';
 import { pageMetadata } from '../../lib/seo';
+import { localTitle } from '../../lib/i18n/server';
 import { siteOrigin } from '../../lib/siteOrigin';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'How Flizy works: send crypto on WhatsApp & Telegram',
-  description:
-    'Set up Flizy once on the web, then send crypto from WhatsApp or Telegram. Account, funding, link code, and everyday chat sends.',
-  path: '/how-it-works',
-});
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: 'How Flizy works: send crypto on WhatsApp & Telegram',
+    tabTitle: await localTitle('title.howItWorks'),
+    description:
+      'Set up Flizy once on the web, then send crypto from WhatsApp or Telegram. Account, funding, link code, and everyday chat sends.',
+    path: '/how-it-works',
+  });
+}
 
 export default function HowItWorksPage() {
   const origin = siteOrigin();

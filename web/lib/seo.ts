@@ -24,6 +24,12 @@ export const OG_IMAGE = {
 type PageMetaInput = {
   /** Full title, used verbatim. Include the brand yourself — the parent template is bypassed. */
   title: string;
+  /**
+   * The browser tab's title, when it differs from `title`: the same title in
+   * the visitor's language (lib/i18n/server.ts localTitle). The link preview
+   * keeps `title`, so a shared link reads the same for everyone.
+   */
+  tabTitle?: string;
   description: string;
   /** Root-relative path, e.g. '/signup'. Resolved against metadataBase. */
   path: string;
@@ -33,13 +39,14 @@ type PageMetaInput = {
 
 export function pageMetadata({
   title,
+  tabTitle,
   description,
   path,
   noindex = false,
 }: PageMetaInput): Metadata {
   return {
     // Absolute so the '%s | Flizy' template does not double the brand name.
-    title: { absolute: title },
+    title: { absolute: tabTitle ?? title },
     description,
     alternates: { canonical: path },
     robots: noindex ? { index: false, follow: true } : { index: true, follow: true },
