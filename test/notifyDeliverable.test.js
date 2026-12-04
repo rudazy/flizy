@@ -47,15 +47,18 @@ const queued = () => fake.db.tables.notifications || [];
 
 describe('the deliverable set', () => {
   it('is exactly the channels a process drains', () => {
-    assert.deepEqual([...DELIVERABLE_CHANNELS].sort(), ['telegram', 'whatsapp']);
+    assert.deepEqual([...DELIVERABLE_CHANNELS].sort(), ['discord', 'telegram', 'whatsapp']);
   });
 
-  it('answers no for every platform channel', () => {
-    for (const ch of ['x', 'github', 'discord']) {
+  it('answers no for every platform channel nothing drains', () => {
+    for (const ch of ['x', 'github']) {
       assert.equal(isDeliverableChannel(ch), false, `${ch} has no reader`);
     }
     assert.equal(isDeliverableChannel('whatsapp'), true);
     assert.equal(isDeliverableChannel('telegram'), true);
+    // Drained by the Discord process; reachable per person only once they have
+    // used the bot (lib/notify.js reachable, tested in discordNotices.test.js).
+    assert.equal(isDeliverableChannel('discord'), true);
     assert.equal(isDeliverableChannel('nonsense'), false);
     assert.equal(isDeliverableChannel(''), false);
   });

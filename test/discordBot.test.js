@@ -265,7 +265,12 @@ describe('the code can never post publicly', () => {
   it('every follow-up and every deferral is ephemeral, and nothing posts to a channel', () => {
     assert.equal((src.match(/\.followUp\(/g) || []).length, (src.match(/followUp\(\{ \.\.\.payload, flags: EPHEMERAL \}\)/g) || []).length);
     assert.match(src, /deferReply\(\{ flags: EPHEMERAL \}\)/);
-    assert.doesNotMatch(src, /\.channel\b|\.send\(\{|ephemeral:\s*false|createMessage|\.reply\(\{/);
+    assert.doesNotMatch(src, /\.channel\b|channels\.fetch|ephemeral:\s*false|createMessage|\.reply\(\{/);
+    // The one send outside an interaction: a direct message, to the person a
+    // notice is for, opened from their own user (sendToIdentity).
+    // replies.send is the ephemeral reply helper above; anything else that sends is a DM.
+    assert.equal((src.match(/(?<!replies)\.send\(/g) || []).length, 1);
+    assert.match(src, /const dm = await user\.createDM\(\);[\s\S]{0,120}await dm\.send\(\{ content, allowedMentions: NO_MENTIONS \}\);/);
   });
 
   it('asks Discord for no intents: interactions only, no message content', () => {

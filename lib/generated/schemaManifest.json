@@ -1482,7 +1482,7 @@
       "kind": "table",
       "name": "sessions",
       "providedBy": "20260721120000_phase_full_features.sql",
-      "requiredBy": "lib/session.js"
+      "requiredBy": "lib/notify.js, lib/session.js"
     },
     {
       "kind": "table",

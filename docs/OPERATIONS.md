@@ -195,7 +195,7 @@ Three units, one codebase, one `.env`:
 | --- | --- | --- |
 | `flizy.service` | `node index.js` (WhatsApp) | Drives headless Chromium |
 | `flizy-telegram.service` | `node telegram.js` (Telegram) | HTTPS long polling, no browser |
-| `flizy-discord.service` | `node discord-bot.js` (Discord) | Gateway, slash commands only; every reply ephemeral. Install once `DISCORD_BOT_TOKEN` is set (`deploy/README-systemd.md`) |
+| `flizy-discord.service` | `node discord-bot.js` (Discord) | Gateway, slash commands only; every reply ephemeral. Notices go by direct message, only to people who have used the bot; a DM Discord refuses for good (50007, 10013) fails at once instead of retrying. Install once `DISCORD_BOT_TOKEN` is set (`deploy/README-systemd.md`) |
 
 They are deliberately separate processes. WhatsApp runs a headless Chromium and is the
 fragile half: session loss, relink prompts, memory pressure. A Chromium failure must not

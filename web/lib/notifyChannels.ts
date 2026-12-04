@@ -4,11 +4,18 @@ import { getSupabase } from './supabase';
  * Channels something actually drains. Mirror of DELIVERABLE_CHANNELS in
  * lib/channelKey.js; test/notifyDeliverable.test.js fails if the two drift.
  *
- * An account can link X, GitHub or Discord, and nothing sends on those. Rows
- * queued for them wait for a reader that does not exist, each one a message
- * somebody was supposed to receive and never does.
+ * An account can link X or GitHub, and nothing sends on those. Rows queued for
+ * them wait for a reader that does not exist, each one a message somebody was
+ * supposed to receive and never does.
  */
-const DELIVERABLE_CHANNELS = new Set(['whatsapp', 'telegram']);
+const DELIVERABLE_CHANNELS = new Set(['whatsapp', 'telegram', 'discord']);
+
+/**
+ * Channels where an identity is reachable only once its owner has used the bot
+ * there, which leaves a chat session row. A linked Discord account is first of
+ * all a claim identity. Mirror of NEEDS_BOT_USE in lib/channelKey.js.
+ */
+const NEEDS_BOT_USE = new Set(['discord']);
 
 /**
  * This module writes to the outbox directly, and `drainOutbox` in lib/notify.js
@@ -65,6 +72,17 @@ export async function notifyAllChannels(accountId: string, body: string): Promis
   for (const row of identities || []) {
     if (!row.channel || !row.external_id) continue;
     if (!DELIVERABLE_CHANNELS.has(String(row.channel))) continue;
+    if (NEEDS_BOT_USE.has(String(row.channel))) {
+      const { data: session, error: sessionErr } = await supabase
+        .from('sessions')
+        .select('id')
+        .eq('account_id', accountId)
+        .eq('channel', String(row.channel))
+        .eq('external_id', String(row.external_id))
+        .limit(1);
+      // Never used the bot there, or the check failed: not messaged there.
+      if (sessionErr || !session || !session.length) continue;
+    }
     try {
       const { error: insErr } = await supabase.from('notifications').insert({
         account_id: accountId,

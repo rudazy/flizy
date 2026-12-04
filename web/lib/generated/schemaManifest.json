@@ -2232,7 +2232,7 @@
       "kind": "table",
       "name": "sessions",
       "providedBy": "20260721120000_phase_full_features.sql",
-      "requiredBy": "web/lib/accountReset.ts, web/lib/securityNotice.ts"
+      "requiredBy": "web/lib/accountReset.ts, web/lib/notifyChannels.ts, web/lib/securityNotice.ts"
     },
     {
       "kind": "table",
