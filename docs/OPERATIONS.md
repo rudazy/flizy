@@ -189,12 +189,13 @@ so no creator can feature their own task.
 
 ## Deployment (systemd)
 
-Two units, one codebase, one `.env`:
+Three units, one codebase, one `.env`:
 
 | Unit | Process | Notes |
 | --- | --- | --- |
 | `flizy.service` | `node index.js` (WhatsApp) | Drives headless Chromium |
 | `flizy-telegram.service` | `node telegram.js` (Telegram) | HTTPS long polling, no browser |
+| `flizy-discord.service` | `node discord-bot.js` (Discord) | Gateway, slash commands only; every reply ephemeral. Install once `DISCORD_BOT_TOKEN` is set (`deploy/README-systemd.md`) |
 
 They are deliberately separate processes. WhatsApp runs a headless Chromium and is the
 fragile half: session loss, relink prompts, memory pressure. A Chromium failure must not
@@ -280,6 +281,7 @@ Copy `.env.example` to `.env` and fill it. Never commit a real `.env`.
 | `BOT_WHATSAPP_NUMBER` | Digits for `wa.me` deep links |
 | `TELEGRAM_BOT_TOKEN` | Telegram client. Never commit it, never log it |
 | `TELEGRAM_BOT_USERNAME` | Bot username, no `@`, for `t.me/…?start=CODE` links. Also set on Vercel |
+| `DISCORD_BOT_TOKEN` | Discord client (`discord-bot.js`), from the Discord Developer Portal. VPS only. Never commit it, never log it |
 | `TELEGRAM_POLL_TIMEOUT_SEC` | Long poll wait, default 30 |
 | `OUTBOX_DRAIN_MS` | Notification outbox poll, default 5000. Worst case delay for a cross-channel notice |
 | `SITE_URL` | Public site URL. Production: `https://flizy.app` (also set `NEXT_PUBLIC_SITE_URL` on Vercel) |

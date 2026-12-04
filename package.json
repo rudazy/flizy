@@ -20,6 +20,7 @@
     "@ammora-protocol/sdk": "0.2.13",
     "@sentry/node": "10.73.0",
     "@supabase/supabase-js": "^2.110.3",
+    "discord.js": "14.28.1",
     "dotenv": "^17.4.2",
     "ethers": "^6.17.0",
     "qrcode-terminal": "^0.12.0",
@@ -28,5 +29,10 @@
   },
   "devDependencies": {
     "pg": "8.22.0"
+  },
+  "overrides": {
+    "@discordjs/ws": {
+      "ws": "8.23.0"
+    }
   }
 }

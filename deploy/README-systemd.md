@@ -2,15 +2,16 @@
 
 Replaces `screen` so the bots restart on crash and reboot.
 
-Two units, one codebase, one `.env`:
+Three units, one codebase, one `.env`:
 
 | Unit | Process | Why separate |
 | --- | --- | --- |
 | `flizy.service` | `node index.js` (WhatsApp) | Drives headless Chromium. The fragile half: session loss, QR relink, memory. |
 | `flizy-telegram.service` | `node telegram.js` (Telegram) | Plain HTTPS long polling. Must stay up when Chromium dies. |
+| `flizy-discord.service` | `node discord-bot.js` (Discord) | Gateway connection for slash commands only. Needs `DISCORD_BOT_TOKEN`; install it once that is set. |
 
-Both talk to the same database, the same engine and the same wallets. A Chromium
-OOM must not take payments offline on both channels, which is the whole reason
+All talk to the same database, the same engine and the same wallets. A Chromium
+OOM must not take payments offline on every channel, which is the whole reason
 they are separate units rather than one process.
 
 ## Git on the server
@@ -50,6 +51,16 @@ sudo systemctl enable flizy flizy-telegram
 sudo systemctl start flizy flizy-telegram
 sudo systemctl status flizy --no-pager
 sudo systemctl status flizy-telegram --no-pager
+```
+
+Discord, once `DISCORD_BOT_TOKEN` is in `/opt/flizy/.env`:
+
+```bash
+sudo cp deploy/flizy-discord.service /etc/systemd/system/flizy-discord.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now flizy-discord
+sudo systemctl status flizy-discord --no-pager
+journalctl -u flizy-discord -f
 ```
 
 ## Telegram
