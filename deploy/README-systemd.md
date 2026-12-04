@@ -53,7 +53,17 @@ sudo systemctl status flizy --no-pager
 sudo systemctl status flizy-telegram --no-pager
 ```
 
-Discord, once `DISCORD_BOT_TOKEN` is in `/opt/flizy/.env`:
+Discord, once `DISCORD_BOT_TOKEN` is in `/opt/flizy/.env`. A Discord chat unlocks through
+`chat_approvals`, so two migrations go with it, in this order:
+
+1. `20261204120000_chat_approvals_discord_expand.sql`, any time before deploying this code. It
+   only adds a rule; the bots already running keep everything they check for.
+2. Deploy, and restart every bot on the new code.
+3. `20261204130000_chat_approvals_discord_contract.sql`, once every bot and the site run the new
+   code. Discord chats can unlock from then on. Applied any earlier, the older bots refuse to
+   start.
+
+Then:
 
 ```bash
 sudo cp deploy/flizy-discord.service /etc/systemd/system/flizy-discord.service

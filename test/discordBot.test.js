@@ -70,7 +70,9 @@ function botWith(handle) {
       if (handle) await handle(ctx, text);
     },
   };
-  return { bot: new DiscordBot({ token: 't', router, log: quiet }), seen };
+  const refreshed = [];
+  const refreshHandle = async (id, name) => refreshed.push([id, name]);
+  return { bot: new DiscordBot({ token: 't', router, log: quiet, refreshHandle }), seen, refreshed };
 }
 
 describe('the slash commands', () => {
