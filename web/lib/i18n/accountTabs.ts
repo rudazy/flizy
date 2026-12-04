@@ -80,6 +80,12 @@ export const accountTabsEn = {
   'acct.chat.copyMessage': 'Copy message',
   'acct.chat.linkApp': 'Link {name}',
   'acct.chat.waiting': 'Waiting for {name}. After you start the bot, this page will show connected.',
+  'acct.chat.discordText':
+    'Add Flizy to a server, or to your own Discord account to use it anywhere. Only you see your commands and the replies.',
+  'acct.chat.discordServer': 'Add to a server',
+  'acct.chat.discordAccount': 'Add to my Discord',
+  'acct.chat.discordLink':
+    'Then link it: in Discord, use {command} with a link code from this page, or sign in with Discord under Platforms and you are linked already.',
 
   'acct.trusted.eyebrow': 'Trusted wallets',
   'acct.trusted.title': 'Add',
@@ -477,6 +483,12 @@ export const accountTabsId: Record<AccountTabsKey, string> = {
   'acct.chat.copyMessage': 'Salin pesan',
   'acct.chat.linkApp': 'Tautkan {name}',
   'acct.chat.waiting': 'Menunggu {name}. Setelah Anda memulai bot, halaman ini akan menampilkan terhubung.',
+  'acct.chat.discordText':
+    'Tambahkan Flizy ke server, atau ke akun Discord Anda sendiri agar bisa dipakai di mana saja. Hanya Anda yang melihat perintah dan balasannya.',
+  'acct.chat.discordServer': 'Tambah ke server',
+  'acct.chat.discordAccount': 'Tambah ke Discord saya',
+  'acct.chat.discordLink':
+    'Lalu tautkan: di Discord, pakai {command} dengan kode tautan dari halaman ini, atau masuk dengan Discord di Platform dan Anda sudah tertaut.',
 
   'acct.trusted.eyebrow': 'Dompet tepercaya',
   'acct.trusted.title': 'Tambah',

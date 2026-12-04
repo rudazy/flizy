@@ -61,6 +61,32 @@ export default function HowItWorksPage() {
 
       <HowToCallBot />
 
+      <section id="discord" className="scroll-mt-24 space-y-4" aria-labelledby="discord-heading">
+        <div>
+          <p className="text-xs uppercase tracking-[0.18em] text-gold">Discord</p>
+          <h2 id="discord-heading" className="mt-2 font-sans text-2xl tracking-wide text-paper">
+            Flizy on Discord
+          </h2>
+        </div>
+        <p className="max-w-xl text-sm leading-relaxed text-muted sm:text-base">
+          Add Flizy to a server, or to your own Discord account to use it in any server and in your
+          DMs. You use it with slash commands such as /send and /balance, and only you see your
+          commands and the replies: nobody else in the channel does.
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <a href="/api/discord/add?to=server" target="_blank" rel="noreferrer" className="btn btn-ghost w-full justify-center sm:w-auto">
+            Add to a server
+          </a>
+          <a href="/api/discord/add?to=account" target="_blank" rel="noreferrer" className="btn btn-ghost w-full justify-center sm:w-auto">
+            Add to my Discord
+          </a>
+        </div>
+        <p className="max-w-xl text-xs leading-relaxed text-muted sm:text-sm">
+          Then link your Flizy account: in Discord, use /link with a code from Account, Chat apps, or
+          sign in with Discord under Account, Platforms and you are linked already.
+        </p>
+      </section>
+
       <section className="space-y-4" aria-labelledby="faq-heading">
         <div>
           <p className="text-xs uppercase tracking-[0.18em] text-gold">FAQ</p>

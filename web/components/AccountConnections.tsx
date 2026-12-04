@@ -431,6 +431,36 @@ export function ChatAppsPanel({
             ) : null}
           </div>
         ) : null}
+
+        {/* Discord: added to a server or to the person's own account, then linked. */}
+        <div className={`rounded-[16px] border p-4 ${brandCard('discord', false)}`}>
+          <div className="flex items-center gap-4">
+            <BrandTile brand="discord" />
+            <div className="min-w-0 flex-1">
+              <span className="font-sans text-[16px] font-semibold text-white">{BRAND_NAME.discord}</span>
+              <p className="m-0 mt-1 font-sans text-[13px] leading-relaxed text-[#9a958c]">{t('acct.chat.discordText')}</p>
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+            <a
+              href="/api/discord/add?to=server"
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-[48px] items-center justify-center gap-2.5 rounded-[12px] border border-[#4a3d1c] bg-[#17140b] font-sans text-[14px] font-semibold text-white no-underline hover:border-[#6a5628]"
+            >
+              {t('acct.chat.discordServer')}
+            </a>
+            <a
+              href="/api/discord/add?to=account"
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-[48px] items-center justify-center gap-2.5 rounded-[12px] border border-[#4a3d1c] bg-[#17140b] font-sans text-[14px] font-semibold text-white no-underline hover:border-[#6a5628]"
+            >
+              {t('acct.chat.discordAccount')}
+            </a>
+          </div>
+          <p className="m-0 mt-3 font-sans text-[12.5px] leading-relaxed text-[#9a958c]">{t('acct.chat.discordLink', { command: '/link CODE' })}</p>
+        </div>
       </div>
     </section>
   );
