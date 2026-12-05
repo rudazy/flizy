@@ -423,6 +423,30 @@ describe('end to end through the shared router', () => {
     assert.match(joined, /\/send 0\.0001 to john/);
   });
 
+  it('cancel closes "how much into this pot?", which it used to leave open with no reply', async () => {
+    const { pendingPotPays } = require('../lib/commands/pending');
+    pendingPotPays.set(`telegram:${TG_ID}`, { code: 'POT1', createdAt: Date.now() });
+    const sent = [];
+    await router.handle(telegramCtx(sent), 'cancel');
+    assert.equal(pendingPotPays.has(`telegram:${TG_ID}`), false);
+    assert.match(sent.map((s) => s.text).join('\n'), /Cancelled\. Nothing was paid\./);
+  });
+
+  it('Telegram still lists the typed confirm: only Discord drops it', async () => {
+    fake.db.tables.link_codes.push({
+      id: 'code-t',
+      account_id: 'acc-a',
+      code: 'T7K2QX99',
+      expires_at: new Date(Date.now() + 60000).toISOString(),
+      used_at: null,
+    });
+    const sent = [];
+    await router.handle(telegramCtx(sent), '/start T7K2QX99');
+    const joined = sent.map((s) => s.text).join('\n');
+    assert.match(joined, /Telegram connected to Flizy/);
+    assert.match(joined, /^\s*confirm\s*$/m);
+  });
+
   it('WhatsApp still links back with its own flag and the typed confirm', async () => {
     fake.db.tables.link_codes.push({
       id: 'code-w',
@@ -599,7 +623,8 @@ describe('Telegram inline button callbacks', () => {
   });
 
   it('refuses anything outside that set', () => {
-    for (const bad of ['0', '21', '', '1 ', 'send 1 to 0xdead', 'confirm cancel', '-1', '1.5']) {
+    // Picks run to 25, the most Discord puts in one menu (lib/chatButtons.js).
+    for (const bad of ['0', '26', '', '1 ', 'send 1 to 0xdead', 'confirm cancel', '-1', '1.5']) {
       assert.equal(
         TelegramBot.isAllowedCallback(bad),
         false,

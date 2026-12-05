@@ -29,13 +29,16 @@ describe('normalizeWaHint / isPlausiblePhone', () => {
 
 describe('formatClaimsMenu', () => {
   it('lists outgoing with All prompt', () => {
-    const text = formatClaimsMenu(
+    // The answer line is a {{answer:}} marker, rendered per channel at delivery.
+    const { renderCommands } = require('../lib/commands/render');
+    const raw = formatClaimsMenu(
       [
         { to_wa_hint: '2348011111111', amount_eth: '0.01', created_at: new Date().toISOString() },
         { to_wa_hint: '2348022222222', amount_eth: '0.02', created_at: new Date().toISOString() },
       ],
       'outgoing'
     );
+    const text = renderCommands(raw, 'whatsapp');
     assert.match(text, /1\./);
     assert.match(text, /2\./);
     assert.match(text, /All/i);

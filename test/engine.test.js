@@ -296,7 +296,9 @@ describe('send preview shows the decision, not the execution plan', () => {
 
   it('offers confirm and cancel as equal choices, then says when it expires', () => {
     // "Or: cancel" read as an afterthought. Both ways out sit on one line.
-    const text = formatPlanPreview(sendPlan());
+    // The answer line is a {{answer:}} marker, rendered per channel at delivery.
+    const { renderCommands } = require('../lib/commands/render');
+    const text = renderCommands(formatPlanPreview(sendPlan()), 'whatsapp');
     assert.match(text, /Reply CONFIRM to send, or CANCEL to stop\./);
     assert.match(text, /Expires in \d+ minutes?\./);
     assert.equal(/Or: cancel/.test(text), false);
