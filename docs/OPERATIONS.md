@@ -281,7 +281,7 @@ Copy `.env.example` to `.env` and fill it. Never commit a real `.env`.
 | `BOT_WHATSAPP_NUMBER` | Digits for `wa.me` deep links |
 | `TELEGRAM_BOT_TOKEN` | Telegram client. Never commit it, never log it |
 | `TELEGRAM_BOT_USERNAME` | Bot username, no `@`, for `t.me/…?start=CODE` links. Also set on Vercel |
-| `DISCORD_BOT_TOKEN` | Discord client (`discord-bot.js`), from the Discord Developer Portal. VPS only. Never commit it, never log it |
+| `DISCORD_BOT_TOKEN` | Discord client (`discord-bot.js`), from the Discord Developer Portal. VPS only. Never commit it, never log it. Dev uses the separate Flizy Dev application's token in `.env.dev`, started with `FLIZY_ENV=dev node discord-bot.js` (`lib/envFile.js`: the root `.env` is never read then) |
 | `DISCORD_OAUTH_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_SECRET` | The Discord application, on Vercel: "Sign in with Discord" on Account, Platforms, and the client id also builds the "Add to a server" and "Add to my Discord" links (`/api/discord/add`). The bot is this same application, so its `DISCORD_BOT_TOKEN` comes from it. Never commit the secret |
 | `TELEGRAM_POLL_TIMEOUT_SEC` | Long poll wait, default 30 |
 | `OUTBOX_DRAIN_MS` | Notification outbox poll, default 5000. Worst case delay for a cross-channel notice |

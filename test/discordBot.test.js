@@ -84,10 +84,23 @@ describe('the slash commands', () => {
   it('are the chat menu, each with a details option, plus /flizy for anything typed', () => {
     const cmds = slashCommands(menu);
     assert.deepEqual(cmds.map((c) => c.name), ['send', 'balance', FREE_TEXT_COMMAND]);
-    for (const c of cmds.slice(0, 2)) {
-      assert.deepEqual(c.options.map((o) => [o.name, o.type, o.required]), [['details', 3, false]]);
-    }
+    // details is required where the bare command does nothing (send), optional where it runs alone (balance).
+    assert.deepEqual(cmds[0].options.map((o) => [o.name, o.type, o.required]), [['details', 3, true]]);
+    assert.deepEqual(cmds[1].options.map((o) => [o.name, o.type, o.required]), [['details', 3, false]]);
     assert.deepEqual(cmds[2].options.map((o) => [o.name, o.required]), [['command', true]]);
+  });
+
+  it('require details exactly where the router would not run the bare command', () => {
+    const { isFlizyCommandBody } = require('../lib/commands/parse');
+    const router = require('../lib/router');
+    const cmds = slashCommands(router.commandMenu());
+    for (const c of cmds.filter((x) => x.name !== FREE_TEXT_COMMAND)) {
+      assert.equal(c.options[0].required, !isFlizyCommandBody(c.name), c.name);
+    }
+    const required = cmds.filter((c) => c.name !== FREE_TEXT_COMMAND && c.options[0].required).map((c) => c.name);
+    assert.ok(required.includes('link'), '/link needs its code');
+    assert.ok(required.includes('send'));
+    assert.ok(!required.includes('help') && !required.includes('balance'));
   });
 
   it('install to a server and to a person, and work in servers, DMs with the bot and other DMs', () => {
@@ -119,6 +132,20 @@ describe('the slash commands', () => {
     assert.equal(commandText('flizy', opts({ command: 'request 5 tusd from bob' })), 'request 5 tusd from bob');
     assert.equal(commandText('flizy', opts({})), '');
     assert.equal(commandText('../x', opts({ details: 'y' })), '');
+  });
+
+  it('take a whole pasted chat message in details as the same command', () => {
+    const opts = (o) => (name) => (name in o ? o[name] : null);
+    const { isFlizyCommandBody } = require('../lib/commands/parse');
+    for (const pasted of ['flizy link AB12CD34EF', 'link AB12CD34EF', 'FLIZY LINK AB12CD34EF', 'AB12CD34EF']) {
+      const text = commandText('link', opts({ details: pasted }));
+      assert.equal(text.toLowerCase(), 'link ab12cd34ef', pasted);
+      assert.ok(isFlizyCommandBody(text), `the router runs it: ${pasted}`);
+    }
+    assert.equal(commandText('send', opts({ details: 'flizy send 10 tusd to ada' })), 'send 10 tusd to ada');
+    // Only a whole repeated word goes: a details text that merely starts with the name stays.
+    assert.equal(commandText('send', opts({ details: 'sender' })), 'send sender');
+    assert.equal(commandText('link', opts({ details: 'linkXYZ' })), 'link linkXYZ');
   });
 });
 

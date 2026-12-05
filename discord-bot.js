@@ -6,14 +6,25 @@
  * connects out to Discord's gateway for interactions only, so no public URL or
  * open port is needed, and it reads no messages (lib/discord/bot.js).
  *
- * Start: node discord-bot.js
+ * Start: node discord-bot.js                 (production, reads .env)
+ *        FLIZY_ENV=dev node discord-bot.js   (dev, reads .env.dev only)
+ * In dev the root .env is never read: see lib/envFile.js.
  */
 
-require('dotenv').config();
+// The env file first, so everything below reads the right one. A refusal here
+// (unsafe .env.dev, unknown FLIZY_ENV) is an operator message, not a crash.
+const envFile = require('./lib/envFile');
+let env;
+try {
+  env = envFile.loadEnv();
+} catch (err) {
+  console.error(`\n${err.message}\n`);
+  process.exit(1);
+}
+const envFileName = env.mode === 'dev' ? '.env.dev' : '.env';
 
 // Installed before the requires below, so a throw while loading them is
-// reported rather than silent. lib/sentry loads dotenv itself, because the
-// env is otherwise not read until lib/runtime, further down.
+// reported rather than silent. It reads SENTRY_DSN from the env loaded above.
 const { initSentry, installProcessHandlers } = require('./lib/sentry');
 initSentry('flizy-discord');
 installProcessHandlers('flizy-discord');
@@ -28,13 +39,17 @@ const { claimExpiryDays } = require('./lib/claimExpiry');
 const token = process.env.DISCORD_BOT_TOKEN;
 if (!token) {
   console.error('Missing DISCORD_BOT_TOKEN.');
-  console.error('Add it to .env (never commit it), then start again.');
+  console.error(`Add it to ${envFileName} (never commit it), then start again.`);
   process.exit(1);
 }
 
 const bot = new DiscordBot({ token, router });
 
 async function main() {
+  // Every module is loaded by now: in dev, confirm none of them replaced a
+  // .env.dev value (with a production one) before anything connects.
+  envFile.assertDevEnvIntact();
+  if (env.mode === 'dev') console.log('Env:                    .env.dev (dev database guard passed)');
   // Schema before code. Refuses to connect if a migration has not been applied.
   await assertSchema();
   checkSecurityConfig('flizy-discord');

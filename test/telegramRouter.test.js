@@ -392,6 +392,53 @@ describe('end to end through the shared router', () => {
     assert.ok(sent.some((s) => s.phoneRequest), 'should prompt for the contact share');
   });
 
+  it('a Discord link points at Chat apps with no other app\'s flag, and lists no typed confirm', async () => {
+    fake.db.tables.link_codes.push({
+      id: 'code-d',
+      account_id: 'acc-a',
+      code: 'D7K2QX99',
+      expires_at: new Date(Date.now() + 60000).toISOString(),
+      used_at: null,
+    });
+    const DISCORD_ID = '123456789012345678';
+    const sent = [];
+    const ctx = {
+      channel: 'discord',
+      externalId: DISCORD_ID,
+      key: `discord:${DISCORD_ID}`,
+      raw: {},
+      reply: async (text, opts) => {
+        sent.push({ text, opts });
+      },
+      resolveVerifiedPhone: async () => null,
+    };
+    // The text a Discord /link reaches the router as (lib/discord/commands.js).
+    await router.handle(ctx, 'link D7K2QX99');
+
+    const joined = sent.map((s) => s.text).join('\n');
+    assert.match(joined, /Discord connected to Flizy/);
+    assert.match(joined, /\/dashboard\/account\?s=chat(\s|$)/m, 'Chat apps, nothing appended');
+    assert.doesNotMatch(joined, /whatsapp=linked|telegram=linked/);
+    assert.doesNotMatch(joined, /^\s*confirm\s*$/m, 'Discord has no typed confirm');
+    assert.match(joined, /\/send 0\.0001 to john/);
+  });
+
+  it('WhatsApp still links back with its own flag and the typed confirm', async () => {
+    fake.db.tables.link_codes.push({
+      id: 'code-w',
+      account_id: 'acc-a',
+      code: 'W7K2QX99',
+      expires_at: new Date(Date.now() + 60000).toISOString(),
+      used_at: null,
+    });
+    const sent = [];
+    await router.handle(whatsappCtx(sent), 'flizy link W7K2QX99');
+    const joined = sent.map((s) => (typeof s === 'string' ? s : s.text)).join('\n');
+    assert.match(joined, /WhatsApp connected to Flizy/);
+    assert.match(joined, /\/dashboard\/account\?s=chat&whatsapp=linked/);
+    assert.match(joined, /^\s*confirm\s*$/m);
+  });
+
   it('tells an unlinked user to link before it will run a money command', async () => {
     const sent = [];
     await router.handle(telegramCtx(sent), '/send 0.01 to john');
