@@ -91,4 +91,14 @@ describe('where people find it', () => {
     assert.match(section, /only you see your\s+commands and the replies/);
     assert.doesNotMatch(section, /network/i, 'per-server networks are not built yet');
   });
+
+  it('How it works tells server admins how to keep Flizy in one channel', () => {
+    const page = read('web/app/how-it-works/page.tsx');
+    const section = page.slice(page.indexOf('<section id="discord"'), page.indexOf('</section>', page.indexOf('<section id="discord"')));
+    assert.match(section, /Keep Flizy in one channel/);
+    assert.match(section, /Server Settings, then Integrations, then Flizy/);
+    assert.match(section, /turn off All Channels/);
+    // Honest about the limit: a personal install is not bound by server settings.
+    assert.match(section, /added Flizy to their own account can still use it anywhere/);
+  });
 });

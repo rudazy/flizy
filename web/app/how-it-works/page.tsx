@@ -85,6 +85,22 @@ export default function HowItWorksPage() {
           Then link your Flizy account: in Discord, use /link with a code from Account, Chat apps, or
           sign in with Discord under Account, Platforms and you are linked already.
         </p>
+        <div className="max-w-xl rounded-md border border-border bg-ink/40 px-4 py-3">
+          <h3 className="font-sans text-sm tracking-wide text-paper">Keep Flizy in one channel</h3>
+          <p className="mt-2 text-xs leading-relaxed text-muted sm:text-sm">
+            For server admins who want Flizy&apos;s commands in a single channel, apart from other
+            bots:
+          </p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs leading-relaxed text-muted sm:text-sm">
+            <li>Open Server Settings, then Integrations, then Flizy.</li>
+            <li>Under Channels, turn off All Channels and add the one you want, such as #flizy.</li>
+            <li>To go further, limit it to certain roles there too.</li>
+          </ol>
+          <p className="mt-2 text-xs leading-relaxed text-muted sm:text-sm">
+            This keeps the command list tidy. Replies are private wherever Flizy is used. People who
+            added Flizy to their own account can still use it anywhere.
+          </p>
+        </div>
       </section>
 
       <section className="space-y-4" aria-labelledby="faq-heading">
