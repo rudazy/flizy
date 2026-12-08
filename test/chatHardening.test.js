@@ -389,6 +389,7 @@ describe('with the transaction PIN off, as the app ships on testnet', () => {
 });
 
 describe('unlink from chat', () => {
+  const { commandText } = require('../lib/discord/commands');
   const { pollApprovals } = require('../lib/chatApprovals');
   const approvals = () => tables().chat_approvals || [];
 
@@ -464,6 +465,23 @@ describe('unlink from chat', () => {
     assert.match(toTg, /Telegram unlinked from Flizy\./);
     assert.doesNotMatch(toTg, /was unlinked from your Flizy account/);
     assert.deepEqual(mails, [{ accountId: OWNER, kind: 'unlinked' }]);
+  });
+
+  it('from Discord, names Discord in the outcome and the notice', async () => {
+    const DC = '1300000000000000077';
+    seed();
+    tables().channel_identities.push({ id: 'i-dc', account_id: OWNER, channel: 'discord', external_id: DC, phone_e164: null });
+    const sent = [];
+    // What the Discord adapter hands the router for /unlink (lib/discord/commands.js commandText).
+    await router.handle(ctxFor(sent, { channel: 'discord', externalId: DC }), commandText('unlink', () => null));
+    assert.match(sent.join('\n'), /Unlink Discord with your PIN on Flizy/);
+    approveOnPage();
+    await pollApprovals();
+    assert.deepEqual(identitiesOf(OWNER).map((i) => i.channel).sort(), ['telegram', 'whatsapp']);
+    const toTg = tables().notifications.filter((n) => n.channel === 'telegram').map((n) => n.body).join('\n');
+    assert.match(toTg, /Discord was unlinked from your Flizy account, from your Discord chat\./);
+    const all = tables().notifications.map((n) => n.body).join('\n') + sent.join('\n');
+    assert.doesNotMatch(all, /\bdiscord (was )?unlinked/, 'never the raw channel id');
   });
 });
 

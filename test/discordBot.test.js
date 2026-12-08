@@ -125,6 +125,19 @@ describe('the slash commands', () => {
     assert.equal(cmds.length, router.commandMenu().length + 1);
   });
 
+  it('Discord also lists /unlink, which Telegram types instead, and the bot publishes it', () => {
+    const router = require('../lib/router');
+    const { DISCORD_EXTRA_MENU } = require('../lib/discord/commands');
+    assert.ok(!router.commandMenu().some((m) => m.command === 'unlink'), "Telegram's menu is unchanged");
+    const cmds = slashCommands([...router.commandMenu(), ...DISCORD_EXTRA_MENU]);
+    const unlink = cmds.find((c) => c.name === 'unlink');
+    assert.ok(unlink, '/unlink is listed');
+    assert.equal(unlink.options[0].required, false, 'bare /unlink runs');
+    assert.equal(commandText('unlink', () => null), 'unlink');
+    const bot = fs.readFileSync(path.join(__dirname, '..', 'lib', 'discord', 'bot.js'), 'utf8');
+    assert.match(bot, /slashCommands([...this.router.commandMenu(), ...DISCORD_EXTRA_MENU])/);
+  });
+
   it('reach the router as the text a chat user would type', () => {
     const opts = (o) => (name) => (name in o ? o[name] : null);
     assert.equal(commandText('send', opts({ details: '  10 tusd   to ada ' })), 'send 10 tusd to ada');
