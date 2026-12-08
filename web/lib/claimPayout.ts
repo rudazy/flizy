@@ -140,6 +140,59 @@ function gasBufferWei(): bigint {
   }
 }
 
+/**
+ * ETH escrow owes every open native claim except one: pending and processing,
+ * as lib/escrowWallet.js getPendingClaimsLiability counts it.
+ */
+async function nativeLiabilityExcept(claimId: string): Promise<bigint> {
+  const PAGE = 1000; // a read stops at 1000 rows: page, or the total comes up short
+  let owed = 0n;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await getSupabase()
+      .from('claims')
+      .select('id, amount_eth, asset, token_address, nft_token_id')
+      .in('status', ['pending', 'processing'])
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const row of data || []) {
+      if (row.id === claimId || !isNativeClaim(row)) continue;
+      try {
+        owed += ethers.parseEther(String(row.amount_eth));
+      } catch {
+        // a malformed row is skipped, as the bot does
+      }
+    }
+    if (!data || data.length < PAGE) break;
+  }
+  return owed;
+}
+
+/** One escrow gas alert per server instance in this window. */
+const GAS_ALERT_EVERY_MS = 30 * 60 * 1000;
+let lastGasAlertAt = 0;
+
+/** Tell every admin that escrow cannot pay gas without spending claim money. Never throws. */
+async function alertEscrowGasLow(escrowAddress: string, balanceWei: bigint, owedWei: bigint, gasBuffer: bigint): Promise<void> {
+  const now = Date.now();
+  if (now - lastGasAlertAt < GAS_ALERT_EVERY_MS) return;
+  lastGasAlertAt = now;
+  const topUp = owedWei + gasBuffer - balanceWei;
+  const text =
+    `Claim escrow ${escrowAddress} is low on gas: it holds ${ethers.formatEther(balanceWei)} ETH ` +
+    `and open claims are owed ${ethers.formatEther(owedWei)} ETH, with ${ethers.formatEther(gasBuffer)} ETH ` +
+    `kept for gas. Send it at least ${ethers.formatEther(topUp > 0n ? topUp : 0n)} ETH. ` +
+    'Claim payouts and refunds are refused until then.';
+  console.error(`[escrow] ${text}`);
+  try {
+    const { data, error } = await getSupabase().from('accounts').select('id').eq('is_admin', true);
+    if (error) throw new Error(error.message);
+    for (const row of data || []) await notifyAllChannels(String(row.id), `Flizy escrow: ${text}`);
+  } catch (err) {
+    console.error('[escrow] admin notice failed:', err instanceof Error ? err.message : 'unknown error');
+  }
+}
+
 /** Match keys this account can use for claim payout. */
 export async function claimKeysForAccount(accountId: string): Promise<{
   phones: string[];
@@ -289,6 +342,16 @@ async function sendFromEscrow(
     return { ok: false, error: 'Network mismatch. Try again shortly.', status: 503 };
   }
 
+  // Gas is paid from escrow ETH, the same balance that holds native claims.
+  // Every escrow send needs every other open native claim, its own ETH and the
+  // gas buffer covered, so a token or NFT send never burns claim money on gas.
+  const ownWei = native ? ethers.parseEther(String(held.amount_eth)) : 0n;
+  const owedWei = (await nativeLiabilityExcept(held.id)) + ownWei;
+  if (escEth < owedWei + gasBuffer) {
+    await alertEscrowGasLow(escrow.address, escEth, owedWei, gasBuffer);
+    return { ok: false, error: unavailable, status: 503 };
+  }
+
   let tx: ethers.TransactionResponse;
   if (isNft) {
     if (!tokenAddr) {
@@ -296,13 +359,6 @@ async function sendFromEscrow(
         ok: false,
         error: `This ${claimAssetSymbol(held)} claim has no collection on record.`,
         status: 400,
-      };
-    }
-    if (escEth < gasBuffer) {
-      return {
-        ok: false,
-        error: unavailable,
-        status: 503,
       };
     }
     const nft = new ethers.Contract(tokenAddr, ERC721_ABI, escrow);
@@ -330,13 +386,6 @@ async function sendFromEscrow(
     if (amountWei <= 0n) {
       return { ok: false, error: 'Invalid claim amount.', status: 400 };
     }
-    if (escEth < amountWei + gasBuffer) {
-      return {
-        ok: false,
-        error: unavailable,
-        status: 503,
-      };
-    }
     tx = await withRelayerLock({ supabase, relayer: escrow.address }, () =>
       escrow.sendTransaction({
         to: toAddress,
@@ -349,13 +398,6 @@ async function sendFromEscrow(
         ok: false,
         error: `This ${claimAssetSymbol(held)} claim has no token on record.`,
         status: 400,
-      };
-    }
-    if (escEth < gasBuffer) {
-      return {
-        ok: false,
-        error: unavailable,
-        status: 503,
       };
     }
     const erc20 = new ethers.Contract(tokenAddr, ERC20_ABI, escrow);

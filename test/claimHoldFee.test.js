@@ -46,13 +46,17 @@ require.cache[gatorPath].exports = {
   },
 };
 const escrowPath = require.resolve('../lib/escrowWallet');
+// Swappable per test: executeClaim takes these at load time.
+let solvency = async () => ({ ok: true, balanceEth: '1', liabilityEth: '0', pendingCount: 0 });
+let gasAlert = async () => true;
 require.cache[escrowPath] = {
   id: escrowPath,
   filename: escrowPath,
   loaded: true,
   exports: {
     getEscrowWallet: () => ({ address: ESCROW }),
-    assertEscrowSolvent: async () => ({ ok: true, balanceEth: '1', liabilityEth: '0', pendingCount: 0 }),
+    assertEscrowSolvent: (...args) => solvency(...args),
+    alertEscrowGasLow: (...args) => gasAlert(...args),
   },
 };
 const redeem = require('../lib/custody/redeem');
@@ -163,6 +167,25 @@ describe('a chat claim hold with a fee', () => {
       ['claim', attempt().id, ACCOUNT, 'charged', HASH]
     );
     assert.equal(attempt().status, 'held');
+  });
+
+  it('escrow low on gas after a hold: admins alerted, and a failing alert never fails the landed hold', async () => {
+    const alerts = [];
+    solvency = async () => ({ ok: true, strictOk: false, escrowAddress: ESCROW, balanceEth: '0.01', liabilityEth: '0.01', pendingCount: 1 });
+    gasAlert = async (s) => {
+      alerts.push(s);
+      throw new Error('notify down');
+    };
+    try {
+      const r = await hold();
+      assert.equal(r.ok, true, JSON.stringify(r));
+      assert.equal(attempt().status, 'held');
+      assert.equal(alerts.length, 1);
+      assert.equal(alerts[0].owedWei, 10n ** 16n);
+    } finally {
+      solvency = async () => ({ ok: true, balanceEth: '1', liabilityEth: '0', pendingCount: 0 });
+      gasAlert = async () => true;
+    }
   });
 
   it('owner path, a token: the fee is a token transfer to the treasury', async () => {
