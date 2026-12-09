@@ -101,6 +101,7 @@ export function ConfirmPassword({
   busy,
   confirmLabel,
   busyLabel,
+  error = '',
 }: {
   intro: string;
   value: string;
@@ -110,6 +111,8 @@ export function ConfirmPassword({
   busy: boolean;
   confirmLabel: string;
   busyLabel: string;
+  /** Why the last try was refused, if it was. */
+  error?: string;
 }) {
   const { t } = useLocale();
   return (
@@ -122,6 +125,11 @@ export function ConfirmPassword({
     >
       <p className="m-0 font-sans text-[12.5px] leading-[1.55] text-[#9a958c]">{intro}</p>
       <SecretInput value={value} onChange={onChange} placeholder={t('acct.password')} autoFocus />
+      {error ? (
+        <p role="alert" className="m-0 rounded-[10px] border border-[#6b2430] bg-[#1a0f11] px-3 py-2 font-sans text-[13px] text-[#f87171]">
+          {error}
+        </p>
+      ) : null}
       <div className="flex gap-2">
         <button
           type="submit"
@@ -225,6 +233,7 @@ export function ChatAppsPanel({
   unlinkBusy,
   awaiting,
   onStart,
+  lastError,
 }: {
   links: ChatLink[];
   code: LinkCode | null;
@@ -241,12 +250,16 @@ export function ChatAppsPanel({
   /** The app the person went off to link, while the page waits for it. */
   awaiting: 'whatsapp' | 'telegram' | null;
   onStart: (channel: 'whatsapp' | 'telegram') => void;
+  /** The page notice, shown only in the form whose last try was refused. */
+  lastError: string;
 }) {
   const [copied, setCopied] = useState(false);
   const { t, locale } = useLocale();
   // A code hands a chat control of the account, so minting one takes the password.
   const [askingPassword, setAskingPassword] = useState(false);
   const [generatePassword, setGeneratePassword] = useState('');
+  // Which form sent the last try: 'code', or the app being unlinked.
+  const [tried, setTried] = useState<string | null>(null);
   const linkedCount = CHAT_APPS.filter((app) => links.some((l) => l.channel === app)).length;
 
   async function copyMessage() {
@@ -315,11 +328,15 @@ export function ChatAppsPanel({
                   intro={t('acct.chat.unlinkIntro')}
                   value={password}
                   onChange={onPassword}
-                  onSubmit={() => onConfirmUnlink(app)}
+                  onSubmit={() => {
+                    setTried(app);
+                    onConfirmUnlink(app);
+                  }}
                   onCancel={() => onToggleUnlink(app)}
                   busy={unlinkBusy}
                   confirmLabel={t('acct.confirmUnlink', { name })}
                   busyLabel={t('acct.unlinking')}
+                  error={tried === app ? lastError : ''}
                 />
               ) : null}
             </div>
@@ -341,7 +358,10 @@ export function ChatAppsPanel({
 
         <button
           type="button"
-          onClick={() => setAskingPassword((open) => !open)}
+          onClick={() => {
+            setTried(null);
+            setAskingPassword((open) => !open);
+          }}
           disabled={generating}
           className="btn-sun relative mt-1 flex h-[54px] w-full items-center justify-center overflow-hidden rounded-[12px] font-sans text-[16px] font-semibold disabled:opacity-60"
         >
@@ -358,6 +378,7 @@ export function ChatAppsPanel({
             value={generatePassword}
             onChange={setGeneratePassword}
             onSubmit={() => {
+              setTried('code');
               void onGenerate(generatePassword).then((minted) => {
                 if (!minted) return;
                 setGeneratePassword('');
@@ -365,12 +386,14 @@ export function ChatAppsPanel({
               });
             }}
             onCancel={() => {
+              setTried(null);
               setGeneratePassword('');
               setAskingPassword(false);
             }}
             busy={generating}
             confirmLabel={t('acct.chat.create')}
             busyLabel={t('acct.chat.generating')}
+            error={tried === 'code' ? lastError : ''}
           />
         ) : null}
 

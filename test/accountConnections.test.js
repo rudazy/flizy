@@ -25,6 +25,19 @@ describe('Chat apps', () => {
     assert.match(PAGE, /onConfirmUnlink=\{\(channel\) => void onUnlinkChat\(channel\)\}/);
   });
 
+  it('a refused code or unlink says why, in the form that was refused', () => {
+    // The password form shows the reason under the field.
+    assert.match(CONNECT, /<SecretInput value=\{value\} onChange=\{onChange\} placeholder=\{t\('acct\.password'\)\} autoFocus \/>\s*\{error \? \(\s*<p role="alert"/);
+    // The page hands the panel its notice; the panel shows it only where the try came from.
+    assert.match(PAGE, /lastError=\{msg\}\s*\/>/);
+    assert.match(CONNECT, /setTried\('code'\);\s*void onGenerate\(generatePassword\)/);
+    assert.match(CONNECT, /error=\{tried === 'code' \? lastError : ''\}/);
+    assert.match(CONNECT, /setTried\(app\);\s*onConfirmUnlink\(app\);/);
+    assert.match(CONNECT, /error=\{tried === app \? lastError : ''\}/);
+    // Opening or cancelling the code form drops an old reason.
+    assert.equal((CONNECT.match(/setTried\(null\);/g) || []).length, 2);
+  });
+
   it('starting a link still marks the app the page waits for', () => {
     assert.match(PAGE, /onStart=\{\(channel\) => \{\s*markAwaitingChatLink\(channel\);\s*setAwaitingChat\(channel\);/);
   });

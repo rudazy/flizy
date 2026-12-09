@@ -983,6 +983,7 @@ export default function AccountPage() {
             markAwaitingChatLink(channel);
             setAwaitingChat(channel);
           }}
+          lastError={msg}
         />
       ) : null}
 
