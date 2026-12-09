@@ -20,6 +20,12 @@ export const chromeEn = {
   'bell.empty': 'No payments yet.',
   'bell.err': 'Could not load payments.',
   'bell.justNow': 'Just now',
+  // A stored payment notice, worded again for the reader (lib/noticeText.ts).
+  'bell.received': 'You received {amount} {asset} from {from}.',
+  'bell.fromClaim': 'a held claim',
+  'bell.businessFee': 'Flizy kept {fee} {asset} as the business fee on {price} {asset}.',
+  'bell.for': 'For: {note}',
+  'bell.inWallet': 'It is in your Flizy wallet: {url}',
 
   'search.aria': 'Search Flizy',
   'search.ph': 'Search pages, tokens, projects, tasks, @username',
@@ -164,6 +170,11 @@ export const chromeId: Record<ChromeKey, string> = {
   'bell.empty': 'Belum ada pembayaran.',
   'bell.err': 'Tidak dapat memuat pembayaran.',
   'bell.justNow': 'Baru saja',
+  'bell.received': 'Anda menerima {amount} {asset} dari {from}.',
+  'bell.fromClaim': 'klaim yang ditahan',
+  'bell.businessFee': 'Flizy menahan {fee} {asset} sebagai biaya bisnis dari {price} {asset}.',
+  'bell.for': 'Untuk: {note}',
+  'bell.inWallet': 'Sudah ada di dompet Flizy Anda: {url}',
 
   'search.aria': 'Cari di Flizy',
   'search.ph': 'Cari halaman, token, proyek, tugas, @username',

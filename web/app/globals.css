@@ -468,6 +468,12 @@ textarea {
   animation-play-state: paused;
 }
 
+/* Chips slide out under a soft edge, so a cut-off chip reads as moving, not clipped. */
+.token-marquee-edge {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scan-orbit {
     animation: none;

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { BellIcon } from './ExploreIcons';
 import { useLocale } from './LocaleProvider';
 import { DATE_LOCALE } from '../lib/locale';
+import { localizeNotice } from '../lib/noticeText';
 import type { MessageKey } from '../lib/i18n/messages';
 import type { LocaleCode } from '../lib/locale';
 
@@ -156,7 +157,7 @@ export function NoticeBell({ className, iconSize = 17 }: { className: string; ic
               >
                 <span className="flex w-full items-start gap-2">
                   {row.unread ? <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sun" aria-hidden="true" /> : null}
-                  <span className="whitespace-pre-wrap font-sans text-[13px] leading-5 text-[#f5f5f5]">{row.body}</span>
+                  <span className="whitespace-pre-wrap font-sans text-[13px] leading-5 text-[#f5f5f5]">{localizeNotice(row.body, t)}</span>
                 </span>
                 {row.createdAt ? <span className="font-sans text-[11px] text-[#9d9d9d]">{ago(row.createdAt, t, locale)}</span> : null}
               </button>

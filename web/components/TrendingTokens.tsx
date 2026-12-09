@@ -132,7 +132,7 @@ export function TrendingTokens() {
         <span className="flex-1">{t('home.trending.title')}</span>
         <ChevronRightIcon size={12} className="text-[#8d8d8d]" />
       </Link>
-      <div className="mt-[6px] flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="token-marquee-edge mt-[6px] flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {chips === null ? (
           <div className="flex gap-[5px]">
             {[0, 1].map((i) => (
