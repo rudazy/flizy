@@ -38,6 +38,12 @@ describe('Chat apps', () => {
     assert.equal((CONNECT.match(/setTried\(null\);/g) || []).length, 2);
   });
 
+  it('a text field never widens its card past a phone screen', () => {
+    // An input's default width (about 20 characters) sizes the grid track it
+    // sits in; at 360px that pushed the Trusted card's buttons off screen.
+    assert.match(CONNECT, /const FIELD_INPUT =[\s\S]*?'w-0 min-w-0 flex-1 /);
+  });
+
   it('starting a link still marks the app the page waits for', () => {
     assert.match(PAGE, /onStart=\{\(channel\) => \{\s*markAwaitingChatLink\(channel\);\s*setAwaitingChat\(channel\);/);
   });

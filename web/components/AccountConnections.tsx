@@ -153,7 +153,8 @@ export function ConfirmPassword({
 const FIELD =
   'flex min-h-[54px] w-full items-center gap-3 rounded-[12px] border border-[#2e2e33] bg-[#0d0d0e] px-4 transition-colors focus-within:border-sun/70';
 const FIELD_INPUT =
-  'min-w-0 flex-1 bg-transparent font-sans text-[15px] text-white outline-none placeholder:text-[#6f6a62]';
+  // w-0: an input's default width (about 20 characters) would otherwise widen the grid it sits in past a phone screen.
+  'w-0 min-w-0 flex-1 bg-transparent font-sans text-[15px] text-white outline-none placeholder:text-[#6f6a62]';
 
 export function SecretInput({
   value,

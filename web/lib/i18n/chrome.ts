@@ -1,12 +1,14 @@
 /**
  * The app's frame: the header (home tile, search, notifications), the search
- * panel and the places it offers, and the login page.
+ * panel and the places it offers, the login page, the site header on public
+ * pages, and the dashboard's loading and signed-out screens.
  *
  * English and Indonesian. Korean and Chinese show the English until they are
- * translated (messages.ts falls back key by key). Notification text comes from
- * the server and help answers from the FAQ; both stay as written. Place names
- * and Google sign-in errors that lib/ keeps in English are matched to keys in
- * lib/i18n/chromeWords.ts.
+ * translated (messages.ts falls back key by key). Payment notices are stored in
+ * English and reworded at display with the bell keys here
+ * (web/lib/noticeText.ts); any other notice text and help answers from the
+ * FAQ stay as written. Place names and Google sign-in errors that lib/ keeps
+ * in English are matched to keys in lib/i18n/chromeWords.ts.
  */
 
 export const chromeEn = {
@@ -26,6 +28,18 @@ export const chromeEn = {
   'bell.businessFee': 'Flizy kept {fee} {asset} as the business fee on {price} {asset}.',
   'bell.for': 'For: {note}',
   'bell.inWallet': 'It is in your Flizy wallet: {url}',
+
+  // The site header on public pages, and the dashboard's loading and signed-out screens.
+  'site.guide': 'Guide',
+  'site.docs': 'Docs',
+  'site.developers': 'Developers',
+  'site.app': 'App',
+  'site.getStarted': 'Get started',
+  'gate.loading': 'Loading your dashboard...',
+  'gate.checkingWallet': 'Checking your wallet...',
+  'gate.title': 'Dashboard',
+  'gate.createAccount': 'Create account',
+  'gate.ownWallet': 'Or explore, swap and trade NFTs with your own wallet. No account needed.',
 
   'search.aria': 'Search Flizy',
   'search.ph': 'Search pages, tokens, projects, tasks, @username',
@@ -175,6 +189,17 @@ export const chromeId: Record<ChromeKey, string> = {
   'bell.businessFee': 'Flizy menahan {fee} {asset} sebagai biaya bisnis dari {price} {asset}.',
   'bell.for': 'Untuk: {note}',
   'bell.inWallet': 'Sudah ada di dompet Flizy Anda: {url}',
+
+  'site.guide': 'Panduan',
+  'site.docs': 'Dokumen',
+  'site.developers': 'Pengembang',
+  'site.app': 'Aplikasi',
+  'site.getStarted': 'Mulai',
+  'gate.loading': 'Memuat dasbor Anda...',
+  'gate.checkingWallet': 'Memeriksa dompet Anda...',
+  'gate.title': 'Dasbor',
+  'gate.createAccount': 'Buat akun',
+  'gate.ownWallet': 'Atau jelajahi, tukar, dan perdagangkan NFT dengan dompet Anda sendiri. Tanpa akun.',
 
   'search.aria': 'Cari di Flizy',
   'search.ph': 'Cari halaman, token, proyek, tugas, @username',

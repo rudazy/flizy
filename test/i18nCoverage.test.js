@@ -127,6 +127,8 @@ describe('translated screens text', () => {
     'components/SiteSearch.tsx',
     'components/PasswordField.tsx',
     'app/login/LoginForm.tsx',
+    'components/SiteHeader.tsx',
+    'components/DashboardGate.tsx',
   ];
   for (const file of FILES) {
     it(`${file} writes no English of its own`, () => {

@@ -32,7 +32,7 @@ const DEFINITIONS: Array<[string, string]> = [
   ['Rewards', 'Rewards recorded in the week: cashback, referral and business rewards, and any hand-written adjustment.'],
   ['Share of net fees', 'Rewards recorded in the week divided by the net fees of the week.'],
   ['Kept', 'Net fees of the week less the rewards recorded in it.'],
-  ['Points', 'What users see. One point is one cent of reward.'],
+  ['Points', 'What users see. One point is one dollar of reward.'],
   ['Top earners', 'Accounts with the most rewards so far.'],
   ['Without team', 'Leaves out the fees paid by, and the rewards earned by, the test and team accounts.'],
 ];

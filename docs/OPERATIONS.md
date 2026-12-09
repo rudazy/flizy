@@ -483,7 +483,7 @@ when the permission cannot take it. It is never sent on the owner key.
 - **What people see.** The chat command `rewards` (also `reward`, `points`) and Account >
   Rewards show the account's points and its latest entries, named in words ("Cashback on a
   payment", "Referral reward: @name", "Business reward"), never with a share (`lib/rewardsView.js`,
-  the same reader for both). One point is one cent of reward. The balance is `reward_balance`
+  the same reader for both). One point is one dollar of reward. The balance is `reward_balance`
   (migration `20261117130000_reward_balance.sql`), summed in the database.
 - **Admin view.** `/dashboard/admin/rewards` is private like the traction dashboard (admins
   only, a 404 for anyone else, never indexed) and laid out the same way: fees charged and rewards

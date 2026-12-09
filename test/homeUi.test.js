@@ -36,6 +36,14 @@ describe('Home leaves out what the web does not do', () => {
   });
 });
 
+describe('fitting a phone', () => {
+  it('lets the overview cards shrink, so a long subtitle is cut short rather than widening the page', () => {
+    // Without min-w-0 on its items, the grid track grows to the full one-line
+    // subtitle: in Indonesian that put the cards 12px past a 360px screen.
+    assert.match(HOME, /\{slide === 'overview' \? \(\s*<div className="!mt-\[13\.5px\] grid min-w-0 gap-\[11\.5px\] \[&>\*\]:min-w-0">/);
+  });
+});
+
 describe('figures', () => {
   it('starts the balance covered and never shows a dollar amount', () => {
     assert.match(HOME, /const \[balanceOpen, setBalanceOpen\] = useState\(false\);/);

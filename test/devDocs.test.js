@@ -178,7 +178,7 @@ describe('finding the docs', () => {
   });
 
   it('the header links to them from md up, where it has room', () => {
-    assert.match(read('web/components/SiteHeader.tsx'), /<Link href="\/developers" className="nav-link !hidden md:!inline-flex">\s*Developers\s*<\/Link>/);
+    assert.match(read('web/components/SiteHeader.tsx'), /<Link href="\/developers" className="nav-link !hidden md:!inline-flex">\s*\{t\('site\.developers'\)\}\s*<\/Link>/);
   });
 
   it('the footer and the Developers tab link to them', () => {

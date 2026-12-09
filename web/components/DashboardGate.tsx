@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useDashboard } from './DashboardProvider';
+import { useLocale } from './LocaleProvider';
 import { AppBottomNav } from './AppBottomNav';
 import { PwaRegister } from './PwaRegister';
 import { EmailVerifyGate } from './EmailVerifyGate';
@@ -19,6 +20,7 @@ function hasUsername(data: { account?: { username?: string | null } }): boolean 
 
 export function DashboardGate({ children }: { children: ReactNode }) {
   const { data, error, msg, signedOut } = useDashboard();
+  const { t } = useLocale();
   const wallet = useExternalWallet();
   const pathname = usePathname() || '/dashboard';
   const search = useSearchParams();
@@ -44,7 +46,7 @@ export function DashboardGate({ children }: { children: ReactNode }) {
   if (signedOut && !data && wallet && !wallet.ready && isWalletModePath(pathname)) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <p className="text-sm text-muted">Checking your wallet...</p>
+        <p className="text-sm text-muted">{t('gate.checkingWallet')}</p>
       </div>
     );
   }
@@ -52,19 +54,19 @@ export function DashboardGate({ children }: { children: ReactNode }) {
   if (error && !data) {
     return (
       <div className="fade-up mx-auto max-w-md space-y-5 py-8">
-        <h1 className="font-sans text-3xl tracking-wide text-paper">Dashboard</h1>
+        <h1 className="font-sans text-3xl tracking-wide text-paper">{t('gate.title')}</h1>
         <div className="alert alert-warn">{error}</div>
         <div className="flex gap-3">
           <Link href={loginHref} className="btn btn-primary">
-            Log in
+            {t('auth.login.title')}
           </Link>
           <Link href="/signup" className="btn btn-ghost">
-            Create account
+            {t('gate.createAccount')}
           </Link>
         </div>
         {signedOut && isWalletModePath(pathname) ? (
           <div className="space-y-2 border-t border-[var(--border)] pt-4">
-            <p className="text-sm text-muted">Or explore, swap and trade NFTs with your own wallet. No account needed.</p>
+            <p className="text-sm text-muted">{t('gate.ownWallet')}</p>
             <ContinueWithWallet next={nextPath} className="btn btn-ghost w-full" />
           </div>
         ) : null}
@@ -75,7 +77,7 @@ export function DashboardGate({ children }: { children: ReactNode }) {
   if (!data) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <p className="text-sm text-muted">Loading your dashboard...</p>
+        <p className="text-sm text-muted">{t('gate.loading')}</p>
       </div>
     );
   }

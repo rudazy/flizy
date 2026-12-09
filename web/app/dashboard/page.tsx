@@ -389,7 +389,7 @@ export default function DashboardHomePage() {
       </div>
 
       {slide === 'overview' ? (
-        <div className="!mt-[13.5px] grid gap-[11.5px]">
+        <div className="!mt-[13.5px] grid min-w-0 gap-[11.5px] [&>*]:min-w-0">
           {features.tasks ? (
           <AppCollapsibleCard
             id="home-tasks"

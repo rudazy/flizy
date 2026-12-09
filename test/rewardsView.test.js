@@ -38,8 +38,9 @@ function world(entries, extra = {}) {
 const entry = (over) => ({ account_id: ME, kind: 'cashback', usd_micro: '1000', fee_ledger_id: 'f1', from_account_id: null, created_at: '2026-11-17T10:00:00.000Z', ...over });
 
 describe('points', () => {
-  it('one point is one cent of reward, exact to the micro-dollar', () => {
-    for (const [micro, text] of [[0, '0'], [10000, '1'], ['12345', '1.2345'], [1000, '0.1'], [1, '0.0001'], [-2500, '-0.25'], [1230000, '123']]) {
+  it('one point is one dollar of reward, exact to the micro-dollar', () => {
+    // 10% of a $0.02 fee is $0.002: 0.002 points; 5% is 0.001.
+    for (const [micro, text] of [[0, '0'], [1_000_000, '1'], ['1234567', '1.234567'], [2000, '0.002'], [1000, '0.001'], [1, '0.000001'], [-250_000, '-0.25'], [123_000_000, '123']]) {
       assert.equal(V.pointsText(micro), text, String(micro));
     }
   });
@@ -68,11 +69,11 @@ describe('loading', () => {
       { fee_ledger: [{ id: 'f1', kind: 'p2p' }, { id: 'f4', kind: 'swap' }], accounts: [{ id: ADA, username: 'ada' }] }
     );
     const view = await V.loadRewards(fake.client, ME, { limit: 3 });
-    assert.equal(view.points, '0.425');
+    assert.equal(view.points, '0.00425');
     assert.deepEqual(view.entries.map((e) => [e.label, e.points]), [
-      ['Cashback on a swap', '0.1'],
-      ['Business reward', '0.15'],
-      ['Referral reward: @ada', '0.075'],
+      ['Cashback on a swap', '0.001'],
+      ['Business reward', '0.0015'],
+      ['Referral reward: @ada', '0.00075'],
     ]);
     assert.match(read('lib/rewardsView.js'), /\.eq\('account_id', accountId\)\s+\.order\('created_at', \{ ascending: false \}\)\s+\.limit\(limit \+ 1\)/);
     assert.equal(view.more, true);
