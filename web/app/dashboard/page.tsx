@@ -19,6 +19,7 @@ import { FirstSteps } from '../../components/FirstSteps';
 import { TrendingTokens } from '../../components/TrendingTokens';
 import { formatAmount } from '../../../lib/amountDisplay';
 import { subtractHolding } from '../../lib/reservesMath';
+import { statusPill, statusPillKey } from '../../lib/historyView';
 import {
   AlertCircleIcon,
   ArrowDownIcon,
@@ -64,7 +65,8 @@ export default function DashboardHomePage() {
   const [pinPassword, setPinPassword] = useState('');
   const [githubLinkedNotice, setGithubLinkedNotice] = useState(false);
   const [claimBusyId, setClaimBusyId] = useState('');
-  const [claimMsg, setClaimMsg] = useState('');
+  // ok picks the colour; the text alone cannot, once it is translated.
+  const [claimMsg, setClaimMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [balanceOpen, setBalanceOpen] = useState(false);
   const [walletFlash, setWalletFlash] = useState('');
   const [taskCounts, setTaskCounts] = useState<TaskCounts | null>(null);
@@ -156,24 +158,24 @@ export default function DashboardHomePage() {
     return [
       {
         done: Boolean(data.account.has_pin),
-        title: 'Unlock PIN',
-        body: data.account.has_pin ? 'Set' : 'Required for flizy unlock after lock',
+        title: t('home.check.pin'),
+        body: data.account.has_pin ? t('home.check.pinSet') : t('home.check.pinNeeded'),
         href: '/dashboard/account?s=pin',
       },
       {
         done: data.trusted.length > 0,
-        title: 'Trusted wallet',
-        body: data.trusted.length ? `${data.trusted.length} saved` : 'Required for named sends',
+        title: t('home.check.trusted'),
+        body: data.trusted.length ? t('home.check.trustedSaved', { count: String(data.trusted.length) }) : t('home.check.trustedNeeded'),
         href: '/dashboard/account?s=trusted',
       },
       {
         done: Boolean(data.chatLinked),
-        title: 'Chat app',
-        body: data.chatLinked ? 'Linked' : 'Link one on Account',
+        title: t('home.check.chat'),
+        body: data.chatLinked ? t('home.check.chatLinked') : t('home.check.chatNeeded'),
         href: '/dashboard/account?s=chat',
       },
     ];
-  }, [data]);
+  }, [data, t]);
 
   // One tap copies the full address. Two taps open the wallet.
   const onWalletTap = useTapGesture(
@@ -190,9 +192,9 @@ export default function DashboardHomePage() {
   const walletAddress = data.account.agent_wallet_address || '';
   const walletValue =
     walletFlash === 'copied'
-      ? 'Copied'
+      ? t('home.copied')
       : walletFlash === 'failed'
-        ? 'Not copied'
+        ? t('home.notCopied')
         : walletAddress
           ? shortAddr(walletAddress)
           : '...';
@@ -212,11 +214,11 @@ export default function DashboardHomePage() {
   async function onQuickPin(e: React.FormEvent) {
     e.preventDefault();
     if (pin !== pin2) {
-      setMsg('PINs do not match.');
+      setMsg(t('home.pin.mismatch'));
       return;
     }
     if (!/^\d{4,12}$/.test(pin)) {
-      setMsg('PIN must be 4-12 digits.');
+      setMsg(t('home.pin.digits'));
       return;
     }
     const ok = await setUnlockPin(pin, pinPassword);
@@ -229,7 +231,7 @@ export default function DashboardHomePage() {
 
   async function onClaimOne(claimId: string) {
     setClaimBusyId(claimId);
-    setClaimMsg('');
+    setClaimMsg(null);
     try {
       const res = await fetch('/api/claim/payout', {
         method: 'POST',
@@ -238,18 +240,25 @@ export default function DashboardHomePage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setClaimMsg(json.error || 'Could not claim.');
+        setClaimMsg({ text: json.error || t('home.claim.failed'), ok: false });
         return;
       }
-      setClaimMsg('Claim received. Funds are in your wallet.');
+      setClaimMsg({ text: t('home.claim.ok'), ok: true });
       announceTx();
       setSlide('claims');
     } catch {
-      setClaimMsg('Could not claim. Try again.');
+      setClaimMsg({ text: t('home.claim.retry'), ok: false });
     } finally {
       setClaimBusyId('');
     }
   }
+
+  // The same status words as History (lib/historyView.ts); one it does not know shows as written.
+  const statusText = (status: string) => {
+    const { key } = statusPillKey(status);
+    return key ? t(key) : statusPill(status).label;
+  };
+  const [githubBefore, githubAfter] = t('home.githubLinked').split('{command}');
 
   const nav = [
     {
@@ -275,24 +284,23 @@ export default function DashboardHomePage() {
       <AppTopBar title={t('nav.home')} actionLabel={t('common.refresh')} onAction={refreshAll} actionBusy={refreshing} />
 
       {welcome ? (
-        <div className="alert alert-ok text-sm">
-          Welcome. Set your unlock PIN, then connect WhatsApp or Telegram from Account.
-        </div>
+        <div className="alert alert-ok text-sm">{t('home.welcome')}</div>
       ) : null}
 
       {githubLinkedNotice ? (
         <div className="alert alert-ok text-sm">
-          GitHub linked. Check the Claims slide. Receive holds with{' '}
-          <span className="font-mono text-paper">flizy claim</span> in chat.
+          {githubBefore}
+          <span className="font-mono text-paper">flizy claim</span>
+          {githubAfter}
         </div>
       ) : null}
 
       <div className="!-mt-[14.5px] grid min-w-0 gap-[8.8px] [&>*]:min-w-0">
         {/*
-          The balance starts covered. Each tap of the eye switches between the
-          figure and the mask. formatAmount rather than toFixed so this figure
-          reads the same here as in chat, in history and on a receipt.
-        */}
+         * The balance starts covered. Each tap of the eye switches between the
+         * figure and the mask. formatAmount rather than toFixed so this figure
+         * reads the same here as in chat, in history and on a receipt.
+         */}
         <section
           className="relative h-[101px] overflow-hidden rounded-[6px] border border-[#4a3d1c]"
           style={{ background: 'linear-gradient(100deg, #0e0d0b 0%, #13110b 55%, #1a1508 100%)' }}
@@ -300,12 +308,12 @@ export default function DashboardHomePage() {
           <HeroEmblem />
           <div className="relative px-[16.8px] pt-[17px]">
             <div className="flex items-center gap-[12px]">
-              <span className="font-mono text-[9.2px] uppercase tracking-[0.12em] text-[#cfcfcf]">Available</span>
+              <span className="font-mono text-[9.2px] uppercase tracking-[0.12em] text-[#cfcfcf]">{t('balances.available')}</span>
               <button
                 type="button"
                 onClick={() => setBalanceOpen((open) => !open)}
                 aria-pressed={balanceOpen}
-                aria-label={balanceOpen ? 'Hide balance' : 'Show balance'}
+                aria-label={balanceOpen ? t('home.hideBalance') : t('home.showBalance')}
                 className="hit-44 flex h-[14px] w-[16px] items-center justify-center text-[#ececec] hover:text-white"
               >
                 <EyeMark hidden={!balanceOpen} className="h-[15px] w-[15px]" />
@@ -323,7 +331,7 @@ export default function DashboardHomePage() {
                     : '...'}
                 </span>
               ) : (
-                <span className="flex gap-[5.6px]" aria-label="Balance hidden">
+                <span className="flex gap-[5.6px]" aria-label={t('home.balanceHidden')}>
                   {[0, 1, 2, 3].map((i) => (
                     <span key={i} className="h-[9.6px] w-[9.6px] rounded-full bg-white" />
                   ))}
@@ -331,8 +339,8 @@ export default function DashboardHomePage() {
               )}
               <button
                 type="button"
-                onClick={() => comingSoon('Other assets')}
-                aria-label="Show the total in another asset, coming soon"
+                onClick={() => comingSoon(t('balances.otherAssets'))}
+                aria-label={t('balances.otherAssetsAria')}
                 className="ml-[4px] flex items-center gap-[7px] text-[#ececec] hover:text-white"
               >
                 <span className="font-sans text-[13px]">{nativeBal?.symbol || 'ETH'}</span>
@@ -340,10 +348,10 @@ export default function DashboardHomePage() {
               </button>
             </div>
             <p className="m-0 mt-[11px] flex items-center gap-[6px] font-sans text-[9px] text-[#a9a9a9]">
-              On {chainName}
+              {t('home.onChain', { chain: chainName })}
               <span aria-hidden>{'\u00b7'}</span>
               <Link href="/dashboard/wallet?s=balances" className="text-[#e6e6e6] no-underline hover:text-white">
-                View wallet
+                {t('home.viewWallet')}
               </Link>
             </p>
           </div>
@@ -354,16 +362,17 @@ export default function DashboardHomePage() {
           <button
             type="button"
             onClick={onWalletTap}
-            aria-label={`Wallet address: ${walletValue}. ${
-              walletFlash === 'copied' ? 'Wallet address copied.' : 'Tap to copy it. Double tap opens the wallet.'
-            }`}
+            aria-label={t('home.walletAria', {
+              value: walletValue,
+              hint: walletFlash === 'copied' ? t('home.walletCopiedAria') : t('home.walletTapAria'),
+            })}
             className="flex min-h-[75px] touch-manipulation select-none flex-col rounded-[6px] border border-[#1f1f22] bg-[#0c0c0d] px-[9px] pt-[8px] text-left"
           >
             <TileIcon>
               <WalletIcon size={13} />
             </TileIcon>
             <span className="mt-[7px] font-mono text-[7.6px] uppercase tracking-[0.1em] text-[#d0d0d0]">
-              Wallet address
+              {t('home.walletAddress')}
             </span>
             <span className="mt-[3px] flex w-full items-center justify-between gap-1">
               <span className="truncate font-sans text-[10.5px] font-semibold text-white">{walletValue}</span>
@@ -385,18 +394,18 @@ export default function DashboardHomePage() {
           <AppCollapsibleCard
             id="home-tasks"
             icon={<ListIcon size={15} />}
-            title="Your tasks"
-            subtitle="Tasks you have entered on Explore."
+            title={t('home.tasks.title')}
+            subtitle={t('home.tasks.sub')}
             open={tasksOpen}
             onToggle={() => setTasksOpen((open) => !open)}
           >
             <div className="mt-[12.5px] grid grid-cols-4 border-t border-[#1f1f22] pt-[10px]">
               {(
                 [
-                  ['live', 'Active'],
-                  ['completed', 'Completed'],
-                  ['review', 'In review'],
-                  ['cancelled', 'Cancelled'],
+                  ['live', t('home.tasks.live')],
+                  ['completed', t('home.tasks.completed')],
+                  ['review', t('home.tasks.review')],
+                  ['cancelled', t('home.tasks.cancelled')],
                 ] as const
               ).map(([key, label], i) => (
                 <div
@@ -413,7 +422,7 @@ export default function DashboardHomePage() {
               ))}
             </div>
             <div className="mt-[11px] flex justify-end">
-              <CardLink href="/dashboard/explore?s=tasks">View all</CardLink>
+              <CardLink href="/dashboard/explore?s=tasks">{t('home.viewAll')}</CardLink>
             </div>
           </AppCollapsibleCard>
           ) : null}
@@ -422,9 +431,9 @@ export default function DashboardHomePage() {
             <AppCard className="px-[12px] pb-[12px] pt-[12.5px]">
               <AppCardHeader
                 icon={<AlertCircleIcon size={15} />}
-                title="Set unlock PIN"
-                subtitle="Chat asks for it to unlock after flizy lock."
-                action={<Badge>Recommended</Badge>}
+                title={t('home.pin.title')}
+                subtitle={t('home.pin.sub')}
+                action={<Badge>{t('home.pin.recommended')}</Badge>}
               />
               <form onSubmit={onQuickPin} className="mt-[11px] grid grid-cols-2 gap-[7px]">
                 <input
@@ -434,7 +443,7 @@ export default function DashboardHomePage() {
                   autoComplete="new-password"
                   minLength={4}
                   maxLength={12}
-                  placeholder="PIN (4-12 digits)"
+                  placeholder={t('home.pin.placeholder')}
                   aria-label="PIN"
                   value={pin}
                   onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
@@ -447,8 +456,8 @@ export default function DashboardHomePage() {
                   autoComplete="new-password"
                   minLength={4}
                   maxLength={12}
-                  placeholder="Confirm PIN"
-                  aria-label="Confirm PIN"
+                  placeholder={t('home.pin.confirm')}
+                  aria-label={t('home.pin.confirm')}
                   value={pin2}
                   onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))}
                   required
@@ -457,8 +466,8 @@ export default function DashboardHomePage() {
                   className={`${FIELD} col-span-2`}
                   type="password"
                   autoComplete="current-password"
-                  placeholder="Your account password"
-                  aria-label="Your account password"
+                  placeholder={t('home.pin.password')}
+                  aria-label={t('home.pin.password')}
                   value={pinPassword}
                   onChange={(e) => setPinPassword(e.target.value)}
                   required
@@ -468,7 +477,7 @@ export default function DashboardHomePage() {
                   className="btn-sun col-span-2 h-[31px] rounded-[4px] font-sans text-[10.5px]"
                   disabled={busy === 'pin'}
                 >
-                  {busy === 'pin' ? 'Saving...' : 'Save unlock PIN'}
+                  {busy === 'pin' ? t('home.pin.saving') : t('home.pin.save')}
                 </button>
               </form>
             </AppCard>
@@ -478,8 +487,8 @@ export default function DashboardHomePage() {
             <AppCard className="px-[12px] pb-[11px] pt-[12.5px]">
               <AppCardHeader
                 icon={<AlertCircleIcon size={15} />}
-                title="Needs attention"
-                subtitle="Finish these to keep everything working smoothly."
+                title={t('home.attention.title')}
+                subtitle={t('home.attention.sub')}
                 action={<Badge>{String(openSetup.length)}</Badge>}
               />
               <ul className="m-0 mt-[14.5px] grid list-none gap-[5px] p-0">
@@ -497,7 +506,7 @@ export default function DashboardHomePage() {
                       href={item.href}
                       className="btn-sun hit-y-44 h-[28px] shrink-0 rounded-[4px] px-[13px] font-sans text-[10px] no-underline"
                     >
-                      Open
+                      {t('home.open')}
                     </Link>
                   </li>
                 ))}
@@ -509,12 +518,12 @@ export default function DashboardHomePage() {
             <AppCard className="px-[12px] pb-[12px] pt-[12.5px]">
               <AppCardHeader
                 icon={<CheckIcon size={15} />}
-                title="All set"
-                subtitle="Nothing needs attention. Money moves in chat."
-                action={<Badge>Ready</Badge>}
+                title={t('home.allSet.title')}
+                subtitle={t('home.allSet.sub')}
+                action={<Badge>{t('home.allSet.ready')}</Badge>}
               />
               {linkCode ? (
-                <p className="m-0 mt-[10px] font-mono text-[9.5px] text-sun">Link code ready: {linkCode.code}</p>
+                <p className="m-0 mt-[10px] font-mono text-[9.5px] text-sun">{t('home.linkCodeReady', { code: linkCode.code })}</p>
               ) : null}
             </AppCard>
           ) : null}
@@ -523,20 +532,20 @@ export default function DashboardHomePage() {
           <AppCollapsibleCard
             id="home-actions"
             icon={<BoltIcon size={15} />}
-            title="Quick actions"
-            subtitle="Common things you might need."
+            title={t('home.actions.title')}
+            subtitle={t('home.actions.sub')}
             open={actionsOpen}
             onToggle={() => setActionsOpen((open) => !open)}
           >
             <div className="mt-[11px] grid grid-cols-2 gap-[5px]">
-              <ActionRow href="/dashboard/wallet?s=fund" icon={<ArrowDownIcon size={13} />} label="Receive" />
-              <ActionRow href="/dashboard/swap" icon={<SwapArrowsIcon size={13} />} label="Swap" />
+              <ActionRow href="/dashboard/wallet?s=fund" icon={<ArrowDownIcon size={13} />} label={t('home.actions.receive')} />
+              <ActionRow href="/dashboard/swap" icon={<SwapArrowsIcon size={13} />} label={t('nav.swap')} />
               {features.tasks ? (
-                <ActionRow href="/dashboard/explore/new" icon={<PlusCircleIcon size={13} />} label="Create task" />
+                <ActionRow href="/dashboard/explore/new" icon={<PlusCircleIcon size={13} />} label={t('home.actions.createTask')} />
               ) : (
-                <ActionRow href="/dashboard/wallet?s=history" icon={<HistoryIcon size={13} />} label="History" />
+                <ActionRow href="/dashboard/wallet?s=history" icon={<HistoryIcon size={13} />} label={t('nav.history')} />
               )}
-              <ActionRow href="/dashboard/account?s=profile" icon={<PersonIcon size={13} />} label="Profile" />
+              <ActionRow href="/dashboard/account?s=profile" icon={<PersonIcon size={13} />} label={t('home.actions.profile')} />
             </div>
           </AppCollapsibleCard>
 
@@ -546,9 +555,9 @@ export default function DashboardHomePage() {
             <AppCard className="px-[12px] pb-[12px] pt-[12.5px]">
               <AppCardHeader
                 icon={<UserPlusIcon size={15} />}
-                title="Invite"
-                subtitle="Share your link. Your invite count is on Account."
-                action={<CopyButton value={data.invite.url} label="Copy link" className="!min-h-0 !px-[10px] !py-[6px] !font-sans !text-[9.6px]" />}
+                title={t('home.invite.title')}
+                subtitle={t('home.invite.sub')}
+                action={<CopyButton value={data.invite.url} label={t('home.invite.copy')} className="!min-h-0 !px-[10px] !py-[6px] !font-sans !text-[9.6px]" />}
               />
               <p className="m-0 mt-[11px] break-all rounded-[4px] border border-[#2a2b30] bg-[#0b0b0c] px-[10px] py-[8px] font-mono text-[9px] text-[#e6e6e6]">
                 {data.invite.url}
@@ -562,7 +571,7 @@ export default function DashboardHomePage() {
                     void setAttachInviteOnClaims(e.target.checked);
                   }}
                 />
-                Attach to claims I send
+                {t('home.invite.attach')}
               </label>
             </AppCard>
             </div>
@@ -574,20 +583,17 @@ export default function DashboardHomePage() {
         <AppCard className="!mt-[13.5px] px-[12px] pb-[12px] pt-[12.5px]">
           <AppCardHeader
             icon={<ArrowDownIcon size={15} />}
-            title="Pending claims"
-            subtitle="Money held for you until you claim it."
+            title={t('home.claim.title')}
+            subtitle={t('home.claim.sub')}
             action={<Badge>{String(pendingClaims.length)}</Badge>}
           />
           {claimMsg ? (
-            <div className={`mt-[10px] alert text-sm ${claimMsg.includes('received') ? 'alert-ok' : 'alert-error'}`}>
-              {claimMsg}
+            <div className={`mt-[10px] alert text-sm ${claimMsg.ok ? 'alert-ok' : 'alert-error'}`}>
+              {claimMsg.text}
             </div>
           ) : null}
           {pendingClaims.length === 0 ? (
-            <p className="m-0 mt-[11px] font-sans text-[9px] leading-[13px] text-[#a9a9a9]">
-              No pending claims for you. Holds show here when someone sends to your registration email, a verified
-              secondary email, GitHub, Discord, X or Telegram once linked, or a phone proven on chat.
-            </p>
+            <p className="m-0 mt-[11px] font-sans text-[9px] leading-[13px] text-[#a9a9a9]">{t('home.claim.none')}</p>
           ) : (
             <>
               <ul className="m-0 mt-[11px] grid list-none gap-[5px] p-0">
@@ -595,10 +601,10 @@ export default function DashboardHomePage() {
                   const phoneOnly = c.kind === 'phone' || c.canClaimOnWeb === false;
                   const kindLine =
                     c.kind === 'email'
-                      ? 'Email. Claim here or in chat'
+                      ? t('home.claim.kindEmail')
                       : phoneOnly
-                        ? 'Phone. Claim in WhatsApp or Telegram'
-                        : 'Platform. Claim here or in chat';
+                        ? t('home.claim.kindPhone')
+                        : t('home.claim.kindPlatform');
                   return (
                     <li
                       key={c.id}
@@ -621,7 +627,7 @@ export default function DashboardHomePage() {
                       </span>
                       {phoneOnly ? (
                         <span className="shrink-0 text-right font-sans text-[8.6px] text-[#a9a9a9]">
-                          In the bot:
+                          {t('home.claim.inBot')}
                           <br />
                           <span className="font-mono text-[#e6e6e6]">flizy claim</span>
                         </span>
@@ -632,7 +638,7 @@ export default function DashboardHomePage() {
                           disabled={Boolean(claimBusyId)}
                           onClick={() => void onClaimOne(c.id)}
                         >
-                          {claimBusyId === c.id ? 'Claiming...' : 'Claim'}
+                          {claimBusyId === c.id ? t('home.claim.claiming') : t('home.claim.claim')}
                         </button>
                       )}
                     </li>
@@ -640,7 +646,7 @@ export default function DashboardHomePage() {
                 })}
               </ul>
               <p className="m-0 mt-[9px] font-sans text-[8.6px] text-[#a9a9a9]">
-                Phone money only moves after the number is proven in that chat app.
+                {t('home.claim.phoneNote')}
               </p>
             </>
           )}
@@ -649,35 +655,35 @@ export default function DashboardHomePage() {
 
       {slide === 'go' ? (
         <AppCard className="!mt-[13.5px] px-[12px] pb-[12px] pt-[12.5px]">
-          <AppCardHeader icon={<ArrowRightIcon size={15} />} title="Go" subtitle="Each one opens its own page or slide." />
+          <AppCardHeader icon={<ArrowRightIcon size={15} />} title={t('home.go')} subtitle={t('home.go.sub')} />
           <div className="mt-[11px] grid grid-cols-2 gap-[5px]">
             <ActionRow
               href="/dashboard?s=claims"
               icon={<ArrowDownIcon size={13} />}
-              label="Claims"
-              hint={pendingClaims.length ? `${pendingClaims.length} held` : 'None'}
+              label={t('home.claims')}
+              hint={pendingClaims.length ? t('home.go.held', { count: String(pendingClaims.length) }) : t('home.go.none')}
             />
-            <ActionRow href="/dashboard/account?s=chat" icon={<BoltIcon size={13} />} label="Link chat" hint="WhatsApp, Telegram" />
-            <ActionRow href="/dashboard/account?s=platforms" icon={<PeopleIcon size={13} />} label="Platforms" hint="GitHub and more" />
+            <ActionRow href="/dashboard/account?s=chat" icon={<BoltIcon size={13} />} label={t('home.go.linkChat')} hint={t('home.go.chatApps')} />
+            <ActionRow href="/dashboard/account?s=platforms" icon={<PeopleIcon size={13} />} label={t('home.go.platforms')} hint={t('home.go.platformsHint')} />
             <ActionRow
               href="/dashboard/account?s=profile"
               icon={<PersonIcon size={13} />}
-              label="Username"
-              hint={data.account.username ? `@${data.account.username}` : 'Set'}
+              label={t('home.go.username')}
+              hint={data.account.username ? `@${data.account.username}` : t('home.go.set')}
             />
-            <ActionRow href="/dashboard/wallet?s=fund" icon={<PlusCircleIcon size={13} />} label="Fund" hint="Deposit" />
-            <ActionRow href="/dashboard/history" icon={<HistoryIcon size={13} />} label="History" hint="Activity" />
-            <ActionRow href="/dashboard/swap" icon={<SwapArrowsIcon size={13} />} label="Swap" hint="FLZ" />
-            <ActionRow href="/dashboard/account?s=pin" icon={<AlertCircleIcon size={13} />} label="PIN" hint="Lock" />
+            <ActionRow href="/dashboard/wallet?s=fund" icon={<PlusCircleIcon size={13} />} label={t('wallet.fund')} hint={t('home.go.deposit')} />
+            <ActionRow href="/dashboard/history" icon={<HistoryIcon size={13} />} label={t('nav.history')} hint={t('home.go.activity')} />
+            <ActionRow href="/dashboard/swap" icon={<SwapArrowsIcon size={13} />} label={t('nav.swap')} hint="FLZ" />
+            <ActionRow href="/dashboard/account?s=pin" icon={<AlertCircleIcon size={13} />} label="PIN" hint={t('home.go.lock')} />
           </div>
           <div className="mt-[12px] border-t border-[#1f1f22] pt-[11px]">
-            <p className="m-0 font-mono text-[8px] uppercase tracking-[0.1em] text-[#d0d0d0]">Chat link</p>
+            <p className="m-0 font-mono text-[8px] uppercase tracking-[0.1em] text-[#d0d0d0]">{t('home.go.chatLink')}</p>
             {/* A code takes the account password, which is asked on Account. */}
             <Link
               href="/dashboard/account?s=chat"
               className="btn-sun mt-[7px] flex h-[31px] w-full items-center justify-center rounded-[4px] font-sans text-[10.5px] no-underline"
             >
-              {data.chatLinked ? 'Manage chat apps' : 'Link a chat app'}
+              {data.chatLinked ? t('home.go.manageChat') : t('home.go.linkChatApp')}
             </Link>
             {linkCode ? <p className="m-0 mt-[7px] font-mono text-[10px] text-sun">{linkCode.code}</p> : null}
           </div>
@@ -688,14 +694,12 @@ export default function DashboardHomePage() {
         <AppCard className="!mt-[13.5px] px-[12px] pb-[12px] pt-[12.5px]">
           <AppCardHeader
             icon={<HistoryIcon size={15} />}
-            title="Recent"
-            subtitle="Latest money moves. Full list on History."
-            action={<CardLink href="/dashboard/history">See all</CardLink>}
+            title={t('home.recent')}
+            subtitle={t('home.recent.sub')}
+            action={<CardLink href="/dashboard/history">{t('home.recent.seeAll')}</CardLink>}
           />
           {recent.length === 0 ? (
-            <p className="m-0 mt-[11px] font-sans text-[9px] text-[#a9a9a9]">
-              Nothing yet. After sends, claims, and swaps, they show here.
-            </p>
+            <p className="m-0 mt-[11px] font-sans text-[9px] text-[#a9a9a9]">{t('home.recent.none')}</p>
           ) : (
             <ul className="m-0 mt-[11px] grid list-none gap-[5px] p-0">
               {recent.map((row) => (
@@ -705,7 +709,7 @@ export default function DashboardHomePage() {
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-sans text-[10.5px] text-white">{row.label}</span>
-                    <span className="block font-mono text-[8px] uppercase text-[#a9a9a9]">{row.status}</span>
+                    <span className="block font-mono text-[8px] uppercase text-[#a9a9a9]">{statusText(row.status)}</span>
                   </span>
                   {/* A listing or a cancel moves no money; it shows no amount rather than -0. */}
                   {Number(row.amount) > 0 ? (

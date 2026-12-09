@@ -6,6 +6,7 @@ import { EthDiamondIcon, FlameIcon, ChevronRightIcon } from './ExploreIcons';
 import { formatEthDisplay } from '../lib/tokenFormat';
 import type { DiscoveryToken } from '../lib/tokenDiscovery';
 import { tokenLogo } from '../lib/tokenLogos';
+import { useLocale } from './LocaleProvider';
 
 /**
  * Trending tokens on Home: the listed tokens and their last-hour move, read
@@ -76,6 +77,7 @@ function Mark({ symbol }: { symbol: string }) {
 }
 
 function ChipLink({ chip: c, copy }: { chip: Chip; copy: boolean }) {
+  const { t } = useLocale();
   return (
     <Link
       href={c.href}
@@ -96,7 +98,7 @@ function ChipLink({ chip: c, copy }: { chip: Chip; copy: boolean }) {
             c.change == null ? 'text-[#8d8d8d]' : c.change >= 0 ? 'text-[#2fd27a]' : 'text-[#f05252]'
           }`}
         >
-          {c.change == null ? 'No trades 1h' : `${c.change >= 0 ? '+' : ''}${c.change.toFixed(2)}%`}
+          {c.change == null ? t('home.trending.noTrades') : `${c.change >= 0 ? '+' : ''}${c.change.toFixed(2)}%`}
         </span>
       </span>
     </Link>
@@ -105,6 +107,7 @@ function ChipLink({ chip: c, copy }: { chip: Chip; copy: boolean }) {
 
 export function TrendingTokens() {
   const [chips, setChips] = useState<Chip[] | null>(null);
+  const { t } = useLocale();
 
   useEffect(() => {
     let live = true;
@@ -120,13 +123,13 @@ export function TrendingTokens() {
   }, []);
 
   return (
-    <section className="col-span-2 flex min-w-0 flex-col rounded-[6px] border border-[#1f1f22] bg-[#0c0c0d] px-[8px] pb-[8px] pt-[7px]" aria-label="Trending tokens">
+    <section className="col-span-2 flex min-w-0 flex-col rounded-[6px] border border-[#1f1f22] bg-[#0c0c0d] px-[8px] pb-[8px] pt-[7px]" aria-label={t('home.trending.title')}>
       <Link
         href="/dashboard/explore?s=tokens"
         className="flex items-center gap-[6px] px-[1px] font-sans text-[11px] text-white no-underline hover:text-sun"
       >
         <FlameIcon size={12} className="text-sun" />
-        <span className="flex-1">Trending tokens</span>
+        <span className="flex-1">{t('home.trending.title')}</span>
         <ChevronRightIcon size={12} className="text-[#8d8d8d]" />
       </Link>
       <div className="mt-[6px] flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -137,7 +140,7 @@ export function TrendingTokens() {
             ))}
           </div>
         ) : chips.length === 0 ? (
-          <p className="m-0 self-center font-sans text-[10px] text-[#8d8d8d]">No listed token has a pool yet.</p>
+          <p className="m-0 self-center font-sans text-[10px] text-[#8d8d8d]">{t('home.trending.none')}</p>
         ) : (
           <div className="token-marquee flex w-max">
             <div className="flex gap-[5px] pr-[5px]">

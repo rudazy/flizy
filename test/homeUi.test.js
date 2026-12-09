@@ -24,13 +24,14 @@ describe('Home leaves out what the web does not do', () => {
   });
 
   it('offers Receive, Swap, Create task and Profile as quick actions', () => {
+    // Labels are translation keys (web/lib/i18n/home.ts): Receive, Swap, Create task, Profile.
     for (const [href, label] of [
-      ['/dashboard/wallet?s=fund', 'Receive'],
-      ['/dashboard/swap', 'Swap'],
-      ['/dashboard/explore/new', 'Create task'],
-      ['/dashboard/account?s=profile', 'Profile'],
+      ['/dashboard/wallet?s=fund', "t('home.actions.receive')"],
+      ['/dashboard/swap', "t('nav.swap')"],
+      ['/dashboard/explore/new', "t('home.actions.createTask')"],
+      ['/dashboard/account?s=profile', "t('home.actions.profile')"],
     ]) {
-      assert.ok(HOME.includes(`href="${href}"`) && HOME.includes(`label="${label}"`), `${label} is missing`);
+      assert.ok(HOME.includes(`href="${href}"`) && HOME.includes(`label={${label}}`), `${label} is missing`);
     }
   });
 });
@@ -57,8 +58,8 @@ describe('dropdown cards', () => {
   it('starts Your tasks and Quick actions closed, each opened by its header', () => {
     assert.match(HOME, /const \[tasksOpen, setTasksOpen\] = useState\(false\);/);
     assert.match(HOME, /const \[actionsOpen, setActionsOpen\] = useState\(false\);/);
-    assert.match(HOME, /title="Your tasks"[\s\S]{0,120}open=\{tasksOpen\}\s+onToggle=\{\(\) => setTasksOpen\(\(open\) => !open\)\}/);
-    assert.match(HOME, /title="Quick actions"[\s\S]{0,120}open=\{actionsOpen\}\s+onToggle=\{\(\) => setActionsOpen\(\(open\) => !open\)\}/);
+    assert.match(HOME, /title=\{t\('home\.tasks\.title'\)\}[\s\S]{0,120}open=\{tasksOpen\}\s+onToggle=\{\(\) => setTasksOpen\(\(open\) => !open\)\}/);
+    assert.match(HOME, /title=\{t\('home\.actions\.title'\)\}[\s\S]{0,120}open=\{actionsOpen\}\s+onToggle=\{\(\) => setActionsOpen\(\(open\) => !open\)\}/);
     const card = fs.readFileSync(path.join(__dirname, '..', 'web', 'components', 'AppCard.tsx'), 'utf8');
     assert.match(card, /aria-expanded=\{open\}/);
     assert.match(card, /\{open \? <div id=\{id\}>\{children\}<\/div> : null\}/);

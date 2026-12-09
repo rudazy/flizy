@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useDashboard } from './DashboardProvider';
+import { useLocale } from './LocaleProvider';
 import { CheckIcon, ChevronRightIcon } from './ExploreIcons';
 import { TX_EVENT } from '../lib/txSignal';
 import { STARTER_AMOUNT_ETH, STARTER_HOST } from '../lib/starterHost';
@@ -34,6 +35,7 @@ function hiddenBefore(): boolean {
 
 export function FirstSteps() {
   const { data, holdings } = useDashboard();
+  const { t } = useLocale();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [hidden, setHidden] = useState(true);
 
@@ -80,26 +82,27 @@ export function FirstSteps() {
   const steps = [
     {
       done: progress.chatLinked,
-      title: 'Link WhatsApp or Telegram',
-      sub: 'Use Flizy from the chat you already have.',
+      title: t('home.starter.chat'),
+      sub: t('home.starter.chatSub'),
       href: '/dashboard/account?s=chat',
     },
     {
       done: progress.funded || balance > 0,
-      title: 'Get free test ETH',
-      sub: 'One tap in Wallet, Fund.',
+      title: t('home.starter.fund'),
+      sub: t('home.starter.fundSub'),
       href: '/dashboard/wallet?s=fund',
     },
     {
       done: progress.paidHost,
-      title: `Send ${STARTER_AMOUNT_ETH} ETH to @${STARTER_HOST}`,
-      sub: `In your chat, type: send ${STARTER_AMOUNT_ETH} to @${STARTER_HOST}`,
+      title: t('home.starter.pay', { amount: String(STARTER_AMOUNT_ETH), host: STARTER_HOST }),
+      // The command stays as the bot reads it, in any language.
+      sub: t('home.starter.paySub', { command: `send ${STARTER_AMOUNT_ETH} to @${STARTER_HOST}` }),
       href: '/dashboard/account?s=chat',
     },
     {
       done: progress.swapped,
-      title: 'Make your first swap',
-      sub: 'Trade a little ETH for FLZ.',
+      title: t('home.starter.swap'),
+      sub: t('home.starter.swapSub'),
       href: '/dashboard/swap',
     },
   ];
@@ -116,16 +119,16 @@ export function FirstSteps() {
   }
 
   return (
-    <section className="rounded-[6px] border border-[#2a2b30] bg-[#0f0f10] px-[12px] pb-[10px] pt-[12px]" aria-label="Starter pack">
+    <section className="rounded-[6px] border border-[#2a2b30] bg-[#0f0f10] px-[12px] pb-[10px] pt-[12px]" aria-label={t('home.starter.title')}>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="m-0 font-sans text-[13px] font-semibold text-white">Starter pack</p>
+          <p className="m-0 font-sans text-[13px] font-semibold text-white">{t('home.starter.title')}</p>
           <p className="m-0 font-sans text-[11px] text-[#a9a9a9]">
-            {doneCount} of {steps.length} done
+            {t('home.starter.progress', { done: String(doneCount), total: String(steps.length) })}
           </p>
         </div>
         <button type="button" onClick={hide} className="hit-y-44 font-sans text-[11px] text-[#a9a9a9] hover:text-white">
-          Hide
+          {t('home.starter.hide')}
         </button>
       </div>
       <ol className="m-0 mt-[8px] grid list-none grid-cols-[minmax(0,1fr)] gap-[4px] p-0">
@@ -134,7 +137,7 @@ export function FirstSteps() {
             <Link
               href={step.href}
               className="flex min-h-[44px] items-center gap-[10px] rounded-[5px] px-[6px] py-[6px] no-underline hover:bg-[#151517]"
-              aria-label={`${step.title}${step.done ? ', done' : ''}`}
+              aria-label={step.done ? t('home.starter.doneAria', { step: step.title }) : step.title}
             >
               <span
                 className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border font-mono text-[10px] ${

@@ -300,7 +300,8 @@ describe('sign-in and sign-up', () => {
 
   it('calls the PIN recommended and says what it is for', () => {
     const home = read('web/app/dashboard/page.tsx');
-    assert.match(home, /action=\{<Badge>Recommended<\/Badge>\}/);
+    assert.match(home, /action=\{<Badge>\{t\('home\.pin\.recommended'\)\}<\/Badge>\}/);
+    assert.match(read('web/lib/i18n/home.ts'), /'home\.pin\.recommended': 'Recommended',/);
     assert.doesNotMatch(home, /subtitle="Required\. After flizy lock/);
   });
 
@@ -339,7 +340,7 @@ describe('Explore order and Trending tokens', () => {
   });
 
   it('sends task links to the Tasks slide now that Tokens opens first', () => {
-    assert.match(read('web/app/dashboard/page.tsx'), /<CardLink href="\/dashboard\/explore\?s=tasks">View all<\/CardLink>/);
+    assert.match(read('web/app/dashboard/page.tsx'), /<CardLink href="\/dashboard\/explore\?s=tasks">\{t\('home\.viewAll'\)\}<\/CardLink>/);
     assert.doesNotMatch(read('web/app/tasks/[ref]/page.tsx'), /['"]\/dashboard\/explore['"]/);
     assert.match(read('web/lib/searchIndex.ts'), /title: 'Explore tasks'[^\n]*href: '\/dashboard\/explore\?s=tasks'/);
   });

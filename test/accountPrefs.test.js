@@ -94,7 +94,7 @@ describe('Indonesian', () => {
   it('has its own text for every key, not the English fallback', () => {
     // The same word in Indonesian: Email, Total, Testnet, NFT, Status, Volume, POOL, and the
     // trading and crypto terms Limit, Slippage, Pool, Token, Cashback, Airdrop, On-chain, Copy Trade,
-    // Trending and Chain that Indonesian apps use as they are.
+    // Trending and Chain that Indonesian apps use as they are, and brand names (WhatsApp, Telegram).
     const same = new Set([
       'auth.signup.email',
       'auth.login.email',
@@ -139,6 +139,7 @@ describe('Indonesian', () => {
       'acct.prof.username',
       'acct.prof.bio',
       'place.pin',
+      'home.go.chatApps',
     ]);
     for (const key of Object.keys(M.en)) {
       const text = M.t('id', key);

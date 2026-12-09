@@ -27,7 +27,7 @@ test('the single-tap action runs inside the tap, not on a timer', () => {
 
   const home = web('app', 'dashboard', 'page.tsx');
   assert.match(home, /const onWalletTap = useTapGesture\(/);
-  assert.match(home, /aria-label=\{`Wallet address: \$\{walletValue\}/, 'screen readers hear the value');
+  assert.match(home, /aria-label=\{t\('home\.walletAria', \{\s+value: walletValue,/, 'screen readers hear the value');
   const wallet = web('components', 'WalletBalances.tsx');
   assert.match(wallet, /const onAddressTap = useTapGesture\(/);
   assert.doesNotMatch(wallet, /tapTimer/);

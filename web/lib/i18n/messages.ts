@@ -11,6 +11,7 @@ import type { LocaleCode } from '../locale';
 import { payEn, payKo, payZh, payId } from './pay.ts';
 import { payerEn, payerId, type PayerKey } from './payer.ts';
 import { walletEn, walletId, type WalletKey } from './wallet.ts';
+import { homeEn, homeId, type HomeKey } from './home.ts';
 import { swapEn, swapId, type SwapKey } from './swap.ts';
 import { businessEn, businessId, type BusinessKey } from './business.ts';
 import { exploreEn, exploreId, type ExploreKey } from './explore.ts';
@@ -24,7 +25,7 @@ import { titlesEn, titlesId, type TitlesKey } from './titles.ts';
 export type MessageKey = keyof typeof en;
 
 /** Keys Korean and Chinese carry. The rest fall back to English for them. */
-type KoZhKey = Exclude<MessageKey, PayerKey | WalletKey | SwapKey | BusinessKey | ExploreKey | TradeKey | TasksKey | ProjectsKey | AccountTabsKey | ChromeKey | TitlesKey>;
+type KoZhKey = Exclude<MessageKey, PayerKey | WalletKey | HomeKey | SwapKey | BusinessKey | ExploreKey | TradeKey | TasksKey | ProjectsKey | AccountTabsKey | ChromeKey | TitlesKey>;
 
 const en = {
   // Auth
@@ -113,6 +114,7 @@ const en = {
   ...payEn,
   ...payerEn,
   ...walletEn,
+  ...homeEn,
   ...swapEn,
   ...businessEn,
   ...exploreEn,
@@ -369,6 +371,7 @@ const id: Record<MessageKey, string> = {
   ...payId,
   ...payerId,
   ...walletId,
+  ...homeId,
   ...swapId,
   ...businessId,
   ...exploreId,

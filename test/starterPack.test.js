@@ -95,7 +95,10 @@ describe('the starter pack on Home', () => {
   });
 
   it('tells a new person what to type in chat', () => {
-    assert.match(card, /In your chat, type: send \$\{STARTER_AMOUNT_ETH\} to @\$\{STARTER_HOST\}/);
+    // The words are translated; the command inside them stays as the bot reads it.
+    assert.match(card, /t\('home\.starter\.paySub', \{ command: `send \$\{STARTER_AMOUNT_ETH\} to @\$\{STARTER_HOST\}` \}\)/);
+    const words = fs.readFileSync(path.join(__dirname, '..', 'web', 'lib', 'i18n', 'home.ts'), 'utf8');
+    assert.match(words, /'home\.starter\.paySub': 'In your chat, type: \{command\}',/);
   });
 
   it('keeps the database client out of the browser card', () => {

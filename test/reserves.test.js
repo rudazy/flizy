@@ -557,6 +557,6 @@ describe('the site mirror agrees with the engine', () => {
     assert.match(read('web/lib/reservesMath.ts'), /This is not a bank account and it does not earn yield\./);
     assert.match(read('web/components/WalletBalances.tsx'), />\{t\('balances\.available'\)\}</);
     assert.match(words, /'balances\.available': 'Available',/);
-    assert.match(read('web/app/dashboard/page.tsx'), />Available</);
+    assert.match(read('web/app/dashboard/page.tsx'), />\{t\('balances\.available'\)\}</);
   });
 });
