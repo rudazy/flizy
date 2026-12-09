@@ -347,7 +347,7 @@ const id: Record<MessageKey, string> = {
   'account.languageSaving': 'Menyimpan…',
   'account.languageSaved': 'Bahasa disimpan.',
   'account.background': 'Latar tampilan',
-  'account.backgroundHint': 'Latar tampilan aplikasi ini hanya terlihat oleh Anda.',
+  'account.backgroundHint': 'Hanya Anda yang bisa melihatnya.',
   'account.backgroundDefault': 'Bawaan',
   'account.backgroundWine': 'Merah anggur',
   'account.backgroundGreen': 'Hijau',

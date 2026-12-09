@@ -3,7 +3,7 @@ import { getAccountIdFromCookie } from '../../../lib/cookies';
 import { getSupabase } from '../../../lib/supabase';
 import { getDexAddresses } from '../../../lib/dexServer';
 import { apiErrorBody } from '../../../lib/apiError';
-import { loadNftHoldings } from '../../../lib/listedNfts.ts';
+import { listedNfts, loadNftHoldings } from '../../../lib/listedNfts.ts';
 import { listAccountTokens } from '../../../lib/accountTokens';
 import { LISTED_TOKENS } from '../../../lib/listedTokens';
 import { ammoraEnabled } from '../../../lib/ammora/venue.ts';
@@ -13,6 +13,14 @@ const ROUTE = 'GET /api/holdings';
 
 const TOKEN_READ_BATCH = 8;
 const TOKEN_READ_MS = 8000;
+/**
+ * The most the chain reads may take in all. Batches used to wait up to
+ * TOKEN_READ_MS each, one after another, so a long token list on a slow RPC
+ * ran past 30 seconds and the wallet sat on "Loading balances" until the
+ * platform cut the request. Whatever is unread when this runs out is reported
+ * as not read, never left to hang the response.
+ */
+const CHAIN_READ_BUDGET_MS = 8000;
 
 function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,7 +72,21 @@ export async function GET() {
     if (account.agent_wallet_address && ethers.isAddress(account.agent_wallet_address)) {
       const provider = new ethers.JsonRpcProvider(rpc, chainId);
       const wallet = ethers.getAddress(account.agent_wallet_address);
-      const bal = await provider.getBalance(wallet);
+      const readUntil = Date.now() + CHAIN_READ_BUDGET_MS;
+      const timeLeft = () => Math.max(0, readUntil - Date.now());
+      // The NFT reads run beside the ETH and token reads, under the same budget.
+      const nftRead = withDeadline(loadNftHoldings(provider, wallet), CHAIN_READ_BUDGET_MS).catch(() => {
+        console.warn(`[${ROUTE}] NFT holdings not read in time`);
+        // Unknown, not none: each listed collection says it could not be read.
+        return listedNfts().map((col) => ({
+          ticker: col.ticker,
+          address: col.address,
+          balance: null,
+          ids: [] as string[],
+          error: 'Could not read NFT',
+        }));
+      });
+      const bal = await withDeadline(provider.getBalance(wallet), CHAIN_READ_BUDGET_MS);
       native = {
         symbol: nativeSymbol,
         balance: ethers.formatEther(bal),
@@ -141,9 +163,19 @@ export async function GET() {
         'function symbol() view returns (string)',
       ];
       // Up to 50 added tokens plus the tracked ones. Read in small parallel
-      // batches, each with its own deadline, so one slow or hostile contract
-      // cannot hold the whole response until the platform timeout.
-      const readToken = async (t: (typeof tracked)[number]) => {
+      // batches, each with its own deadline inside one shared budget, so one
+      // slow or hostile contract cannot hold the whole response.
+      const unread = (t: (typeof tracked)[number]) => ({
+        symbol: t.symbol || 'TOKEN',
+        address: t.address,
+        balance: null,
+        error: 'Could not read',
+        verified: t.verified === true,
+        added: t.added === true,
+        ...(t.venue ? { venue: t.venue } : {}),
+      });
+      const readToken = async (t: (typeof tracked)[number], ms: number) => {
+        if (ms <= 0) return unread(t);
         try {
           const c = new ethers.Contract(t.address, erc20Abi, provider);
           const [b, d, s] = await withDeadline(
@@ -152,7 +184,7 @@ export async function GET() {
               t.decimals != null ? Promise.resolve(t.decimals) : c.decimals(),
               t.symbol ? Promise.resolve(t.symbol) : c.symbol(),
             ]),
-            TOKEN_READ_MS
+            ms
           );
           return {
             symbol: String(s),
@@ -163,25 +195,18 @@ export async function GET() {
             ...(t.venue ? { venue: t.venue } : {}),
           };
         } catch {
-          return {
-            symbol: t.symbol || 'TOKEN',
-            address: t.address,
-            balance: null,
-            error: 'Could not read',
-            verified: t.verified === true,
-            added: t.added === true,
-            ...(t.venue ? { venue: t.venue } : {}),
-          };
+          return unread(t);
         }
       };
       for (let i = 0; i < tracked.length; i += TOKEN_READ_BATCH) {
-        const read = await Promise.all(tracked.slice(i, i + TOKEN_READ_BATCH).map(readToken));
+        const ms = Math.min(TOKEN_READ_MS, timeLeft());
+        const read = await Promise.all(tracked.slice(i, i + TOKEN_READ_BATCH).map((t) => readToken(t, ms)));
         // An Ammora token is listed only while held: the inventory is every
         // launch, not the tokens this wallet chose.
         tokens.push(...read.filter((r) => !r.venue || (r.balance !== null && Number(r.balance) > 0)));
       }
 
-      nfts = await loadNftHoldings(provider, wallet);
+      nfts = await nftRead;
     }
 
     return NextResponse.json({

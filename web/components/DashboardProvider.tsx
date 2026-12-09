@@ -32,6 +32,8 @@ type DashboardContextValue = {
   /** ETH in USD at the mainnet price, for the approximate USD line in History; null when unknown. */
   historyUsdPerEth: number | null;
   holdings: HoldingsData | null;
+  /** The last holdings read failed. Balances show a retry, not an endless "Loading". */
+  holdingsFailed: boolean;
   error: string;
   /** No Flizy session (the account read said 401). Wallet mode keys off this. */
   signedOut: boolean;
@@ -84,6 +86,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [waiting, setWaiting] = useState<PendingClaimItem[]>([]);
   const [linkCode, setLinkCode] = useState<LinkCode | null>(null);
   const [holdings, setHoldings] = useState<HoldingsData | null>(null);
+  const [holdingsFailed, setHoldingsFailed] = useState(false);
   const [error, setError] = useState('');
   const [signedOut, setSignedOut] = useState(false);
   const [msg, setMsg] = useState('');
@@ -129,9 +132,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    // A holdings read that fails or never answers is recorded, so the wallet
+    // can offer a retry. The last balances read, if any, stay on screen.
     const [histRes, holdRes] = await Promise.all([
       fetch('/api/history'),
-      fetch('/api/holdings'),
+      fetch('/api/holdings').catch(() => null),
     ]);
     if (histRes.ok) {
       const h = await histRes.json();
@@ -140,10 +145,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       setHistoryUsdPerEth(typeof h.usdPerEth === 'number' ? h.usdPerEth : null);
       setWaiting(h.waiting || []);
     }
-    if (holdRes.ok) {
-      const ho = await holdRes.json();
-      setHoldings(ho);
-    }
+    const ho = holdRes && holdRes.ok ? await holdRes.json().catch(() => null) : null;
+    if (ho) setHoldings(ho);
+    setHoldingsFailed(!ho);
   }, [loadAccount]);
 
   const refreshAll = useCallback(async () => {
@@ -469,6 +473,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       waiting,
       historyUsdPerEth,
       holdings,
+      holdingsFailed,
       error,
       signedOut,
       msg,
@@ -499,6 +504,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       waiting,
       historyUsdPerEth,
       holdings,
+      holdingsFailed,
       error,
       signedOut,
       msg,

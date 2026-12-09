@@ -293,7 +293,7 @@ export const exploreId: Record<ExploreKey, string> = {
   'tokens.sectionAria': 'Bagian token',
   'tokens.giwaChain': 'Chain GIWA',
   'tokens.hero1': 'Trading di GIWA',
-  'tokens.hero1b': 'dengan {easy}',
+  'tokens.hero1b': '{easy}',
   'tokens.hero1easy': 'tanpa ribet',
   'tokens.hero2': 'Pantau FLZ',
   'tokens.hero2b': '{live} di GIWA',

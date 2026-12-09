@@ -62,7 +62,7 @@ function formatEth(value: number): string {
 }
 
 export function WalletBalances() {
-  const { data, holdings, explorerBase, refreshAll } = useDashboard();
+  const { data, holdings, holdingsFailed, refreshing, explorerBase, refreshAll } = useDashboard();
   const { t } = useLocale();
   const [comingSoon, comingSoonNote] = useComingSoon();
   const [hidden, setHidden] = useState(false);
@@ -265,6 +265,9 @@ export function WalletBalances() {
                 formatAmount(native.balance)
               ) : holdings ? (
                 '0'
+              ) : holdingsFailed && !refreshing ? (
+                // Not read: neither a zero nor a placeholder that never ends.
+                <span className="font-sans text-[13px] text-[#a9a9a9]">{t('balances.loadFailed')}</span>
               ) : (
                 // Still loading: a placeholder, never a zero that looks like an empty wallet.
                 <span className="inline-block h-[26px] w-[150px] animate-pulse rounded-[5px] bg-[#1a1a1d] align-middle" aria-label={t('balances.loading')} />
@@ -430,7 +433,18 @@ export function WalletBalances() {
           })}
           {!native && !tokens.length ? (
             <li className="rounded-[5px] border border-[#1f1f22] bg-[#0d0d0e] px-[10px] py-[12px] font-sans text-[9px] text-[#a9a9a9]">
-              {!holdings ? t('balances.loadingAll') : holdings.holdings?.note || t('balances.empty')}
+              {holdings ? (
+                holdings.holdings?.note || t('balances.empty')
+              ) : holdingsFailed && !refreshing ? (
+                <>
+                  {t('balances.loadFailed')}{' '}
+                  <button type="button" onClick={() => void refreshAll()} className="hit-y-44 font-sans text-[9px] text-sun underline hover:text-white">
+                    {t('common.tryAgain')}
+                  </button>
+                </>
+              ) : (
+                t('balances.loadingAll')
+              )}
             </li>
           ) : null}
         </ul>
