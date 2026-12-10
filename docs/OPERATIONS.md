@@ -764,7 +764,9 @@ startup check and the site build both refuse without it.
   where it can be paid from another wallet. Every way pays what is still due.
   Flizy never holds the money, so no allowance or switch is involved. The page reports the transaction, and the WhatsApp process
   (`startApiPaymentWatcher`, `lib/api/paymentWatcher.js`) also reads the receiver's logs from
-  a saved block (`api_payment_cursor`), so a closed page loses nothing; each payment is
+  a saved block (`api_payment_cursor`), so a closed page loses nothing. An RPC plan that caps
+  the log range makes it halve its reads until one goes through (the log says "the RPC
+  refused that block range") and keep that size; each payment is
   recorded once by `api_record_payment`. Payments add up; the checkout settles when they
   reach the amount, flagged when over. Open checkouts expire (60 minutes by default); a
   payment after that is still recorded and reported. The same pass records pay page payments

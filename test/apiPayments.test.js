@@ -202,6 +202,57 @@ describe('the payment watcher', () => {
     assert.deepEqual([calls.getLogs[0].fromBlock, calls.getLogs[0].toBlock], [1_001, 3_000]);
   });
 
+  it('when the RPC caps the range, halves it until a read goes through, and keeps that size', async () => {
+    // As the VPS RPC answers on a plan that allows fewer blocks per call.
+    const capped = { getBlockNumber: provider.getBlockNumber, getLogs: async (f) => {
+      calls.getLogs.push(f);
+      if (f.toBlock - f.fromBlock + 1 > 300) throw new Error('missing response for request (value=[ { "error": { "code": -32604, "message": "This request exceeds the allowed block range for your current plan. Please reduce');
+      return [];
+    } };
+    const warned = [];
+    const w = PW.makePaymentWatcher({ supabase: { from: (t) => fake.client.from(t), rpc: async () => ({ data: null, error: null }) }, provider: capped, chain, log: { warn: (m) => warned.push(m), info() {} } });
+    fake.db.tables.api_payment_cursor[0].last_block = 1_000;
+    head = 50_001;
+    assert.equal(await w.scanOnce(), false);
+    // 2000, 1000, 500 refused; 250 read.
+    assert.deepEqual(calls.getLogs.map((f) => f.toBlock - f.fromBlock + 1), [2000, 1000, 500, 250]);
+    assert.equal(fake.db.tables.api_payment_cursor[0].last_block, 1_250, 'the cursor moved past what was read');
+    assert.equal(warned.length, 3);
+    calls.getLogs = [];
+    await w.scanOnce();
+    assert.deepEqual(calls.getLogs.map((f) => [f.fromBlock, f.toBlock]), [[1_251, 1_500]], 'the size that worked is kept');
+  });
+
+  it('another RPC failure is not mistaken for a range cap', async () => {
+    const down = { getBlockNumber: provider.getBlockNumber, getLogs: async (f) => {
+      calls.getLogs.push(f);
+      throw new Error('fetch failed');
+    } };
+    const w = PW.makePaymentWatcher({ supabase: { from: (t) => fake.client.from(t) }, provider: down, chain, log: { warn() {}, info() {} } });
+    await assert.rejects(w.scanOnce(), /fetch failed/);
+    assert.equal(calls.getLogs.length, 1, 'tried once, not split');
+    assert.equal(fake.db.tables.api_payment_cursor[0].last_block, 9_000);
+    assert.equal(PW.isRangeRefusal(new Error('query exceeds max block range 1000')), true);
+    assert.equal(PW.isRangeRefusal({ message: 'code -32602, range too large' }), true);
+    assert.equal(PW.isRangeRefusal(new Error('timeout')), false);
+  });
+
+  it('a pass keeps reading while it is behind, inside its time budget', async () => {
+    let clock = 0;
+    const slow = { getBlockNumber: provider.getBlockNumber, getLogs: async (f) => {
+      calls.getLogs.push(f);
+      clock += 1_000;
+      return [];
+    } };
+    const w = PW.makePaymentWatcher({ supabase: { from: (t) => fake.client.from(t), rpc: async () => ({ data: [], error: null }) }, provider: slow, chain, log: { warn() {}, info() {} }, now: () => clock });
+    fake.db.tables.api_payment_cursor[0].last_block = 0;
+    head = 1_000_001;
+    await w.tick();
+    // Each read takes a second here: ten reads fill the ten-second budget.
+    assert.equal(calls.getLogs.length, 10);
+    assert.equal(fake.db.tables.api_payment_cursor[0].last_block, 20_000);
+  });
+
   it('a record that fails keeps the cursor where it was, so the stretch is read again', async () => {
     logs = [receiverLog({ block: 9_500 })];
     failRecord = true;
