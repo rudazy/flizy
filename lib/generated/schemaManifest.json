@@ -616,6 +616,18 @@
     },
     {
       "kind": "check",
+      "name": "discord_server_networks.discord_server_networks_chains_check",
+      "providedBy": "20261211120000_discord_server_networks.sql",
+      "requiredBy": "check on discord_server_networks"
+    },
+    {
+      "kind": "check",
+      "name": "discord_server_networks.discord_server_networks_guild_id_check",
+      "providedBy": "20261211120000_discord_server_networks.sql",
+      "requiredBy": "check on discord_server_networks"
+    },
+    {
+      "kind": "check",
       "name": "external_payments.external_payments_amount_check",
       "providedBy": "20261021150000_external_payments.sql",
       "requiredBy": "check on external_payments"
@@ -1363,6 +1375,12 @@
       "name": "custody_delegations",
       "providedBy": "20261024120000_custody_passkeys.sql",
       "requiredBy": "lib/custody/redeem.js"
+    },
+    {
+      "kind": "table",
+      "name": "discord_server_networks",
+      "providedBy": "20261211120000_discord_server_networks.sql",
+      "requiredBy": "lib/discordServerNetworks.js"
     },
     {
       "kind": "table",

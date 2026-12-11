@@ -63,6 +63,10 @@ Discord, once `DISCORD_BOT_TOKEN` is in `/opt/flizy/.env`. A Discord chat unlock
    code. Discord chats can unlock from then on. Applied any earlier, the older bots refuse to
    start.
 
+Server networks (`/networks`, `lib/discordServerNetworks.js`) read
+`discord_server_networks`. Apply `20261211120000_discord_server_networks.sql` before deploying
+that code: it only adds the table, and the bots check for it at start.
+
 Then:
 
 ```bash

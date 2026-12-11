@@ -77,7 +77,8 @@ describe('when the Discord process is ready', () => {
       startApprovalWatcher: () => calls.push(['watcher']),
     });
     await bot.onReady();
-    assert.deepEqual(calls.map((c) => c.slice(0, 2)), [['sender', 'discord'], ['drain', 'discord'], ['watcher'], ['commands', 1 + require('../lib/discord/commands').DISCORD_EXTRA_MENU.length]]);
+    // /flizy, the Discord-only extras, and /networks.
+    assert.deepEqual(calls.map((c) => c.slice(0, 2)), [['sender', 'discord'], ['drain', 'discord'], ['watcher'], ['commands', 1 + require('../lib/discord/commands').DISCORD_EXTRA_MENU.length + 1]]);
     await calls[0][2](USER, 'You received 5 tUSD.');
     assert.equal(client.sent[0].content, 'You received 5 tUSD.', 'the registered sender is the DM');
   });

@@ -72,7 +72,9 @@ function botWith(handle) {
   };
   const refreshed = [];
   const refreshHandle = async (id, name) => refreshed.push([id, name]);
-  return { bot: new DiscordBot({ token: 't', router, log: quiet, refreshHandle }), seen, refreshed };
+  // A server that chose no networks (lib/discordServerNetworks.js): nothing read from a database.
+  const serverNetworks = { allowedChainsFor: async () => null };
+  return { bot: new DiscordBot({ token: 't', router, log: quiet, refreshHandle, serverNetworks }), seen, refreshed };
 }
 
 describe('the slash commands', () => {
