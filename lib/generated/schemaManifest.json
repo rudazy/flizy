@@ -40,8 +40,44 @@
     },
     {
       "kind": "check",
+      "name": "accounts.accounts_business_category_check",
+      "providedBy": "20261211130000_business_profile.sql",
+      "requiredBy": "check on accounts"
+    },
+    {
+      "kind": "check",
+      "name": "accounts.accounts_business_contact_check",
+      "providedBy": "20261211130000_business_profile.sql",
+      "requiredBy": "check on accounts"
+    },
+    {
+      "kind": "check",
+      "name": "accounts.accounts_business_description_check",
+      "providedBy": "20261211130000_business_profile.sql",
+      "requiredBy": "check on accounts"
+    },
+    {
+      "kind": "check",
+      "name": "accounts.accounts_business_logo_path_check",
+      "providedBy": "20261211130000_business_profile.sql",
+      "requiredBy": "check on accounts"
+    },
+    {
+      "kind": "check",
+      "name": "accounts.accounts_business_name_check",
+      "providedBy": "20261211130000_business_profile.sql",
+      "requiredBy": "check on accounts"
+    },
+    {
+      "kind": "check",
       "name": "accounts.accounts_business_terms_check",
       "providedBy": "20261116140000_business_accounts.sql",
+      "requiredBy": "check on accounts"
+    },
+    {
+      "kind": "check",
+      "name": "accounts.accounts_business_verification_check",
+      "providedBy": "20261211130000_business_profile.sql",
       "requiredBy": "check on accounts"
     },
     {

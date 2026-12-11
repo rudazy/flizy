@@ -7,11 +7,13 @@ import { useLocale } from './LocaleProvider';
 import { DATE_LOCALE, type LocaleCode } from '../lib/locale';
 import { hasOwnText, type MessageKey } from '../lib/i18n/messages';
 import { BUSINESS_TERMS_TRANSLATED } from '../lib/i18n/business';
+import { BUSINESS_CATEGORIES, CONTACT_MAX, DESCRIPTION_MAX, LOGO_MAX_BYTES, NAME_MAX, type BusinessProfile, type ProfileProblem } from '../lib/businessProfileFields';
 
 type BusinessView = {
   isBusiness: boolean;
   since: string | null;
   terms: { version: string; lines: string[] };
+  profile?: BusinessProfile;
 };
 
 function day(iso: string | null, locale: LocaleCode): string {
@@ -221,7 +223,184 @@ export function BusinessAccountPanel() {
           </div>
         </>
       )}
+      {view && on && view.profile ? <BusinessProfileCard initial={view.profile} /> : null}
       {view && msg ? <div className="alert alert-error text-sm">{msg}</div> : null}
     </section>
+  );
+}
+
+/** A country code as a name in the reader's language, or the code where the browser has none. */
+function countryName(code: string, locale: LocaleCode): string {
+  try {
+    return new Intl.DisplayNames([DATE_LOCALE[locale]], { type: 'region' }).of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
+const PROBLEM_KEY: Record<ProfileProblem, MessageKey> = {
+  name: 'business.profile.errName',
+  category: 'business.profile.errCategory',
+  description: 'business.profile.errDescription',
+  contact: 'business.profile.errContact',
+  characters: 'business.profile.errCharacters',
+};
+
+/**
+ * The business profile customers see: name, category, description, contact
+ * and logo, saved to /api/account/business (PATCH) and
+ * /api/account/business/logo. Country comes from Account > Country. Shown
+ * only while Business is on. The profile is never labelled verified: Flizy
+ * does not check business details yet.
+ */
+function BusinessProfileCard({ initial }: { initial: BusinessProfile }) {
+  const { t, locale } = useLocale();
+  const [name, setName] = useState(initial.name || '');
+  const [category, setCategory] = useState<string>(initial.category || '');
+  const [description, setDescription] = useState(initial.description || '');
+  const [contact, setContact] = useState(initial.contact || '');
+  const [logoUrl, setLogoUrl] = useState<string | null>(initial.logoUrl);
+  const [busy, setBusy] = useState<'' | 'save' | 'logo'>('');
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function save() {
+    if (busy) return;
+    setBusy('save');
+    setNote(null);
+    try {
+      const res = await fetch('/api/account/business', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, category, description, contact }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        const p = body.profile as BusinessProfile | undefined;
+        if (p) {
+          setName(p.name || '');
+          setCategory(p.category || '');
+          setDescription(p.description || '');
+          setContact(p.contact || '');
+        }
+        setNote({ ok: true, text: t('business.profile.saved') });
+      } else if (res.status === 429) {
+        setNote({ ok: false, text: t('business.profile.errLimit') });
+      } else {
+        const key = PROBLEM_KEY[body.problem as ProfileProblem];
+        setNote({ ok: false, text: key ? t(key) : t('business.errSave') });
+      }
+    } catch {
+      setNote({ ok: false, text: t('business.errSave') });
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function sendLogo(file: File | null) {
+    if (busy) return;
+    setNote(null);
+    if (file && file.size > LOGO_MAX_BYTES) {
+      setNote({ ok: false, text: t('business.profile.errLogo') });
+      return;
+    }
+    setBusy('logo');
+    try {
+      let res: Response;
+      if (file) {
+        const form = new FormData();
+        form.append('file', file);
+        res = await fetch('/api/account/business/logo', { method: 'POST', body: form });
+      } else {
+        res = await fetch('/api/account/business/logo', { method: 'DELETE' });
+      }
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) setLogoUrl(typeof body.logoUrl === 'string' ? body.logoUrl : null);
+      else setNote({ ok: false, text: res.status === 429 ? t('business.profile.errLimit') : t('business.profile.errLogo') });
+    } catch {
+      setNote({ ok: false, text: t('business.profile.errLogo') });
+    } finally {
+      setBusy('');
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  }
+
+  return (
+    <div className={`${CARD} grid gap-4 p-4`}>
+      <div>
+        <h3 className="m-0 font-sans text-lg font-semibold tracking-wide text-paper">{t('business.profile.title')}</h3>
+        <p className="m-0 mt-1 text-[13px] leading-relaxed text-[#bdb6ab]">{t('business.profile.intro')}</p>
+        <p className="m-0 mt-1 text-xs text-muted">{t('business.profile.unverified')}</p>
+      </div>
+
+      <div className="flex items-center gap-4">
+        <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-sun/30 bg-[#100e08] text-sun">
+          {logoUrl ? <img src={logoUrl} alt={t('business.profile.logoAlt')} className="h-full w-full object-cover" /> : <StoreIcon size={28} />}
+        </div>
+        <div className="grid min-w-0 gap-2">
+          <span className="text-sm text-paper">{t('business.profile.logo')}</span>
+          <span className="text-xs text-muted">{t('business.profile.logoNote')}</span>
+          <div className="flex flex-wrap gap-2">
+            <label className={`btn btn-ghost cursor-pointer !px-3 !py-1.5 text-xs ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+              {logoUrl ? t('business.profile.logoReplace') : t('business.profile.logoUpload')}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/webp,image/jpeg,image/png"
+                className="sr-only"
+                disabled={Boolean(busy)}
+                onChange={(e) => void sendLogo(e.target.files?.[0] || null)}
+              />
+            </label>
+            {logoUrl ? (
+              <button type="button" className="btn btn-ghost !px-3 !py-1.5 text-xs" disabled={Boolean(busy)} onClick={() => void sendLogo(null)}>
+                {t('business.profile.logoRemove')}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <label className="grid gap-1.5 text-sm text-paper">
+        {t('business.profile.name')}
+        <input className="input" value={name} maxLength={NAME_MAX} placeholder={t('business.profile.namePh')} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="grid gap-1.5 text-sm text-paper">
+        {t('business.profile.category')}
+        <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">{t('business.profile.categoryNone')}</option>
+          {BUSINESS_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {t(`business.category.${c}` as MessageKey)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1.5 text-sm text-paper">
+        {t('business.profile.description')}
+        <textarea
+          className="input min-h-[72px]"
+          value={description}
+          maxLength={DESCRIPTION_MAX}
+          placeholder={t('business.profile.descriptionPh')}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </label>
+      <label className="grid gap-1.5 text-sm text-paper">
+        {t('business.profile.contact')}
+        <input className="input" value={contact} maxLength={CONTACT_MAX} placeholder={t('business.profile.contactPh')} onChange={(e) => setContact(e.target.value)} />
+        <span className="text-xs text-muted">{t('business.profile.contactNote')}</span>
+      </label>
+      <div className="grid gap-1 text-sm">
+        <span className="text-paper">{t('business.profile.country')}</span>
+        <span className="text-[#bdb6ab]">{initial.country ? countryName(initial.country, locale) : t('business.profile.countryNone')}</span>
+        <span className="text-xs text-muted">{t('business.profile.countryNote')}</span>
+      </div>
+
+      {note ? <div className={`alert text-sm ${note.ok ? 'alert-ok' : 'alert-error'}`}>{note.text}</div> : null}
+      <button type="button" className="btn btn-primary w-full" disabled={Boolean(busy)} onClick={() => void save()}>
+        {busy === 'save' ? t('business.profile.saving') : t('business.profile.save')}
+      </button>
+    </div>
   );
 }

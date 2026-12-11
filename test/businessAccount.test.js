@@ -70,7 +70,7 @@ describe('the switch', () => {
   it('only the signed-in account is changed, and a database without the columns says not available yet', () => {
     assert.match(post, /\.update\(patch\)\.eq\('id', accountId\)/);
     assert.match(route, /const NOT_READY = \{ error: 'Business accounts are not available yet\.' \};/);
-    assert.equal((route.match(/if \(notReady\(error\)\) return NextResponse\.json\(NOT_READY, \{ status: 503 \}\);/g) || []).length, 2);
+    assert.equal((route.match(/if \(notReady\(error\)\) return NextResponse\.json\(NOT_READY, \{ status: 503 \}\);/g) || []).length, 3, 'GET, POST and the profile PATCH');
   });
 });
 

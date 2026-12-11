@@ -1,4 +1,5 @@
 import type { getSupabase } from './supabase';
+import { createHash } from 'crypto';
 import { clientIpKey } from './clientIp.ts';
 
 /**
@@ -72,6 +73,36 @@ export async function takeCallerAttempt(
       );
   }
   return true;
+}
+
+/** Hourly caps per signed-in account, for writes an account makes from the site. */
+export const ACCOUNT_CAPS = {
+  /** Business profile saves and logo uploads together. */
+  business: 30,
+} as const;
+
+/**
+ * Count one write by a signed-in account and say whether it is within the
+ * hourly cap. Same table as the per-caller caps, keyed by a hash of the
+ * account id rather than the client address, so moving between networks does
+ * not reset it. Refuses when the counter cannot be read.
+ */
+export async function takeAccountAttempt(
+  supabase: Db,
+  accountId: string,
+  bucket: keyof typeof ACCOUNT_CAPS,
+  now = Date.now()
+): Promise<boolean> {
+  const key = `${bucket}:acct:${createHash('sha256').update(String(accountId)).digest('hex')}`;
+  const { count, error } = await supabase
+    .from('external_pay_attempts')
+    .select('id', { count: 'exact', head: true })
+    .eq('ip_key', key)
+    .gte('created_at', new Date(now - HOUR_MS).toISOString());
+  if (error) return false;
+  if ((count ?? 0) >= ACCOUNT_CAPS[bucket]) return false;
+  const { error: insErr } = await supabase.from('external_pay_attempts').insert({ ip_key: key });
+  return !insErr;
 }
 
 /** The 429 body every capped route returns. */

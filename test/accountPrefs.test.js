@@ -96,6 +96,8 @@ describe('Indonesian', () => {
     // trading and crypto terms Limit, Slippage, Pool, Token, Cashback, Airdrop, On-chain, Copy Trade,
     // Trending and Chain that Indonesian apps use as they are, and brand names (WhatsApp, Telegram).
     const same = new Set([
+      // The same word in Indonesian.
+      'business.profile.logo',
       'auth.signup.email',
       'auth.login.email',
       'pay.total',
