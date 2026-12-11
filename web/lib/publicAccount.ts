@@ -30,6 +30,7 @@ export type AccountRow = {
   daily_send_limit_eth?: number | string | null;
   default_calling_code?: string | null;
   default_country_iso?: string | null;
+  is_business?: boolean | null;
 };
 
 export type PublicAccount = {
@@ -53,6 +54,8 @@ export type PublicAccount = {
   default_calling_code?: string | null;
   /** Optional ISO country for the flag. Absent when the caller did not select it. */
   default_country_iso?: string | null;
+  /** Business (Merchant Mode) is on. Absent when the caller did not select it. */
+  is_business?: boolean;
 };
 
 /**
@@ -97,6 +100,7 @@ export function toPublicAccount(row: AccountRow | null | undefined): PublicAccou
     const iso = String(row.default_country_iso || '').trim().toUpperCase();
     out.default_country_iso = /^[A-Z]{2}$/.test(iso) ? iso : null;
   }
+  if ('is_business' in row) out.is_business = Boolean(row.is_business);
 
   return out;
 }

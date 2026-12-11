@@ -9,6 +9,7 @@ import { PayNotFound } from '../../../components/PayNotFound';
 import { ExternalWalletProvider } from '../../../components/ExternalWalletProvider';
 import { parsePayPreset } from '../../../lib/payLink.ts';
 import { symbolLabel } from '../../../lib/listedTokens';
+import { publicBusiness } from '../../../lib/businessProfile.ts';
 
 type Props = { params: Promise<{ code: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -41,6 +42,8 @@ export default async function PayCodePage(props: Props) {
   if (!found) return <PayNotFound by="name" />;
 
   // Outside-wallet pay is offered only where the owner turned it on.
+  // A business shows its name and logo; anything that fails to read shows the account as before.
+  const business = await publicBusiness(getSupabase(), found.accountId).catch(() => null);
   let outsidePay = false;
   try {
     const { data } = await getSupabase().from('accounts').select('accept_outside_pay').eq('id', found.accountId).maybeSingle();
@@ -57,6 +60,7 @@ export default async function PayCodePage(props: Props) {
       displayName={found.displayName}
       preset={parsePayPreset(searchParams)}
       outsidePay={outsidePay}
+      business={business}
     />
     </ExternalWalletProvider>
   );

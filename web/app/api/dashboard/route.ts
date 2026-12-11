@@ -17,7 +17,7 @@ const ROUTE = 'GET /api/dashboard';
 const ACCOUNT_COLS_BASE =
   'id, email, email_verified_at, display_name, username, username_changed_at, locale, agent_wallet_address, unlock_pin_hash, balance_eth, daily_send_limit_eth';
 const ACCOUNT_COLS_DIAL = `${ACCOUNT_COLS_BASE}, default_calling_code`;
-const ACCOUNT_COLS = `${ACCOUNT_COLS_DIAL}, default_country_iso`;
+const ACCOUNT_COLS = `${ACCOUNT_COLS_DIAL}, default_country_iso, is_business`;
 
 /**
  * The column arrives in a hand-applied migration. A deploy that lands first

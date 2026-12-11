@@ -27,3 +27,11 @@ export type BusinessProfile = {
 
 /** Why a profile save was refused: a key the panel words in the reader's language. */
 export type ProfileProblem = 'name' | 'category' | 'description' | 'contact' | 'characters';
+
+/** What a customer sees of a business on its pay page: never the contact or the verification status. */
+export type PublicBusiness = {
+  name: string;
+  category: BusinessCategory | null;
+  /** /api/business/logo/{file}, or null. */
+  logoUrl: string | null;
+};

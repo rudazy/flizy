@@ -36,6 +36,8 @@ export type DashboardData = {
     default_calling_code?: string | null;
     /** Optional ISO country. Null when no single country was picked. */
     default_country_iso?: string | null;
+    /** Business (Merchant Mode) is on. */
+    is_business?: boolean;
   };
   trusted: Array<{ address: string; label: string }>;
   /** Quick send: the most one ETH payment to a known recipient may be without the PIN. */

@@ -35,6 +35,7 @@ export function PayIdentity({
   qrUrl,
   username,
   code,
+  shareName = null,
 }: {
   /** Shareable /pay/{username} link. Typed and pasted by people. */
   url: string;
@@ -52,6 +53,8 @@ export function PayIdentity({
    * can be taken by someone else.
    */
   code?: string | null;
+  /** Who the shared message names: the business name, or @username when null. */
+  shareName?: string | null;
 }) {
   const { t } = useLocale();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -102,6 +105,29 @@ export function PayIdentity({
   }
 
   const link = url.replace(/^https?:\/\//, '');
+  const [shared, setShared] = useState(false);
+
+  /** The phone's share sheet with a ready message; copying it where there is no share sheet. */
+  async function onShare() {
+    const text = t('payMe.shareText', { name: shareName || (username ? `@${username}` : link), link: url });
+    const nav = navigator as Navigator & { share?: (data: { text: string }) => Promise<void> };
+    if (typeof nav.share === 'function') {
+      try {
+        await nav.share({ text });
+        return;
+      } catch (err) {
+        // Closing the sheet is not a failure; anything else falls back to copying.
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setShared(true);
+      window.setTimeout(() => setShared(false), 2500);
+    } catch {
+      setShared(false);
+    }
+  }
 
   return (
     <section className={`pay-print ${PREF_CARD} print:border-0 print:bg-white print:shadow-none`}>
@@ -181,6 +207,15 @@ export function PayIdentity({
           <ChevronGlyph />
         </a>
 
+        <button
+          type="button"
+          onClick={() => void onShare()}
+          className="btn-sun relative flex h-[54px] w-full items-center justify-center gap-2.5 rounded-[12px] font-sans text-[16px] font-semibold shadow-[0_0_28px_-6px_rgba(247,208,71,0.55)] print:hidden"
+        >
+          {t('payMe.share')}
+        </button>
+        {shared ? <p role="status" className="m-0 text-center font-sans text-[13px] text-[#9a958c] print:hidden">{t('payMe.shareCopied')}</p> : null}
+
         <div className="relative grid grid-cols-2 gap-3 print:hidden">
           <button
             type="button"
@@ -194,7 +229,7 @@ export function PayIdentity({
           <button
             type="button"
             onClick={onPrint}
-            className="btn-sun flex h-[52px] items-center justify-center gap-2.5 rounded-[12px] font-sans text-[15px] font-semibold shadow-[0_0_28px_-6px_rgba(247,208,71,0.55)]"
+            className="flex h-[52px] items-center justify-center gap-2.5 rounded-[12px] border border-[#6b5822] bg-[#0d0d0e] font-sans text-[15px] font-semibold text-white transition-colors hover:border-[#9a7f2c]"
           >
             <PrintGlyph />
             {t('payMe.printQr')}

@@ -14,6 +14,8 @@ import { ProfileLink } from './ProfileLink';
 import { ShareReceiptButton } from './ShareReceiptButton';
 import { ExternalPay } from './ExternalPay';
 import { LanguageSelect, useLocale } from './LocaleProvider';
+import type { MessageKey } from '../lib/i18n/messages';
+import type { PublicBusiness } from '../lib/businessProfileFields';
 import {
   ArrowRightIcon,
   CloseIcon,
@@ -64,10 +66,13 @@ export function PayLanding({
   displayName,
   preset = null,
   outsidePay = false,
+  business = null,
 }: {
   refSlug: string;
   username: string | null;
   displayName: string | null;
+  /** The payee's business profile, when it is a business with a name (web/lib/businessProfile.ts publicBusiness). */
+  business?: PublicBusiness | null;
   /** From the link: a suggested amount, asset and note. The payer still reviews and confirms. */
   preset?: PayPreset | null;
   /** The owner lets wallets outside Flizy pay this link (accounts.accept_outside_pay). */
@@ -355,11 +360,12 @@ export function PayLanding({
                     askView ? 'border-[1.5px] border-sun text-white shadow-[0_0_18px_-6px_rgba(247,208,71,0.6)]' : 'border-[#5a4718] text-sun'
                   }`}
                 >
-                  @
+                  {business?.logoUrl ? <img src={business.logoUrl} alt="" className="h-full w-full rounded-full object-cover" /> : '@'}
                 </span>
                 <div className="min-w-0">
-                  <h1 className="m-0 break-words font-sans text-[26px] font-bold leading-tight text-white">{displayName || handle}</h1>
-                  {displayName && username ? (
+                  <h1 className="m-0 break-words font-sans text-[26px] font-bold leading-tight text-white">{business?.name || displayName || handle}</h1>
+                  {/* A business name is the owner's own words: the @username under it is the account it pays. */}
+                  {(business || displayName) && username ? (
                     <p className="m-0 font-mono text-[13px] text-[#9a958c]">
                       <ProfileLink username={username} className="text-[#9a958c] no-underline">
                         @{username}
@@ -370,6 +376,11 @@ export function PayLanding({
                     <CheckDot />
                     {t('pay.flizyUser')}
                   </span>
+                  {business ? (
+                    <span className="ml-2 mt-2 inline-flex items-center rounded-full border border-sun/40 bg-sun-wash px-2.5 py-1 font-sans text-[12px] text-sun">
+                      {business.category ? t('business.payChipCategory', { category: t(`business.category.${business.category}` as MessageKey) }) : t('business.payChip')}
+                    </span>
+                  ) : null}
                   {loggedIn && !self ? (
                     <p className="m-0 mt-2.5 font-mono text-[12.5px] leading-relaxed text-[#9a958c]">
                       {stage === 'edit' && payerHandle ? `${t('pay.signedInAs', { handle: payerHandle })} ` : ''}

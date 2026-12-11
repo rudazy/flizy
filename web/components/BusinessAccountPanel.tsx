@@ -185,6 +185,9 @@ export function BusinessAccountPanel() {
             {on ? (
               <>
                 <p className="m-0 text-sm text-paper">{view.since ? t('business.isOnSince', { date: day(view.since, locale) }) : t('business.isOn')}</p>
+                <a href="/dashboard/business" className="btn btn-primary w-full no-underline">
+                  {t('business.openHub')}
+                </a>
                 {confirmOff ? (
                   <div className="grid gap-3">
                     <p className="m-0 text-sm text-paper">{t('business.offConfirm')}</p>

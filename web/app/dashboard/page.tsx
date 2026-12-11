@@ -538,7 +538,7 @@ export default function DashboardHomePage() {
             onToggle={() => setActionsOpen((open) => !open)}
           >
             <div className="mt-[11px] grid grid-cols-2 gap-[5px]">
-              <ActionRow href="/dashboard/wallet?s=fund" icon={<ArrowDownIcon size={13} />} label={t('home.actions.receive')} />
+              <ActionRow href={data.account.is_business ? '/dashboard/business' : '/dashboard/wallet?s=fund'} icon={<ArrowDownIcon size={13} />} label={t('home.actions.receive')} />
               <ActionRow href="/dashboard/swap" icon={<SwapArrowsIcon size={13} />} label={t('nav.swap')} />
               {features.tasks ? (
                 <ActionRow href="/dashboard/explore/new" icon={<PlusCircleIcon size={13} />} label={t('home.actions.createTask')} />

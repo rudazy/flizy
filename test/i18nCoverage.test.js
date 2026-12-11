@@ -95,6 +95,7 @@ describe('translated screens text', () => {
     'components/AmmoraSwapPanel.tsx',
     'components/PinField.tsx',
     'components/BusinessAccountPanel.tsx',
+    'app/dashboard/business/page.tsx',
     'components/RewardsPanel.tsx',
     'app/dashboard/explore/page.tsx',
     'components/ExploreTokens.tsx',

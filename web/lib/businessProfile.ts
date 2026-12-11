@@ -13,6 +13,7 @@ import {
   type BusinessCategory,
   type BusinessProfile,
   type ProfileProblem,
+  type PublicBusiness,
 } from './businessProfileFields.ts';
 
 export { BUSINESS_CATEGORIES, LOGO_MAX_BYTES, type BusinessProfile, type ProfileProblem };
@@ -209,4 +210,22 @@ export async function readLogo(supabase: SupabaseClient, file: string): Promise<
   const kind = sniffBackground(bytes);
   if (!kind) return { status: 404 };
   return { status: 200, bytes, contentType: CONTENT_TYPE[kind] };
+}
+
+/**
+ * A business as its pay page shows it, or null: only an open account with
+ * Business on and a business name set. Never the contact or the verification
+ * status. A read failure is null, so the pay page falls back to the account.
+ */
+export async function publicBusiness(supabase: SupabaseClient, accountId: string): Promise<PublicBusiness | null> {
+  const { data, error } = await supabase
+    .from('accounts')
+    .select('is_business, business_name, business_category, business_logo_path, deleted_at, deactivated_at')
+    .eq('id', accountId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const row = data as ProfileRow & { deleted_at?: string | null; deactivated_at?: string | null };
+  if (!row.is_business || row.deleted_at || row.deactivated_at || !row.business_name) return null;
+  const p = profileOf(row);
+  return { name: row.business_name, category: p.category, logoUrl: p.logoUrl };
 }

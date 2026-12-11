@@ -113,6 +113,19 @@ export const businessEn = {
   'business.category.education': 'Education',
   'business.category.health': 'Health and beauty',
   'business.category.other': 'Other',
+  'business.payChip': 'Business',
+  'business.payChipCategory': 'Business · {category}',
+  // The merchant hub (/dashboard/business).
+  'business.hub.title': 'Business',
+  'business.hub.receive': 'Get paid',
+  'business.hub.receiveText': 'Customers scan your QR or open your link, then pay you inside Flizy. Your account number and username reach the same account.',
+  'business.hub.editProfile': 'Edit business profile',
+  'business.hub.noName': 'Add your business name',
+  'business.hub.off': 'Turn on Business to get a receive screen with your business name and logo.',
+  'business.hub.turnOn': 'Open Business settings',
+  'business.hub.noPayId': 'Set a username first. Your QR and account number come with it.',
+  'business.hub.errLoad': 'Could not load your business. Try again.',
+  'business.openHub': 'Open your receive screen',
 } as const;
 
 export type BusinessKey = keyof typeof businessEn;
@@ -214,4 +227,16 @@ export const businessId: Record<BusinessKey, string> = {
   'business.category.education': 'Pendidikan',
   'business.category.health': 'Kesehatan dan kecantikan',
   'business.category.other': 'Lainnya',
+  'business.payChip': 'Bisnis',
+  'business.payChipCategory': 'Bisnis · {category}',
+  'business.hub.title': 'Bisnis',
+  'business.hub.receive': 'Terima pembayaran',
+  'business.hub.receiveText': 'Pelanggan memindai QR Anda atau membuka tautan Anda, lalu membayar di Flizy. Nomor akun dan nama pengguna Anda menuju akun yang sama.',
+  'business.hub.editProfile': 'Ubah profil bisnis',
+  'business.hub.noName': 'Tambahkan nama bisnis Anda',
+  'business.hub.off': 'Aktifkan Bisnis untuk mendapatkan layar terima pembayaran dengan nama dan logo bisnis Anda.',
+  'business.hub.turnOn': 'Buka pengaturan Bisnis',
+  'business.hub.noPayId': 'Atur nama pengguna dulu. QR dan nomor akun Anda ikut dibuat.',
+  'business.hub.errLoad': 'Tidak dapat memuat bisnis Anda. Coba lagi.',
+  'business.openHub': 'Buka layar terima pembayaran',
 };
