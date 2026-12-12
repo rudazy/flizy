@@ -8,6 +8,8 @@ import { t, type MessageKey } from './i18n/messages.ts';
 
 /** How a receipt names a Flizy account that has no username (web/lib/receipts.ts). */
 export const ANON_PARTY = t('en', 'receiptPage.aFlizyAccount');
+/** A payer outside Flizy on a merchant receipt: named by no address (web/lib/merchantReceipt.ts). */
+export const OUTSIDE_PARTY = t('en', 'receiptPage.outsideWallet');
 
 /** At least two decimals, at most six, digits grouped: "2.00", "0.0125". */
 export function receiptAmount(amount: string): string {

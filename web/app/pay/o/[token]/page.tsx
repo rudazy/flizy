@@ -7,13 +7,16 @@ import { publicBusiness } from '../../../../lib/businessProfile.ts';
 import { PAYMENT_RECEIVER_CHAIN } from '../../../../lib/paymentReceiver.ts';
 import { MerchantRequestView } from '../../../../components/MerchantRequestView';
 import { getAccountIdFromCookie } from '../../../../lib/cookies';
+import { merchantReceipt } from '../../../../lib/merchantReceipt.ts';
+import { ReceiptCard } from '../../../../components/ReceiptCard';
 
 /**
  * /pay/o/{token}: a merchant's payment request (web/lib/merchantRequests.ts),
  * found by its 128-bit share token only. Shows only what paying needs: the
  * business, the amount, the order reference and description, the status and
  * the deadline. Never the merchant's contact, wallet address or anything about
- * other customers. Never indexed.
+ * other customers. Once paid, it is the receipt (web/lib/merchantReceipt.ts).
+ * Never indexed.
  */
 
 type Props = { params: Promise<{ token: string }> };
@@ -32,6 +35,11 @@ export default async function MerchantRequestPage(props: Props) {
   const { token } = await props.params;
   const db = getSupabase();
   const request = await requestByToken(db, String(token || '')).catch(() => null);
+  // Paid: the receipt, on the same link the notices and the business share.
+  if (request?.status === 'paid') {
+    const receipt = await merchantReceipt(db, String(token || '')).catch(() => null);
+    if (receipt) return <ReceiptCard {...receipt} />;
+  }
   const business = request ? await publicBusiness(db, request.platformAccountId).catch(() => null) : null;
   // Who is looking: signed out, the business itself, or a customer who can pay here.
   const viewer = request ? await getAccountIdFromCookie().catch(() => null) : null;

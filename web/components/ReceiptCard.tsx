@@ -13,13 +13,18 @@ import {
 } from './ExploreIcons';
 import { useLocale } from './LocaleProvider';
 import { DATE_LOCALE } from '../lib/locale';
-import { ANON_PARTY, partyNoteKey, receiptWhen } from '../lib/receiptView';
+import { ANON_PARTY, OUTSIDE_PARTY, partyNoteKey, receiptWhen } from '../lib/receiptView';
 
 /**
  * The shared receipt at /r/{token}: a ticket with the payment on it, then ways
  * to pass it on. Everything here is already on the page for whoever holds the
  * link; the buttons only copy or hand off that same link and its image.
  * Written in the visitor's UI language; the image stays English.
+ *
+ * A paid merchant request (/pay/o/{token}) uses the same ticket with its
+ * merchant lines: the business and its @username, the order number, "Verified
+ * on chain", and what was paid, the fee (or "No fee") and what the business
+ * received. It has no image yet, so the image buttons are left out.
  */
 
 export type ReceiptCardProps = {
@@ -38,9 +43,21 @@ export type ReceiptCardProps = {
   txHash: string | null;
   hashLabel: string | null;
   explorerUrl: string | null;
-  /** Site paths, made absolute in the browser. */
+  /** Site paths, made absolute in the browser. No image path: no image buttons. */
   pagePath: string;
-  imagePath: string;
+  imagePath?: string | null;
+  /** A paid merchant request's lines (web/lib/merchantReceipt.ts). */
+  merchant?: MerchantLines | null;
+};
+
+export type MerchantLines = {
+  business: string;
+  username: string | null;
+  reference: string | null;
+  gross: string;
+  /** The business fee, or null for none. */
+  fee: string | null;
+  net: string;
 };
 
 type PartyKind = 'flizy' | 'external' | 'wallet';
@@ -63,7 +80,8 @@ export function ReceiptCard(p: ReceiptCardProps) {
   }
 
   const shareText = t('receiptPage.shareText', { amount: p.amount, unit: p.unit });
-  const party = (name: string) => (name === ANON_PARTY ? t('receiptPage.aFlizyAccount') : name);
+  const party = (name: string) =>
+    name === ANON_PARTY ? t('receiptPage.aFlizyAccount') : name === OUTSIDE_PARTY ? t('receiptPage.outsideWallet') : name;
   const from = party(p.from);
   const to = party(p.to);
 
@@ -88,6 +106,7 @@ export function ReceiptCard(p: ReceiptCardProps) {
 
   /** The receipt image as a file, or null when it could not be drawn. */
   async function imageFile(): Promise<File | null> {
+    if (!p.imagePath) return null;
     try {
       const res = await fetch(p.imagePath);
       if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) return null;
@@ -194,12 +213,40 @@ export function ReceiptCard(p: ReceiptCardProps) {
               <span className="block truncate">{to}</span>
               <span className="block text-[14px] text-[#9a958c]">{t(partyNoteKey(p.toKind, 'to'))}</span>
             </Row>
-            <Row name={t('pay.amount')} copyText={`${p.amount} ${p.unit}`}>
-              <span className="block">
-                {p.amount} {p.unit}
-              </span>
-              {p.usd ? <span className="block text-[14px] text-[#9a958c]">{p.usd}</span> : null}
-            </Row>
+            {p.merchant ? (
+              <>
+                <Row name={t('receiptPage.business')}>
+                  <span className="block truncate">{p.merchant.business}</span>
+                  {p.merchant.username ? <span className="block text-[14px] text-[#9a958c]">@{p.merchant.username}</span> : null}
+                </Row>
+                {p.merchant.reference ? (
+                  <Row name={t('receiptPage.order')} copyText={p.merchant.reference}>
+                    <span className="block break-words">{p.merchant.reference}</span>
+                  </Row>
+                ) : null}
+                <Row name={t('receiptPage.status')}>
+                  <span className="block text-[#3ddc84]">{t('receiptPage.verifiedOnChain')}</span>
+                </Row>
+                <Row name={t('receiptPage.gross')}>
+                  {p.merchant.gross} {p.unit}
+                </Row>
+                <Row name={t('receiptPage.fee')}>{p.merchant.fee ? `${p.merchant.fee} ${p.unit}` : t('receiptPage.noFee')}</Row>
+                <Row name={t('receiptPage.net')}>
+                  <span className="block font-semibold">
+                    {p.merchant.net} {p.unit}
+                  </span>
+                </Row>
+              </>
+            ) : null}
+            {/* A merchant receipt shows the amount as what was paid, the fee and what was received. */}
+            {p.merchant ? null : (
+              <Row name={t('pay.amount')} copyText={`${p.amount} ${p.unit}`}>
+                <span className="block">
+                  {p.amount} {p.unit}
+                </span>
+                {p.usd ? <span className="block text-[14px] text-[#9a958c]">{p.usd}</span> : null}
+              </Row>
+            )}
             {p.note ? (
               <Row name={t('pay.for')}>
                 <span className="block break-words">{p.note}</span>
@@ -235,6 +282,7 @@ export function ReceiptCard(p: ReceiptCardProps) {
         </section>
         <TicketEdge />
 
+        {p.imagePath ? (
         <div className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
           <button
             type="button"
@@ -261,6 +309,19 @@ export function ReceiptCard(p: ReceiptCardProps) {
             {t('receiptPage.download')}
           </button>
         </div>
+        ) : (
+          // A merchant request receipt has no image: copying its link is the one action.
+          <div className="mt-6 grid">
+            <button
+              type="button"
+              onClick={copyLink}
+              className="flex min-h-[52px] items-center justify-center gap-2 rounded-[6px] bg-sun px-1.5 font-sans text-[15px] font-semibold text-sun-ink hover:opacity-90"
+            >
+              <CopyIcon size={18} />
+              {t('claim.copyLink')}
+            </button>
+          </div>
+        )}
 
         <div className="mt-5 grid grid-cols-5 gap-1">
           <ShareTarget

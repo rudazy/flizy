@@ -98,6 +98,7 @@ describe('Indonesian', () => {
     const same = new Set([
       // The same word in Indonesian.
       'business.profile.logo',
+      'receiptPage.status',
       'auth.signup.email',
       'auth.login.email',
       'pay.total',
