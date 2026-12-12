@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { PAYOUT_ASSETS } from './apiPayouts.ts';
 import { newInvoiceId } from './apiPayments.ts';
 import { merchantFeeFor } from './merchantPricing.ts';
+import { getWebChain } from './webChain.ts';
 import { hasControlChars } from './sanitize.ts';
 import { ClientError } from './apiError.ts';
 
@@ -274,6 +275,8 @@ export async function createRequest(
       public_token: newShareToken(),
       merchant_fee_bps: fee.bps,
       merchant_fee_reason: fee.reason,
+      // The chain it is paid on, for the pilot figures (testnet or mainnet).
+      chain_id: getWebChain().chainId,
       expires_at: new Date(now + req.expiresInHours * 3600 * 1000).toISOString(),
       checkout_receiver: receiver,
     })

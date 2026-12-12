@@ -60,7 +60,7 @@ function world({ payers = 5, requests = 10, phones = {}, shopBusiness = true, at
   const txs = [];
   const receipts = [];
   for (let i = 1; i <= requests; i += 1) {
-    txs.push({ id: `tx-${i}`, platform_id: 'plat-shop', source: 'merchant', state: 'confirmed' });
+    txs.push({ id: `tx-${i}`, platform_id: 'plat-shop', source: 'merchant', state: 'confirmed', chain_id: 91342 });
     receipts.push({ id: `rc-${i}`, transaction_id: `tx-${i}`, payer: wallet(((i - 1) % payers) + 1) });
   }
   return createFakeSupabase({
@@ -144,8 +144,17 @@ describe('who qualifies', () => {
   });
 
   it('only paid and verified merchant requests count', async () => {
-    const fake = world({ requests: 9, extraTx: [{ id: 'tx-api', platform_id: 'plat-shop', source: 'api', state: 'confirmed' }, { id: 'tx-open', platform_id: 'plat-shop', source: 'merchant', state: 'accepted' }], extraReceipts: [{ id: 'rc-api', transaction_id: 'tx-api', payer: wallet(1) }, { id: 'rc-open', transaction_id: 'tx-open', payer: wallet(2) }] });
+    const fake = world({ requests: 9, extraTx: [{ id: 'tx-api', platform_id: 'plat-shop', source: 'api', state: 'confirmed', chain_id: 91342 }, { id: 'tx-open', platform_id: 'plat-shop', source: 'merchant', state: 'accepted', chain_id: 91342 }], extraReceipts: [{ id: 'rc-api', transaction_id: 'tx-api', payer: wallet(1) }, { id: 'rc-open', transaction_id: 'tx-open', payer: wallet(2) }] });
     assert.deepEqual(await run(fake), { qualified: 0, waiting: 1, failed: 0 });
+  });
+
+  it('requests on another chain do not count, and the record names its chain', async () => {
+    const other = world();
+    for (const t of other.db.tables.api_transactions.slice(0, 2)) t.chain_id = 1;
+    assert.deepEqual(await run(other), { qualified: 0, waiting: 1, failed: 0 }, 'only 8 on this chain');
+    const here = world();
+    await run(here);
+    assert.equal(here.db.tables.merchant_referrals[0].chain_id, 91342);
   });
 
   it('a failed read records nothing and is retried', async () => {

@@ -2058,7 +2058,7 @@
       "kind": "table",
       "name": "api_payment_receipts",
       "providedBy": "20261110120000_api_payments.sql",
-      "requiredBy": "web/lib/merchantReceipt.ts"
+      "requiredBy": "web/lib/merchantPilotData.ts, web/lib/merchantReceipt.ts"
     },
     {
       "kind": "table",
@@ -2076,7 +2076,7 @@
       "kind": "table",
       "name": "api_platforms",
       "providedBy": "20261104120000_api_foundation.sql",
-      "requiredBy": "web/app/api/v1/payouts/route.ts, web/lib/apiAuth.ts, web/lib/apiPlatforms.ts, web/lib/checkout.ts, web/lib/custody/ceremony.ts, web/lib/merchantNotice.ts, web/lib/merchantRequests.ts, web/lib/tractionData.ts"
+      "requiredBy": "web/app/api/v1/payouts/route.ts, web/lib/apiAuth.ts, web/lib/apiPlatforms.ts, web/lib/checkout.ts, web/lib/custody/ceremony.ts, web/lib/merchantNotice.ts, web/lib/merchantPilotData.ts, web/lib/merchantRequests.ts, web/lib/tractionData.ts"
     },
     {
       "kind": "table",
@@ -2088,7 +2088,7 @@
       "kind": "table",
       "name": "api_transactions",
       "providedBy": "20261104120000_api_foundation.sql",
-      "requiredBy": "web/app/api/developers/route.ts, web/app/api/v1/payments/[id]/route.ts, web/app/api/v1/payments/route.ts, web/app/api/v1/payouts/[id]/cancel/route.ts, web/app/api/v1/payouts/[id]/route.ts, web/app/api/v1/payouts/route.ts, web/lib/checkout.ts, web/lib/merchantNotice.ts, web/lib/merchantPricing.ts, web/lib/merchantReceipt.ts, web/lib/merchantRequests.ts, web/lib/merchantSales.ts, web/lib/tractionData.ts"
+      "requiredBy": "web/app/api/developers/route.ts, web/app/api/v1/payments/[id]/route.ts, web/app/api/v1/payments/route.ts, web/app/api/v1/payouts/[id]/cancel/route.ts, web/app/api/v1/payouts/[id]/route.ts, web/app/api/v1/payouts/route.ts, web/lib/checkout.ts, web/lib/merchantNotice.ts, web/lib/merchantPilotData.ts, web/lib/merchantPricing.ts, web/lib/merchantReceipt.ts, web/lib/merchantRequests.ts, web/lib/merchantSales.ts, web/lib/tractionData.ts"
     },
     {
       "kind": "table",
@@ -2214,7 +2214,7 @@
       "kind": "table",
       "name": "gas_topups",
       "providedBy": "20261115120000_gas_topups.sql",
-      "requiredBy": "web/lib/gasTopup.ts"
+      "requiredBy": "web/lib/gasTopup.ts, web/lib/merchantPilotData.ts"
     },
     {
       "kind": "table",
@@ -2286,13 +2286,13 @@
       "kind": "table",
       "name": "merchant_referrals",
       "providedBy": "20261212150000_merchant_referrals.sql",
-      "requiredBy": "web/lib/merchantReferrals.ts"
+      "requiredBy": "web/lib/merchantPilotData.ts, web/lib/merchantReferrals.ts"
     },
     {
       "kind": "table",
       "name": "metrics_excluded_accounts",
       "providedBy": "20261111120000_traction_metrics.sql",
-      "requiredBy": "web/lib/rewardsAdminData.ts, web/lib/tractionData.ts"
+      "requiredBy": "web/lib/merchantPilotData.ts, web/lib/rewardsAdminData.ts, web/lib/tractionData.ts"
     },
     {
       "kind": "table",
@@ -2454,7 +2454,7 @@
       "kind": "table",
       "name": "transfers",
       "providedBy": "20260721010000_multi_user_friendly.sql",
-      "requiredBy": "web/app/api/account/stats/route.ts, web/app/api/checkout/[id]/pay/route.ts, web/app/api/market/[action]/route.ts, web/app/api/pay/execute/route.ts, web/app/api/pay/swap/route.ts, web/app/api/scan/route.ts, web/app/api/swap/execute/route.ts, web/lib/ammora/siteSwap.ts, web/lib/custody/allowanceLeft.ts, web/lib/custody/approvals.ts, web/lib/externalPay.ts, web/lib/followStore.ts, web/lib/gatorOutcome.ts, web/lib/generationFee.ts, web/lib/marketRateLimit.ts, web/lib/merchant.ts, web/lib/mintExecute.ts, web/lib/payCode.ts, web/lib/receipts.ts, web/lib/starterPack.ts, web/lib/swapRateLimit.ts, web/lib/tractionData.ts, web/lib/walletScanRecord.ts"
+      "requiredBy": "web/app/api/account/stats/route.ts, web/app/api/checkout/[id]/pay/route.ts, web/app/api/market/[action]/route.ts, web/app/api/pay/execute/route.ts, web/app/api/pay/swap/route.ts, web/app/api/scan/route.ts, web/app/api/swap/execute/route.ts, web/lib/ammora/siteSwap.ts, web/lib/custody/allowanceLeft.ts, web/lib/custody/approvals.ts, web/lib/externalPay.ts, web/lib/followStore.ts, web/lib/gatorOutcome.ts, web/lib/generationFee.ts, web/lib/marketRateLimit.ts, web/lib/merchant.ts, web/lib/merchantPilotData.ts, web/lib/mintExecute.ts, web/lib/payCode.ts, web/lib/receipts.ts, web/lib/starterPack.ts, web/lib/swapRateLimit.ts, web/lib/tractionData.ts, web/lib/walletScanRecord.ts"
     },
     {
       "kind": "table",

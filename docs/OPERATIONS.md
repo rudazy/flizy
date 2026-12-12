@@ -754,6 +754,15 @@ phone, email, name or address reaches the page.
   weekly from Vercel, add `{ "path": "/api/cron/traction-snapshot", "schedule": "0 6 * * 1" }`
   to the `crons` in `web/vercel.json`. Raise `TRACTION_DEFINITION_VERSION` when a definition
   changes, so snapshots of the old meaning stay as they were.
+- **Merchant pilot.** Below the weekly figures, the Merchant Mode pilot (`web/lib/merchantPilot.ts`),
+  testnet and mainnet side by side: merchants activated, requests made and paid, paid rate,
+  distinct and repeat payers, payment to verified (median), businesses active in weeks 1, 2 and 4,
+  qualified merchant referrals, sponsored gas spent and capped, and false paid, which must stay 0.
+  The split is by the `chain_id` on each request, top-up and referral
+  (`supabase/migrations/20261212160000_merchant_chain.sql`), never by the chain the deployment runs
+  today; chain ids in `TESTNET_CHAIN_IDS` (GIWA Sepolia, 91342) are testnet and any other is
+  mainnet, so add a new testnet there before using it. A row with no chain is counted on neither
+  side and the panel says how many. It is not in the CSV or the weekly snapshots.
 
 ### Flizy Pay API payouts
 

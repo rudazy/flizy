@@ -217,6 +217,8 @@ export async function topUpGasDeposit(p: {
   alert?: (text: string) => Promise<void> | void;
   /** A fee-free merchant request being paid: the merchant budget pays, within its own caps. */
   merchant?: MerchantSponsor;
+  /** The chain the top-up is paid on, kept on its row. */
+  chainId?: number | null;
 }): Promise<TopupResult> {
   const env = p.env ?? process.env;
   const log = p.log ?? console;
@@ -254,6 +256,7 @@ export async function topUpGasDeposit(p: {
       usd_micro: usdMicro.toString(),
       status: 'capped',
       reason,
+      chain_id: p.chainId ?? null,
       purpose: 'merchant',
       merchant_account_id: sponsor,
     });
@@ -309,6 +312,7 @@ export async function topUpGasDeposit(p: {
       amount_wei: amountWei.toString(),
       usd_micro: usdMicro.toString(),
       status: 'pending',
+      chain_id: p.chainId ?? null,
       ...(sponsor ? { purpose: 'merchant', merchant_account_id: sponsor } : {}),
     })
     .select('id')

@@ -730,6 +730,7 @@ export async function executeGatorCall(args: {
         entryPoint: addrs.entryPointV07,
         wallet: gator,
         accountId,
+        chainId: args.chainId ?? null,
         shortfallWei: shortfall,
         merchant: args.gasSponsor ?? null,
       });
