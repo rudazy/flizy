@@ -2,8 +2,13 @@ import path from 'path';
 import { createRequire } from 'module';
 import { config as loadEnv } from 'dotenv';
 
-loadEnv({ path: path.join(process.cwd(), '..', '.env') });
-loadEnv({ path: path.join(process.cwd(), '.env') });
+// Under node --test the env files are not read unless FLIZY_ALLOW_PROD_ENV=1
+// (lib/prodEnvGuard.js): the root .env holds production values.
+const skipEnvFiles = Boolean(process.env.NODE_TEST_CONTEXT) && String(process.env.FLIZY_ALLOW_PROD_ENV ?? '').trim() !== '1';
+if (!skipEnvFiles) {
+  loadEnv({ path: path.join(process.cwd(), '..', '.env') });
+  loadEnv({ path: path.join(process.cwd(), '.env') });
+}
 
 const require = createRequire(import.meta.url);
 const rootLib = path.join(process.cwd(), '..', 'lib');

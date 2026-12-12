@@ -79,6 +79,7 @@ describe('a real process', () => {
     fs.mkdirSync(path.join(dir, 'lib'));
     fs.mkdirSync(path.join(dir, 'scripts'));
     fs.copyFileSync(path.join(ROOT, 'lib', 'envFile.js'), path.join(dir, 'lib', 'envFile.js'));
+    fs.copyFileSync(path.join(ROOT, 'lib', 'prodEnvGuard.js'), path.join(dir, 'lib', 'prodEnvGuard.js'));
     fs.copyFileSync(path.join(ROOT, 'scripts', 'devDbTarget.js'), path.join(dir, 'scripts', 'devDbTarget.js'));
     fs.writeFileSync(path.join(dir, '.env'), `SUPABASE_URL=https://${PROD_REF}.supabase.co\nSUPABASE_KEY=prod-key\nDISCORD_BOT_TOKEN=prod-token\n`);
   });

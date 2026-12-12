@@ -940,6 +940,12 @@
     },
     {
       "kind": "check",
+      "name": "merchant_referral_payers.merchant_referral_payers_key_check",
+      "providedBy": "20261212170000_merchant_referral_payers.sql",
+      "requiredBy": "check on merchant_referral_payers"
+    },
+    {
+      "kind": "check",
       "name": "merchant_referrals.merchant_referrals_allowance_check",
       "providedBy": "20261212150000_merchant_referrals.sql",
       "requiredBy": "check on merchant_referrals"
@@ -1264,6 +1270,12 @@
     },
     {
       "kind": "function",
+      "name": "record_merchant_referral",
+      "providedBy": "20261212170000_merchant_referral_payers.sql",
+      "requiredBy": "lib/merchantReferral.js"
+    },
+    {
+      "kind": "function",
       "name": "release_account_tx_lock",
       "providedBy": "20260827000000_account_tx_locks.sql",
       "requiredBy": "lib/accountTxLock.js"
@@ -1567,6 +1579,12 @@
       "name": "link_codes",
       "providedBy": "20260721100000_accounts_and_link_codes.sql",
       "requiredBy": "lib/identity.js"
+    },
+    {
+      "kind": "table",
+      "name": "merchant_referral_payers",
+      "providedBy": "20261212170000_merchant_referral_payers.sql",
+      "requiredBy": "lib/merchantReferral.js"
     },
     {
       "kind": "table",

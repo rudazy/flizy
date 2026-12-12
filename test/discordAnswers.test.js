@@ -278,9 +278,10 @@ describe('every flow that asked for a typed reply gives Discord its controls', (
   });
 
   it('every new branch is Discord only: Telegram keeps its typed wording', () => {
-    // usesSlashCommands is true on Telegram too; the two older uses are the
-    // unknown-command replies, right for both.
-    assert.equal((router.match(/usesSlashCommands\(ctx\)/g) || []).length, 2);
+    // usesSlashCommands is true on Telegram too; its three uses are the
+    // unknown-command replies (the third for a bare PIN-length number that is
+    // not taken for a PIN), right for both.
+    assert.equal((router.match(/usesSlashCommands\(ctx\)/g) || []).length, 3);
     assert.doesNotMatch(claims, /usesSlashCommands\(ctx\)/);
     assert.doesNotMatch(read('lib/reservesChat.js'), /usesSlashCommands\(ctx\)/);
   });

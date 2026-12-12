@@ -15,6 +15,8 @@
  */
 
 const { describe, it, before, beforeEach } = require('node:test');
+// Made-up settings for lib/config.js: the root .env is not read under test.
+require('./helpers/testEnv');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -61,7 +63,8 @@ describe('how Discord types and sees commands', () => {
 
   it('the router answers unknown commands, and puts approval links on a button, where the channel has them', () => {
     const src = read('lib/router.js');
-    assert.equal((src.match(/if \(usesSlashCommands\(ctx\)\) \{\n\s+await reply\(ctx, `(Not a Flizy command|Unknown command)/g) || []).length, 2);
+    // Three: the two unknown-command replies, and a bare PIN-length number that is not taken for a PIN.
+    assert.equal((src.match(/if \(usesSlashCommands\(ctx\)\) \{\n\s+await reply\(ctx, `(Not a Flizy command|Unknown command)/g) || []).length, 3);
     assert.match(src, /function approvalButtons\(ctx, url\) \{\n\s+return hasButtons\(ctx\) \?/);
     assert.equal((src.match(/withButtons: hasButtons\(ctx\),/g) || []).length, 2, 'both quick-buy prompts');
   });

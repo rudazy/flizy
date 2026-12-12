@@ -1,4 +1,5 @@
-require('dotenv').config();
+// The root .env is production: read only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+require('../lib/prodEnvGuard').loadRootEnvForScript('p256-giwa-e2e.js');
 const crypto = require('crypto');
 const { ethers } = require('ethers');
 

@@ -39,7 +39,8 @@
  *   node scripts\delegation-giwa-transfer-amount-enforcer.js
  *   node scripts\delegation-giwa-transfer-amount-enforcer.js --broadcast
  */
-require('dotenv').config({ quiet: true });
+// The root .env is production: read only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+require('../lib/prodEnvGuard').loadRootEnvForScript('delegation-giwa-transfer-amount-enforcer.js', { quiet: true });
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');

@@ -13,7 +13,8 @@
  * Run (Windows CMD):
  *   node scripts\delegation-giwa-experiment.js
  */
-require('dotenv').config();
+// The root .env is production: read only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+require('../lib/prodEnvGuard').loadRootEnvForScript('delegation-giwa-experiment.js');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

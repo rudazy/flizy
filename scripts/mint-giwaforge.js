@@ -6,7 +6,8 @@
 const { spawnSync } = require('child_process');
 const path = require('path');
 const { ethers } = require('ethers');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+// The root .env is production: read only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+require('../lib/prodEnvGuard').loadRootEnvForScript('mint-giwaforge.js');
 
 const to = process.argv[2];
 const count = Number(process.argv[3] || '10');

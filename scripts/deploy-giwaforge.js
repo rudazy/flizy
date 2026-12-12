@@ -6,7 +6,8 @@
  */
 const { spawnSync } = require('child_process');
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+// The root .env is production: read only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+require('../lib/prodEnvGuard').loadRootEnvForScript('deploy-giwaforge.js');
 
 const pk = process.env.PRIVATE_KEY || process.env.OPS_PRIVATE_KEY;
 if (!pk) {

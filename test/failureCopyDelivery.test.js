@@ -92,7 +92,7 @@ describe('the reply seam', () => {
    * path. The engine copy under test is the real string from
    * lib/engine/policy.js.
    */
-  const LOCKED = 'Chat locked. Send {{cmd:unlock}} and enter your PIN on Flizy.';
+  const LOCKED = 'Chat locked. To unlock, send {{cmd:unlock}}, open the link it sends you, and enter your PIN there. Never type your PIN in this chat.';
 
   async function replied(channel) {
     let got = null;
@@ -101,8 +101,8 @@ describe('the reply seam', () => {
   }
 
   it('renders the locked refusal in each channel own dialect', async () => {
-    assert.equal(await replied('whatsapp'), 'Chat locked. Send flizy unlock and enter your PIN on Flizy.');
-    assert.equal(await replied('telegram'), 'Chat locked. Send /unlock and enter your PIN on Flizy.');
+    assert.equal(await replied('whatsapp'), 'Chat locked. To unlock, send flizy unlock, open the link it sends you, and enter your PIN there. Never type your PIN in this chat.');
+    assert.equal(await replied('telegram'), 'Chat locked. To unlock, send /unlock, open the link it sends you, and enter your PIN there. Never type your PIN in this chat.');
   });
 
   it('is the string the policy actually sends', () => {

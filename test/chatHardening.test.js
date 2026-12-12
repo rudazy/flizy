@@ -620,7 +620,7 @@ describe('a PIN typed into chat', () => {
   it('is never suggested anywhere', async () => {
     const sent = [];
     await router.handle(ctxFor(sent), `/send 0.001 to ${FRIEND}`);
-    assert.match(sent.join('\n'), /Chat locked\. Send \/unlock and enter your PIN on Flizy\./);
+    assert.match(sent.join('\n'), /Chat locked\. To unlock, send \/unlock, open the link it sends you, and enter your PIN there\. Never type your PIN in this chat\./);
     assert.doesNotMatch(sent.join('\n'), /unlock your-pin|reply with your unlock PIN/i);
   });
 });

@@ -15,6 +15,8 @@
  */
 
 const { describe, it, beforeEach } = require('node:test');
+// Made-up settings for lib/config.js: the root .env is not read under test.
+require('./helpers/testEnv');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

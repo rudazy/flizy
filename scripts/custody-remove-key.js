@@ -25,7 +25,6 @@
  * Optional: --rpc <url> (default GIWA_RPC, then the public GIWA Sepolia endpoint).
  */
 
-require('dotenv').config({ quiet: true });
 const path = require('path');
 const { ethers } = require('ethers');
 
@@ -144,6 +143,9 @@ async function main() {
 
 const isMain = path.resolve(process.argv[1] || '') === __filename;
 if (isMain) {
+  // Only when run: importing parseArgs or removeKeyCalldata reads no env file.
+  // The root .env is production: read only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+  require('../lib/prodEnvGuard').loadRootEnvForScript('custody-remove-key.js', { quiet: true });
   main().catch((err) => {
     console.error(`refused: ${err.shortMessage || err.message}`);
     process.exitCode = 1;

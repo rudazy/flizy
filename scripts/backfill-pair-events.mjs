@@ -70,6 +70,8 @@ function dryRunDb() {
 async function main() {
   const envFile = arg('--env-file');
   if (!envFile) throw new Error('--env-file is required: the file that names the database to write');
+  // The root .env is production: only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+  require('../lib/prodEnvGuard').assertEnvFileAllowed(envFile, 'backfill-pair-events.mjs');
   const env = dotenv.parse(readFileSync(path.resolve(envFile)));
   const confirm = process.argv.includes('--confirm');
 

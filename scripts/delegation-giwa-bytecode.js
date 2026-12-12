@@ -8,7 +8,8 @@
  * Run (Windows CMD):
  *   node scripts\delegation-giwa-bytecode.js
  */
-require('dotenv').config();
+// The root .env is production: read only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+require('../lib/prodEnvGuard').loadRootEnvForScript('delegation-giwa-bytecode.js');
 const fs = require('fs');
 const path = require('path');
 const { ethers } = require('ethers');

@@ -520,6 +520,14 @@ This is apart from the fee rewards above: each is recorded on its own.
 - **Eligible payer.** A Flizy account (the paying wallet is its wallet) that is not the business
   or its referrer, has a phone, and shares no phone with either. Accounts sharing a phone are one
   group. Outside wallets never count.
+- **Payers are not reused.** A payer counts towards one business per referrer, ever, and towards one
+  business overall within `MERCHANT_REFERRAL_PAYER_COOLDOWN_DAYS` (90). The payers that counted are
+  kept in `merchant_referral_payers` as HMAC-SHA256 of the phone under `MERCHANT_REFERRAL_HMAC_KEY`
+  (a secret, VPS only; without it the qualifier does not run; set it once and keep it, since a new
+  key makes earlier payers unrecognisable), written in the same statement as the referral
+  (`record_merchant_referral`, `supabase/migrations/20261212170000_merchant_referral_payers.sql`), so
+  one referrer cannot qualify several shell businesses with the same people. Businesses that
+  qualified before that migration have no payer rows, so their payers are not held back.
 - **Reward.** `MERCHANT_REFERRAL_ALLOWANCE_USD` extra a month for `MERCHANT_REFERRAL_MONTHS` (12)
   calendar months from the month it qualified, fixed on the row then. The site adds the
   referrer's active grants to its free volume, at most `MERCHANT_REFERRAL_ALLOWANCE_CAP_USD`. With

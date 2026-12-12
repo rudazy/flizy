@@ -117,6 +117,8 @@ async function write(label, run) {
 async function main() {
   const envFile = flag('--env-file');
   if (!envFile) throw new Error('--env-file is required: the file that names the database');
+  // The root .env is production: only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+  require('../lib/prodEnvGuard').assertEnvFileAllowed(envFile, 'api-platform.mjs');
   const env = dotenv.parse(readFileSync(path.resolve(envFile)));
   if (!env.SUPABASE_URL || !env.SUPABASE_KEY) throw new Error(`${envFile} must set SUPABASE_URL and SUPABASE_KEY`);
   const ref = new URL(env.SUPABASE_URL).hostname.split('.')[0];

@@ -5,7 +5,8 @@
  * Does not print secrets. Bot number comes from BOT_WHATSAPP_NUMBER.
  */
 
-require('dotenv').config();
+// The root .env is production: read only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+require('../lib/prodEnvGuard').loadRootEnvForScript('create-link.js');
 const { createAccountStub, createLinkCode } = require('../lib/identity');
 const { config } = require('../lib/config');
 

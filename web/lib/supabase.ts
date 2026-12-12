@@ -18,9 +18,14 @@ import { config as loadEnv } from 'dotenv';
 // All three are no-ops on Vercel: the Root Directory is web, so ../.env is
 // never uploaded and neither .env file is committed. The platform supplies
 // process.env directly there.
-loadEnv({ path: path.join(process.cwd(), '..', '.env') });
-loadEnv({ path: path.join(process.cwd(), '.env'), override: true });
-loadEnv({ path: path.join(process.cwd(), '.env.local'), override: true });
+// Under node --test the env files are not read unless FLIZY_ALLOW_PROD_ENV=1
+// (lib/prodEnvGuard.js): the root .env holds production values.
+const skipEnvFiles = Boolean(process.env.NODE_TEST_CONTEXT) && String(process.env.FLIZY_ALLOW_PROD_ENV ?? '').trim() !== '1';
+if (!skipEnvFiles) {
+  loadEnv({ path: path.join(process.cwd(), '..', '.env') });
+  loadEnv({ path: path.join(process.cwd(), '.env'), override: true });
+  loadEnv({ path: path.join(process.cwd(), '.env.local'), override: true });
+}
 
 let client: SupabaseClient | null = null;
 

@@ -12,7 +12,7 @@
  * Run: node --test test/chatPinOnly.test.js
  */
 
-const { describe, it, beforeEach } = require('node:test');
+const { describe, it, before, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 
 const { createFakeSupabase, mockSupabaseModule } = require('./helpers/fakeSupabase');
@@ -170,7 +170,123 @@ describe('unlock is a link, whatever is typed', () => {
   it('the hard-lock gate points at the link, not at a PIN in chat', async () => {
     const { ctx, sent } = await lockedChat(WITH_PIN);
     await router.handle(ctx, '/balance');
-    assert.match(sent.join('\n'), /Chat locked\. Send \/unlock and enter your PIN on Flizy\./);
+    assert.match(sent.join('\n'), /Chat locked\. To unlock, send \/unlock, open the link it sends you, and enter your PIN there\. Never type your PIN in this chat\./);
+  });
+
+  it('a PIN typed on its own into a locked chat is refused, and the link sent with where the PIN goes', async () => {
+    const { ctx, sent } = await lockedChat(WITH_PIN);
+    await router.handle(ctx, '482913');
+    const out = sent.join('\n');
+    assert.match(out, /Flizy never takes your PIN in chat\./);
+    assert.match(out, /Unlock this chat with your PIN on Flizy: \S+\/a\//);
+    assert.match(out, /Enter your PIN on that page only, never in this chat\./);
+    assert.equal(sessionRow(WITH_PIN).is_locked, true, 'never checked, never unlocks');
+  });
+});
+
+describe('a PIN-length number on its own', () => {
+  let hashPin;
+  before(async () => {
+    ({ hashPin } = await import('../web/lib/cryptoPin.ts'));
+  });
+
+  /** The chat of the account with a PIN, its real hash set, and a removal counter. */
+  function chat({ unlocked = false, expired = false } = {}) {
+    fake.db.tables.accounts.find((a) => a.id === 'acc-pin').unlock_pin_hash = hashPin(PIN);
+    if (unlocked || expired) {
+      fake.db.tables.sessions.push({
+        account_id: 'acc-pin',
+        channel: 'telegram',
+        external_id: WITH_PIN,
+        is_locked: false,
+        expires_at: new Date(Date.now() + (expired ? -60_000 : 3_600_000)).toISOString(),
+      });
+    }
+    const sent = [];
+    const removed = { count: 0 };
+    const ctx = { ...ctxFor(WITH_PIN, sent), forgetMessage: async () => { removed.count += 1; } };
+    return { ctx, sent, removed };
+  }
+  const NOT_A_COMMAND = 'Not a Flizy command. Send /help for the list.';
+  // Approval links differ each time; the words around them must not.
+  const words = (sent) => sent.join('\n').replace(/https?:\/\/\S+/g, '<link>');
+
+  it('in an unlocked chat, an 11-digit Nigerian phone number is an ordinary message, not removed', async () => {
+    const { ctx, sent, removed } = chat({ unlocked: true });
+    await router.handle(ctx, '08031234567');
+    assert.equal(removed.count, 0);
+    assert.equal(sent.join('\n'), NOT_A_COMMAND);
+  });
+
+  it('in an unlocked chat, a number that is not the PIN is an ordinary message, not removed', async () => {
+    const { ctx, sent, removed } = chat({ unlocked: true });
+    await router.handle(ctx, '482916');
+    assert.equal(removed.count, 0);
+    assert.equal(sent.join('\n'), NOT_A_COMMAND);
+  });
+
+  it('in an unlocked chat, the PIN itself is removed, with advice to change it', async () => {
+    const { ctx, sent, removed } = chat({ unlocked: true });
+    await router.handle(ctx, PIN);
+    assert.equal(removed.count, 1);
+    const out = sent.join('\n');
+    assert.match(out, /That was your PIN\. Flizy never takes your PIN in chat\./);
+    assert.match(out, /Chat apps keep copies of messages, so change your PIN now: \S+\/dashboard\/account/);
+    assert.equal(sessionRow(WITH_PIN).is_locked, false, 'nothing about the session changes');
+  });
+
+  it('in a locked chat, the reply is identical for the right and the wrong PIN', async () => {
+    const right = chat();
+    await lockedChat(WITH_PIN);
+    await router.handle(right.ctx, PIN);
+    const wrong = chat();
+    await router.handle(wrong.ctx, '482916');
+    assert.equal(words(right.sent), words(wrong.sent));
+    assert.match(words(right.sent), /Flizy never takes your PIN in chat\./);
+    assert.match(words(right.sent), /Unlock this chat with your PIN on Flizy: <link>/);
+    assert.doesNotMatch(words(right.sent), /That was your PIN/);
+    assert.equal(right.removed.count, 1);
+    assert.equal(wrong.removed.count, 1);
+  });
+
+  it('in a locked chat, a phone number or a Flizy number is not taken for a PIN', async () => {
+    for (const number of ['08031234567', '0803123456', '123456789']) {
+      const { ctx, sent, removed } = chat();
+      await lockedChat(WITH_PIN);
+      await router.handle(ctx, number);
+      assert.equal(removed.count, 0, number);
+      assert.doesNotMatch(sent.join('\n'), /never takes your PIN/, number);
+      assert.match(sent.join('\n'), /Chat locked\./, number);
+    }
+  });
+
+  it('in a chat whose unlock has run out, it is handled as locked, never checked', async () => {
+    const right = chat({ expired: true });
+    await router.handle(right.ctx, PIN);
+    const wrong = chat();
+    await router.handle(wrong.ctx, '482916');
+    assert.equal(words(right.sent), words(wrong.sent));
+    assert.doesNotMatch(words(right.sent), /That was your PIN/);
+  });
+
+  it('from an account with no PIN, is just not a command, as before', async () => {
+    const sent = [];
+    await router.handle(ctxFor(NO_PIN, sent), PIN);
+    assert.equal(sent.join('\n'), NOT_A_COMMAND);
+  });
+
+  it('wakes the bot on WhatsApp too, where a bare number used to be ignored', () => {
+    assert.equal(router.isFlizyCommand({ channel: 'whatsapp', key: 'whatsapp:pin-test' }, '482915'), true);
+    assert.equal(router.isFlizyCommand({ channel: 'whatsapp', key: 'whatsapp:pin-test' }, '12'), false, 'a short number still does not');
+    assert.equal(router.isFlizyCommand({ channel: 'whatsapp', key: 'whatsapp:pin-test' }, 'hello'), false);
+  });
+
+  it('the bot checks a PIN with the same hash format the site writes', async () => {
+    const { verifyPin } = require('../lib/cryptoPin');
+    const stored = hashPin('482915');
+    assert.equal(await verifyPin('482915', stored), true);
+    assert.equal(await verifyPin('482916', stored), false);
+    assert.equal(await verifyPin('482915', 'not-a-hash'), false);
   });
 });
 
@@ -202,5 +318,11 @@ describe('secrets never reach the log', () => {
       assert.doesNotMatch(out, new RegExp(`${PIN}|${PASSWORD.replace('!', '\\!')}`));
       assert.match(out, /<secret hidden>/);
     }
+  });
+
+  it('hides a PIN-length number sent with no unlock link pending', async () => {
+    const out = await logged(ctxFor(WITH_PIN, []), '482913');
+    assert.doesNotMatch(out, /482913/);
+    assert.match(out, /<secret hidden>/);
   });
 });

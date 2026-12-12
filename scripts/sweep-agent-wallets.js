@@ -19,7 +19,8 @@
  * agent wallets.
  */
 
-require('dotenv').config();
+// The root .env is production: read only with FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js).
+require('../lib/prodEnvGuard').loadRootEnvForScript('sweep-agent-wallets.js');
 const { ethers } = require('ethers');
 
 const { requireEnv } = require('../lib/config');
