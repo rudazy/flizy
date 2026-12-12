@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { activeFeeConfig } from './feeQuote.ts';
+import { referralExtraUnits, referredCounts, type ReferredCounts } from './merchantReferrals.ts';
 
 /**
  * Merchant Mode pricing (slice 8). The merchant fee of a request is decided
@@ -9,7 +10,8 @@ import { activeFeeConfig } from './feeQuote.ts';
  *   pilot      the business is in the pilot (accounts.merchant_pilot_until is
  *              later than now): no fee
  *   allowance  the request fits what is left of the business's free volume
- *              this calendar month (UTC), MERCHANT_FREE_MONTHLY_USD: no fee
+ *              this calendar month (UTC): MERCHANT_FREE_MONTHLY_USD, plus the
+ *              extra its merchant referrals earned (web/lib/merchantReferrals.ts)
  *   fee        otherwise MERCHANT_FEE_BPS, or FEE_MERCHANT_BPS when unset
  *
  * The customer never pays a Flizy fee on a request: the fee comes out of what
@@ -106,7 +108,8 @@ export async function merchantFeeFor(db: Db, accountId: string, platformId: stri
   const p = merchantPricing(env);
   if (!p.feesOn) return { bps: 0, reason: 'fees_off' };
   if (await pilotUntil(db, accountId, now)) return { bps: 0, reason: 'pilot' };
-  if (p.freeMonthlyUnits > 0n && (await freeUsedThisMonth(db, platformId, now)) + amountUnits <= p.freeMonthlyUnits) {
+  const free = p.freeMonthlyUnits + (await referralExtraUnits(db, accountId, now, env));
+  if (free > 0n && (await freeUsedThisMonth(db, platformId, now)) + amountUnits <= free) {
     return { bps: 0, reason: 'allowance' };
   }
   return { bps: p.feeBps, reason: 'fee' };
@@ -116,8 +119,10 @@ export type PricingStatus = {
   feesOn: boolean;
   feeBps: number;
   pilotUntil: string | null;
-  /** Free volume this month, in tUSD, as decimals; null when there is none. */
+  /** Free volume this month, in tUSD, as decimals (referral extra included); null when there is none. */
   allowance: { used: string; total: string } | null;
+  /** Businesses that joined through this account's invite link, and how many qualified. */
+  referred: ReferredCounts;
 };
 
 function tusd(units: bigint): string {
@@ -130,6 +135,7 @@ function tusd(units: bigint): string {
 export async function pricingStatus(db: Db, accountId: string, platformId: string | null, now: number = Date.now(), env: Env = process.env): Promise<PricingStatus> {
   const p = merchantPricing(env);
   const until = await pilotUntil(db, accountId, now);
-  const allowance = p.freeMonthlyUnits > 0n ? { used: tusd(await freeUsedThisMonth(db, platformId, now)), total: tusd(p.freeMonthlyUnits) } : null;
-  return { feesOn: p.feesOn, feeBps: p.feeBps, pilotUntil: until, allowance };
+  const free = p.freeMonthlyUnits + (await referralExtraUnits(db, accountId, now, env));
+  const allowance = free > 0n ? { used: tusd(await freeUsedThisMonth(db, platformId, now)), total: tusd(free) } : null;
+  return { feesOn: p.feesOn, feeBps: p.feeBps, pilotUntil: until, allowance, referred: await referredCounts(db, accountId) };
 }

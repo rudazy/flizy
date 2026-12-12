@@ -232,6 +232,87 @@ describe('the worker', () => {
   });
 });
 
+describe('Merchant Mode requests', () => {
+  const PLAT = '66666666-6666-4666-8666-666666666666';
+  const OTHER_PLAT = '77777777-7777-4777-8777-777777777777';
+  let n = 0;
+  /** A request paid once: its transaction, its receipt, and the checkout fee the business paid on it. */
+  function paid(tx = {}, feeOver = {}) {
+    n += 1;
+    const txId = `tx-${n}`;
+    const receiptId = `rc-${n}`;
+    return {
+      tx: { id: txId, platform_id: PLAT, source: 'merchant', merchant_fee_reason: 'fee', ...tx },
+      receipt: { id: receiptId, transaction_id: txId },
+      fee: fee({ kind: 'api_checkout', source_kind: 'checkout', source_id: receiptId, account_id: SHOP, ...feeOver }),
+    };
+  }
+  function shop(items, seed = {}) {
+    return world({
+      fee_ledger: items.map((i) => i.fee),
+      api_transactions: items.map((i) => i.tx),
+      api_payment_receipts: items.map((i) => i.receipt),
+      api_platforms: [{ id: PLAT, account_id: SHOP }, { id: OTHER_PLAT, account_id: PAYER }],
+      invite_attributions: [counted(SHOP, SHOP_INVITER)],
+      ...seed,
+    });
+  }
+
+  it('a fee-paying request made on the hub earns the business reward, and the referral to whoever invited the business', async () => {
+    const w = shop([paid()]);
+    const counts = await R.accrueRewards({ supabase: w.client, cfg, log: quiet });
+    assert.equal(counts.recorded, 1);
+    // 8% and 3% of the 15,000 net, the shares made up above.
+    assert.deepEqual(w.entries(), [
+      ['merchant', SHOP, '1200', null],
+      ['referral', SHOP_INVITER, '450', SHOP],
+    ]);
+  });
+
+  it('a Pay API checkout earns nothing, even with a fee', async () => {
+    const w = shop([paid({ source: 'api', merchant_fee_reason: null }), paid({ source: 'api', merchant_fee_reason: 'fee' })]);
+    const counts = await R.accrueRewards({ supabase: w.client, cfg, log: quiet });
+    assert.equal(counts.recorded, 2, 'marked done, so never looked at again');
+    assert.deepEqual(w.entries(), []);
+  });
+
+  it('a request that paid no fee (the pilot, the monthly free volume, fees off) earns nothing', async () => {
+    const w = shop([paid({ merchant_fee_reason: 'pilot' }), paid({ merchant_fee_reason: 'allowance' }), paid({ merchant_fee_reason: 'fees_off' })]);
+    await R.accrueRewards({ supabase: w.client, cfg, log: quiet });
+    assert.deepEqual(w.entries(), []);
+  });
+
+  it('a request is credited once: a second run, or the same fee seen again, records nothing more', async () => {
+    const one = paid();
+    const w = shop([one]);
+    await R.accrueRewards({ supabase: w.client, cfg, log: quiet });
+    const again = await R.accrueRewards({ supabase: w.client, cfg, log: quiet });
+    assert.deepEqual(again, { recorded: 0, skipped: 0, failed: 0 }, 'done fees are not due');
+    // The same fee handed in again (a replay): already done, so the RPC refuses it.
+    const replay = await w.client.rpc('record_fee_rewards', { p_fee_id: one.fee.id, p_entries: [{ account_id: SHOP, kind: 'merchant', usd_micro: '1200', from_account_id: null }] });
+    assert.equal(replay.data, false);
+    assert.equal(w.entries().length, 2);
+  });
+
+  it('a fee paid by someone other than the request platform\'s owner earns nothing', async () => {
+    const w = shop([paid({ platform_id: OTHER_PLAT })]);
+    await R.accrueRewards({ supabase: w.client, cfg, log: quiet });
+    assert.deepEqual(w.entries(), []);
+  });
+
+  it('a failed read of the request records nothing, so the fee keeps its rewards for the next run', async () => {
+    const w = shop([paid()]);
+    const from = w.client.from.bind(w.client);
+    w.client.from = (table) => {
+      if (table !== 'api_transactions') return from(table);
+      return { select: () => ({ in: async () => ({ data: null, error: { message: 'down' } }) }) };
+    };
+    await assert.rejects(R.accrueRewards({ supabase: w.client, cfg, log: quiet }), /down/);
+    assert.equal(w.db.tables.fee_ledger[0].rewards_at, null);
+    assert.deepEqual(w.entries(), []);
+  });
+});
+
 describe('the migration', () => {
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261117120000_rewards.sql'), 'utf8');
 

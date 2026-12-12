@@ -49,6 +49,8 @@ type Pricing = {
   feeBps: number;
   pilotUntil: string | null;
   allowance: { used: string; total: string } | null;
+  /** Businesses that joined through this account's invite link, and how many qualified. */
+  referred?: { joined: number; qualified: number };
 };
 
 const CARD = 'rounded-[14px] border border-[#232323] bg-[#101010]';
@@ -221,6 +223,9 @@ export function MerchantRequests({ businessName }: { businessName: string | null
         </label>
         {error ? <div className="alert alert-error text-sm">{error}</div> : null}
         {overview?.pricing ? <p className="m-0 text-xs text-[#bdb6ab]">{pricingLine(overview.pricing)}</p> : null}
+        {overview?.pricing?.referred && overview.pricing.referred.joined > 0 ? (
+          <p className="m-0 text-xs text-[#bdb6ab]">{t('referral.count', { joined: String(overview.pricing.referred.joined), qualified: String(overview.pricing.referred.qualified) })}</p>
+        ) : null}
         <button type="button" className="btn btn-primary w-full" disabled={busy || !amount.trim()} onClick={() => void create()}>
           {busy ? t('req.hub.creating') : t('req.hub.create')}
         </button>

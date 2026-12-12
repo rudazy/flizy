@@ -205,6 +205,7 @@ export const businessEn = {
   'pricing.pilot': 'No business fee during the pilot, until {date}.',
   'pricing.allowance': 'Free this month: {used} of {total} tUSD used. Past that, a {fee} business fee this month.',
   'pricing.fee': 'Business fee: {fee} of each payment, out of what you receive. Customers pay no fee.',
+  'referral.count': 'Businesses you referred: {joined} joined, {qualified} qualified.',
 } as const;
 
 export type BusinessKey = keyof typeof businessEn;
@@ -396,4 +397,5 @@ export const businessId: Record<BusinessKey, string> = {
   'pricing.pilot': 'Tanpa biaya bisnis selama masa uji coba, sampai {date}.',
   'pricing.allowance': 'Gratis bulan ini: {used} dari {total} tUSD terpakai. Setelah itu, biaya bisnis {fee} untuk bulan ini.',
   'pricing.fee': 'Biaya bisnis: {fee} dari setiap pembayaran, dipotong dari yang Anda terima. Pelanggan tidak membayar biaya.',
+  'referral.count': 'Bisnis yang Anda ajak: {joined} bergabung, {qualified} memenuhi syarat.',
 };

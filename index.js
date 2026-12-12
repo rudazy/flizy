@@ -39,6 +39,7 @@ const { startApprovalWatcher } = require('./lib/chatApprovals');
 const { startLimitOrderWatcher } = require('./lib/limitOrders');
 const { startReconciler } = require('./lib/reconcile');
 const { startRewardsWorker } = require('./lib/rewards');
+const { startMerchantReferralWorker } = require('./lib/merchantReferral');
 const { registerClaimEmailSender, startClaimReminderWorker } = require('./lib/claimEmailNotice');
 const { startClaimExpiryWorker } = require('./lib/claimExpiry');
 const { startApprovalWorker } = require('./lib/custody/approvals');
@@ -473,6 +474,9 @@ async function main() {
   // Rewards from charged fees, recorded once per fee, from this process only
   // (lib/rewards.js). Nothing runs while REWARDS_ENABLED is off.
   startRewardsWorker({ supabase });
+  // Referred businesses that qualify (Merchant Mode) are recorded once, from
+  // this process only (lib/merchantReferral.js).
+  startMerchantReferralWorker({ supabase });
   // A claim sent to an email not on Flizy is emailed through the site, and
   // reminded once, from this process only (lib/claimEmailNotice.js). Nothing
   // is emailed while CLAIM_NOTIFY_EMAIL=false.

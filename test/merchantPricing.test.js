@@ -88,7 +88,7 @@ describe('a new request\'s fee', () => {
 
   it('tells the hub where the business stands', async () => {
     const s = await P.pricingStatus(db({ txs: [{ amount: String(usd(12.5)) }] }), ME, 'plat-1', NOW, { ...FEES, MERCHANT_FREE_MONTHLY_USD: '100' });
-    assert.deepEqual(s, { feesOn: true, feeBps: 50, pilotUntil: null, allowance: { used: '12.5', total: '100' } });
+    assert.deepEqual(s, { feesOn: true, feeBps: 50, pilotUntil: null, allowance: { used: '12.5', total: '100' }, referred: { joined: 0, qualified: 0 } });
     assert.equal((await P.pricingStatus(db(), ME, 'plat-1', NOW, FEES)).allowance, null);
   });
 

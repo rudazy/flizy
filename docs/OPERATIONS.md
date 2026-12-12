@@ -403,7 +403,8 @@ when the permission cannot take it. It is never sent on the owner key.
   (`api_transactions.checkout_receiver`) and counts only that receiver's events, so a checkout
   made for the fee cannot be paid around it. Each payment's fee is kept on its receipt
   (`api_payment_receipts.fee_units`) and summed on the payment (`fee_amount`); the VPS watcher
-  writes its ledger row (source `checkout`, kind `api_checkout`, no rewards), retrying one it
+  writes its ledger row (source `checkout`, kind `api_checkout`; no rewards, except on a Merchant
+  Mode request, see Rewards), retrying one it
   cannot price. Rolling it out, in order: apply
   `supabase/migrations/20261203120000_api_checkout_receiver.sql`; deploy the bot and the site;
   then set `CHECKOUT_QUOTE_SIGNER_KEY` on the VPS and Vercel. Checkouts created before the key
@@ -481,8 +482,12 @@ when the permission cannot take it. It is never sent on the owner key.
   migration `20261117120000_rewards.sql`): a person-to-person or swap fee gives cashback to the
   account that paid it; a merchant fee gives a business reward to the account the payment went to
   (never the payer, who pays no fee); and either gives a referral reward to the account that
-  invited the earner, only for fees settled after that invite was counted. API payout fees earn
-  nothing. Each reward is a share of the fee net of the gas Flizy paid, or of the gross fee when
+  invited the earner, only for fees settled after that invite was counted. A checkout fee earns
+  like a merchant fee only on a Merchant Mode request (`api_transactions.source` `merchant`,
+  which the Pay API never sets) charged as a fee (`merchant_fee_reason` `fee`), on a platform
+  owned by the business that paid it: the business reward goes to that business, the referral to
+  whoever invited it. Pilot, free-volume and fees-off requests pay no fee and earn nothing. Other
+  checkout fees and API payout fees earn nothing. Each reward is a share of the fee net of the gas Flizy paid, or of the gross fee when
   that gas is not known.
 - **Once per fee.** The bot's rewards worker reads due fees every minute, oldest first, and
   records each with `record_fee_rewards`, which marks the fee (`fee_ledger.rewards_at`) and writes
@@ -501,6 +506,28 @@ when the permission cannot take it. It is never sent on the owner key.
   recorded by week, what Flizy kept, the accounts that earned, and the top earners by username,
   with or without the test and team accounts. `/api/admin/rewards` gives the weeks as CSV.
 - **Testnet.** Rewards are points: nothing is paid out.
+
+### Merchant referrals
+
+A business that joined through another account's invite link qualifies once, and its referrer
+gets extra free monthly volume on merchant requests (`lib/merchantReferral.js`, run by the bot
+every 5 minutes; table `merchant_referrals`, `supabase/migrations/20261212150000_merchant_referrals.sql`).
+This is apart from the fee rewards above: each is recorded on its own.
+
+- **Qualifies when** Merchant Mode is on, the invite was counted and not blocked, and at least
+  `MERCHANT_REFERRAL_MIN_PAID_REQUESTS` (10) of its requests were paid and verified, each only by
+  eligible payers, from at least `MERCHANT_REFERRAL_MIN_PAYERS` (5) distinct payer groups.
+- **Eligible payer.** A Flizy account (the paying wallet is its wallet) that is not the business
+  or its referrer, has a phone, and shares no phone with either. Accounts sharing a phone are one
+  group. Outside wallets never count.
+- **Reward.** `MERCHANT_REFERRAL_ALLOWANCE_USD` extra a month for `MERCHANT_REFERRAL_MONTHS` (12)
+  calendar months from the month it qualified, fixed on the row then. The site adds the
+  referrer's active grants to its free volume, at most `MERCHANT_REFERRAL_ALLOWANCE_CAP_USD`. With
+  the default of 0, businesses are still recorded and no one's volume changes.
+- **Once.** One row per business, ever (`on conflict do nothing`). A failed read records nothing
+  and is retried on the next run.
+- **What people see.** The business hub shows "Businesses you referred: X joined, Y qualified"
+  once one has joined.
 
 ### Claim tracking
 

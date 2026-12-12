@@ -940,6 +940,30 @@
     },
     {
       "kind": "check",
+      "name": "merchant_referrals.merchant_referrals_allowance_check",
+      "providedBy": "20261212150000_merchant_referrals.sql",
+      "requiredBy": "check on merchant_referrals"
+    },
+    {
+      "kind": "check",
+      "name": "merchant_referrals.merchant_referrals_counts_check",
+      "providedBy": "20261212150000_merchant_referrals.sql",
+      "requiredBy": "check on merchant_referrals"
+    },
+    {
+      "kind": "check",
+      "name": "merchant_referrals.merchant_referrals_self_check",
+      "providedBy": "20261212150000_merchant_referrals.sql",
+      "requiredBy": "check on merchant_referrals"
+    },
+    {
+      "kind": "check",
+      "name": "merchant_referrals.merchant_referrals_window_check",
+      "providedBy": "20261212150000_merchant_referrals.sql",
+      "requiredBy": "check on merchant_referrals"
+    },
+    {
+      "kind": "check",
       "name": "nft_offer_declines.nft_offer_declines_marketplace_check",
       "providedBy": "20261002140000_nft_offer_declines.sql",
       "requiredBy": "check on nft_offer_declines"
@@ -1326,7 +1350,7 @@
       "kind": "table",
       "name": "accounts",
       "providedBy": "20260721100000_accounts_and_link_codes.sql",
-      "requiredBy": "lib/accountEmails.js, lib/agentWallet.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/buyAmounts.js, lib/claims.js, lib/commands/account.js, lib/commands/chat.js, lib/dailyLimits.js, lib/engine/executeTransfer.js, lib/engine/sendFee.js, lib/history.js, lib/identity.js, lib/invite.js, lib/merchantNotice.js, lib/payCode.js, lib/pots.js, lib/rewards.js, lib/rewardsView.js, lib/router.js, lib/saleNotice.js, lib/session.js, lib/tiers.js"
+      "requiredBy": "lib/accountEmails.js, lib/agentWallet.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/buyAmounts.js, lib/claims.js, lib/commands/account.js, lib/commands/chat.js, lib/dailyLimits.js, lib/engine/executeTransfer.js, lib/engine/sendFee.js, lib/history.js, lib/identity.js, lib/invite.js, lib/merchantNotice.js, lib/merchantReferral.js, lib/payCode.js, lib/pots.js, lib/rewards.js, lib/rewardsView.js, lib/router.js, lib/saleNotice.js, lib/session.js, lib/tiers.js"
     },
     {
       "kind": "table",
@@ -1368,7 +1392,7 @@
       "kind": "table",
       "name": "api_payment_receipts",
       "providedBy": "20261110120000_api_payments.sql",
-      "requiredBy": "lib/api/checkoutQuote.js"
+      "requiredBy": "lib/api/checkoutQuote.js, lib/merchantReferral.js, lib/rewards.js"
     },
     {
       "kind": "table",
@@ -1380,13 +1404,13 @@
       "kind": "table",
       "name": "api_platforms",
       "providedBy": "20261104120000_api_foundation.sql",
-      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/merchantNotice.js"
+      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/merchantNotice.js, lib/merchantReferral.js, lib/rewards.js"
     },
     {
       "kind": "table",
       "name": "api_transactions",
       "providedBy": "20261104120000_api_foundation.sql",
-      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/merchantNotice.js"
+      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/merchantNotice.js, lib/merchantReferral.js, lib/rewards.js"
     },
     {
       "kind": "table",
@@ -1416,7 +1440,7 @@
       "kind": "table",
       "name": "channel_identities",
       "providedBy": "20260721100000_accounts_and_link_codes.sql",
-      "requiredBy": "lib/channelBind.js, lib/chatApprovals.js, lib/discordLookup.js, lib/history.js, lib/identity.js, lib/invite.js, lib/router.js, lib/telegramLookup.js"
+      "requiredBy": "lib/channelBind.js, lib/chatApprovals.js, lib/discordLookup.js, lib/history.js, lib/identity.js, lib/invite.js, lib/merchantReferral.js, lib/router.js, lib/telegramLookup.js"
     },
     {
       "kind": "table",
@@ -1506,7 +1530,7 @@
       "kind": "table",
       "name": "invite_attributions",
       "providedBy": "20260813000000_invite_attribution.sql",
-      "requiredBy": "lib/invite.js, lib/rewards.js"
+      "requiredBy": "lib/invite.js, lib/merchantReferral.js, lib/rewards.js"
     },
     {
       "kind": "table",
@@ -1543,6 +1567,12 @@
       "name": "link_codes",
       "providedBy": "20260721100000_accounts_and_link_codes.sql",
       "requiredBy": "lib/identity.js"
+    },
+    {
+      "kind": "table",
+      "name": "merchant_referrals",
+      "providedBy": "20261212150000_merchant_referrals.sql",
+      "requiredBy": "lib/merchantReferral.js"
     },
     {
       "kind": "table",
