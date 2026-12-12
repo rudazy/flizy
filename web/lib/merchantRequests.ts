@@ -281,21 +281,6 @@ export async function createRequest(
   return requestView(data as RequestRow, now);
 }
 
-/** The business's requests, newest first. */
-export async function listRequests(db: Db, accountId: string, limit = 50, now: number = Date.now()): Promise<RequestView[]> {
-  const platform = await merchantPlatform(db, accountId, { create: false });
-  if (!platform) return [];
-  const { data, error } = await db
-    .from('api_transactions')
-    .select(REQUEST_COLUMNS)
-    .eq('platform_id', platform.id)
-    .eq('source', 'merchant')
-    .order('created_at', { ascending: false })
-    .limit(Math.min(Math.max(limit, 1), 100));
-  if (error) throw new Error(error.message);
-  return ((data || []) as RequestRow[]).map((r) => requestView(r, now));
-}
-
 /**
  * Cancel a pending request: open, nothing received, not expired. Only the
  * business's own, through api_transition, which allows it only from accepted.

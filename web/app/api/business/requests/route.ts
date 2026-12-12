@@ -1,7 +1,8 @@
 /**
- * The signed-in business's order requests (web/lib/merchantRequests.ts).
- *   GET   the latest requests, newest first
- *   POST  { amount, reference?, description?, expiresInHours? } makes one, in tUSD
+ * POST /api/business/requests { amount, reference?, description?, expiresInHours? }:
+ * the signed-in business makes an order request, in tUSD
+ * (web/lib/merchantRequests.ts). Its list and sales overview are read from
+ * /api/business/sales.
  * Only the session's own account, only while Business is on, from the site.
  * Made here, never with an API key, and capped per account.
  */
@@ -12,24 +13,12 @@ import { getSupabase } from '../../../../lib/supabase';
 import { rejectIfCrossOrigin } from '../../../../lib/requestOrigin.ts';
 import { apiErrorBody, apiErrorBodyAllowingClientError } from '../../../../lib/apiError';
 import { takeAccountAttempt } from '../../../../lib/callerLimit.ts';
-import { RequestRefused, createRequest, listRequests, parseNewRequest } from '../../../../lib/merchantRequests.ts';
+import { RequestRefused, createRequest, parseNewRequest } from '../../../../lib/merchantRequests.ts';
 import { receiverForNewCheckout } from '../../../../lib/checkoutQuote.ts';
 
 function refused(err: RequestRefused) {
   const status = err.code === 'not_business' || err.code === 'not_pending' ? 409 : err.code === 'unavailable' || err.code === 'no_wallet' ? 503 : 400;
   return NextResponse.json({ ...apiErrorBodyAllowingClientError('business requests', err), code: err.code }, { status });
-}
-
-export async function GET() {
-  try {
-    const accountId = await getAccountIdFromCookie();
-    if (!accountId) return NextResponse.json({ error: 'Not logged in' }, { status: 401 });
-    const requests = await listRequests(getSupabase(), accountId);
-    return NextResponse.json({ requests }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (err) {
-    if (err instanceof RequestRefused) return refused(err);
-    return NextResponse.json(apiErrorBody('GET /api/business/requests', err), { status: 500 });
-  }
 }
 
 export async function POST(req: Request) {

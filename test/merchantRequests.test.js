@@ -214,7 +214,9 @@ describe('a merchant\'s own requests', () => {
       platforms: [shop, other],
       txs: [tx(), tx({ id: '22222222-2222-4222-8222-222222222222', source: 'api', public_token: null }), tx({ id: '33333333-3333-4333-8333-333333333333', platform_id: 'plat-other' })],
     });
-    const list = await MR.listRequests(w.client, ME);
+    // The hub's list comes from the sales overview (web/lib/merchantSales.ts).
+    const { salesOverview } = await import('../web/lib/merchantSales.ts');
+    const list = (await salesOverview(w.client, ME, { days: 30, filter: 'all' })).requests;
     assert.deepEqual(list.map((r) => r.id), ['11111111-1111-4111-8111-111111111111']);
   });
 

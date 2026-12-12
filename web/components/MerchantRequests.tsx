@@ -9,7 +9,10 @@ import type { MessageKey } from '../lib/i18n/messages';
  * The merchant's payment requests, on /dashboard/business: make one (an
  * exact tUSD amount, an optional order number and description, and how long
  * the customer has), share its link, see where each one stands, and cancel a
- * pending one. Data from /api/business/requests (web/lib/merchantRequests.ts).
+ * pending one. Requests are made and cancelled through /api/business/requests
+ * (web/lib/merchantRequests.ts); the list and the sales overview over it (what
+ * was received, the fees, requests by status, over 7, 30 or 90 days, filtered
+ * all, paid or pending) come from /api/business/sales (web/lib/merchantSales.ts).
  * The business fee is fixed when a request is made and shown on it.
  */
 
@@ -30,8 +33,19 @@ type Request = {
   refundDue: boolean;
 };
 
+type Overview = {
+  assetLabel: string;
+  received: string;
+  fees: string;
+  counts: { paid: number; pending: number; expired: number; cancelled: number; failed: number };
+  truncated: boolean;
+  requests: Request[];
+};
+
 const CARD = 'rounded-[14px] border border-[#232323] bg-[#101010]';
 const EXPIRIES = [24, 72, 168] as const;
+const WINDOWS = [7, 30, 90] as const;
+const FILTERS = ['all', 'paid', 'pending'] as const;
 const ERROR_KEY: Record<string, MessageKey> = {
   amount: 'req.hub.errAmount',
   reference: 'req.hub.errReference',
@@ -49,6 +63,9 @@ export function MerchantRequests({ businessName }: { businessName: string | null
   const tRef = useRef(t);
   tRef.current = t;
   const [list, setList] = useState<Request[] | null>(null);
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [days, setDays] = useState<(typeof WINDOWS)[number]>(30);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
   const [description, setDescription] = useState('');
@@ -60,14 +77,18 @@ export function MerchantRequests({ businessName }: { businessName: string | null
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/business/requests', { cache: 'no-store' });
+      const res = await fetch(`/api/business/sales?days=${days}&filter=${filter}`, { cache: 'no-store' });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok || !Array.isArray(body.requests)) setError(tRef.current('req.hub.errLoad'));
-      else setList(body.requests as Request[]);
+      if (!res.ok || !Array.isArray(body.requests)) {
+        setError(tRef.current('req.hub.errLoad'));
+        return;
+      }
+      setOverview(body as Overview);
+      setList(body.requests as Request[]);
     } catch {
       setError(tRef.current('req.hub.errLoad'));
     }
-  }, []);
+  }, [days, filter]);
 
   useEffect(() => {
     void load();
@@ -91,7 +112,8 @@ export function MerchantRequests({ businessName }: { businessName: string | null
       setAmount('');
       setReference('');
       setDescription('');
-      setList((prev) => [body.request as Request, ...(prev || [])]);
+      // The overview and the list are read again, so the new request is counted.
+      await load();
     } catch {
       setError(t('req.hub.errSave'));
     } finally {
@@ -106,7 +128,7 @@ export function MerchantRequests({ businessName }: { businessName: string | null
       const res = await fetch(`/api/business/requests/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) setError(t('req.hub.errCancel'));
-      else setList((prev) => (prev || []).map((r) => (r.id === id ? (body.request as Request) : r)));
+      else await load();
     } catch {
       setError(t('req.hub.errCancel'));
     } finally {
@@ -186,6 +208,48 @@ export function MerchantRequests({ businessName }: { businessName: string | null
         <p className="m-0 text-xs text-muted">{t('req.hub.testnet')}</p>
       </div>
 
+      {overview ? (
+        <div className={`${CARD} grid gap-3 p-4`}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="m-0 text-xs text-muted">{t('sales.received', { days: String(days) })}</p>
+              <p className="m-0 mt-1 font-sans text-[26px] font-bold text-paper">
+                {overview.received} {overview.assetLabel}
+              </p>
+              <p className="m-0 text-xs text-muted">
+                {overview.fees === '0' ? t('sales.noFees') : t('sales.fees', { fees: overview.fees, asset: overview.assetLabel })}
+              </p>
+            </div>
+            <select className="input !w-auto" aria-label={t('sales.window')} value={days} onChange={(e) => setDays(Number(e.target.value) as (typeof WINDOWS)[number])}>
+              {WINDOWS.map((d) => (
+                <option key={d} value={d}>
+                  {t('req.hub.days', { days: String(d) })}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <Stat label={t('sales.paid')} value={overview.counts.paid} />
+            <Stat label={t('sales.pending')} value={overview.counts.pending} />
+            <Stat label={t('sales.closed')} value={overview.counts.expired + overview.counts.cancelled + overview.counts.failed} />
+          </div>
+          {overview.truncated ? <p className="m-0 text-xs text-[#e0b070]">{t('sales.truncated')}</p> : null}
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t('sales.filter')}>
+            {FILTERS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={filter === f}
+                className={`btn !px-3 !py-1.5 text-xs ${filter === f ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setFilter(f)}
+              >
+                {t(`sales.filter.${f}` as MessageKey)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {list && list.length === 0 ? <p className="m-0 px-1 text-sm text-muted">{t('req.hub.none')}</p> : null}
       {(list || []).map((r) => {
         const open = r.status === 'pending' || r.status === 'partly_paid';
@@ -245,5 +309,14 @@ export function MerchantRequests({ businessName }: { businessName: string | null
         );
       })}
     </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-[10px] border border-[#232323] bg-[#0c0c0d] px-2 py-2.5">
+      <p className="m-0 font-sans text-[20px] font-semibold text-paper">{value}</p>
+      <p className="m-0 text-[11px] text-muted">{label}</p>
+    </div>
   );
 }

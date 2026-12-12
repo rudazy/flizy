@@ -2046,7 +2046,7 @@
       "kind": "table",
       "name": "api_transactions",
       "providedBy": "20261104120000_api_foundation.sql",
-      "requiredBy": "web/app/api/developers/route.ts, web/app/api/v1/payments/[id]/route.ts, web/app/api/v1/payments/route.ts, web/app/api/v1/payouts/[id]/cancel/route.ts, web/app/api/v1/payouts/[id]/route.ts, web/app/api/v1/payouts/route.ts, web/lib/checkout.ts, web/lib/merchantNotice.ts, web/lib/merchantReceipt.ts, web/lib/merchantRequests.ts, web/lib/tractionData.ts"
+      "requiredBy": "web/app/api/developers/route.ts, web/app/api/v1/payments/[id]/route.ts, web/app/api/v1/payments/route.ts, web/app/api/v1/payouts/[id]/cancel/route.ts, web/app/api/v1/payouts/[id]/route.ts, web/app/api/v1/payouts/route.ts, web/lib/checkout.ts, web/lib/merchantNotice.ts, web/lib/merchantReceipt.ts, web/lib/merchantRequests.ts, web/lib/merchantSales.ts, web/lib/tractionData.ts"
     },
     {
       "kind": "table",
