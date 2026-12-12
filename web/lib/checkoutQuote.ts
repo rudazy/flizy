@@ -85,14 +85,28 @@ export function capFee(feeUnits: bigint, amountUnits: bigint): bigint {
   return feeUnits > most ? most : feeUnits;
 }
 
-/** The fee on a checkout payment of amountUnits: the merchant fee, capped; 0 with fees off. Throws when it cannot be priced. */
+/** A fixed rate (basis points) of amountUnits, rounded up, capped. 0 bps is no fee. */
+export function fixedFeeUnits(amountUnits: bigint, bps: number): bigint {
+  if (!Number.isInteger(bps) || bps < 0 || bps > 1000) throw new Error('fixed fee rate out of range');
+  if (bps === 0 || amountUnits <= 0n) return 0n;
+  return capFee((amountUnits * BigInt(bps) + 9999n) / 10000n, amountUnits);
+}
+
+/**
+ * The fee on a checkout payment of amountUnits: the merchant fee, capped; 0 with
+ * fees off. A merchant request (web/lib/merchantRequests.ts) passes fixedBps,
+ * the rate fixed when it was made: that rate of what is paid, rounded up,
+ * capped, whatever the fee settings say now. Throws when it cannot be priced.
+ */
 export async function checkoutFeeUnits(p: {
   provider: ethers.Provider;
   asset: string;
   amountUnits: bigint;
   flzPool: { flz: string; pair: string };
   env?: Env;
+  fixedBps?: number | null;
 }): Promise<bigint> {
+  if (p.fixedBps != null) return fixedFeeUnits(p.amountUnits, p.fixedBps);
   const cfg = activeFeeConfig(p.env ?? process.env);
   if (!cfg) return 0n;
   const quote = await quoteMerchantFee({ provider: p.provider, asset: p.asset, amountUnits: p.amountUnits, cfg, flzPool: p.flzPool });

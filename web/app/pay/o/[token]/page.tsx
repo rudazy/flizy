@@ -6,6 +6,7 @@ import { requestByToken } from '../../../../lib/merchantRequests.ts';
 import { publicBusiness } from '../../../../lib/businessProfile.ts';
 import { PAYMENT_RECEIVER_CHAIN } from '../../../../lib/paymentReceiver.ts';
 import { MerchantRequestView } from '../../../../components/MerchantRequestView';
+import { getAccountIdFromCookie } from '../../../../lib/cookies';
 
 /**
  * /pay/o/{token}: a merchant's payment request (web/lib/merchantRequests.ts),
@@ -32,6 +33,8 @@ export default async function MerchantRequestPage(props: Props) {
   const db = getSupabase();
   const request = await requestByToken(db, String(token || '')).catch(() => null);
   const business = request ? await publicBusiness(db, request.platformAccountId).catch(() => null) : null;
+  // Who is looking: signed out, the business itself, or a customer who can pay here.
+  const viewer = request ? await getAccountIdFromCookie().catch(() => null) : null;
   return (
     <MerchantRequestView
       request={
@@ -50,6 +53,8 @@ export default async function MerchantRequestPage(props: Props) {
       }
       business={business}
       network={PAYMENT_RECEIVER_CHAIN.name}
+      viewer={!viewer ? 'signed_out' : request && viewer === request.platformAccountId ? 'owner' : 'customer'}
+      token={String(token || '')}
     />
   );
 }

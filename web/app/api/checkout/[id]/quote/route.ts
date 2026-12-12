@@ -51,7 +51,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const chain = getWebChain();
     const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId, { staticNetwork: true });
     const d = getDexAddresses();
-    const fee = await checkoutFeeUnits({ provider, asset: view.asset, amountUnits: due, flzPool: { flz: d.flz, pair: d.pair } });
+    const fee = await checkoutFeeUnits({ provider, asset: view.asset, amountUnits: due, flzPool: { flz: d.flz, pair: d.pair }, fixedBps: view.fixedFeeBps });
     const signed = await signCheckoutQuote({ signer, invoiceId: view.invoiceId, payee: view.payee, token: view.token, amount: due, fee });
     const decimals = PAYOUT_ASSETS[view.asset].decimals;
     return NextResponse.json(

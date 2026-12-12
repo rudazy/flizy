@@ -109,7 +109,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         const quoteKey = quoteSigner();
         if (!quoteKey) return NextResponse.json({ error: 'Checkout payments are unavailable right now. Nothing was sent.' }, { status: 503 });
         const d = getDexAddresses();
-        const fee = await checkoutFeeUnits({ provider, asset: fresh.asset, amountUnits: due, flzPool: { flz: d.flz, pair: d.pair } });
+        const fee = await checkoutFeeUnits({ provider, asset: fresh.asset, amountUnits: due, flzPool: { flz: d.flz, pair: d.pair }, fixedBps: fresh.fixedFeeBps });
         signed = await signCheckoutQuote({ signer: quoteKey, invoiceId: fresh.invoiceId, payee: fresh.payee, token: fresh.token, amount: due, fee });
       }
       const target = withQuote ? CHECKOUT_RECEIVER : PAYMENT_RECEIVER;

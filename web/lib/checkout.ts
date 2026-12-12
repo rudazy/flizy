@@ -57,6 +57,8 @@ type CheckoutView = {
   platformAccountId: string;
   /** FlizyCheckoutReceiver, lowercase, for a checkout paid through it; null for one paid through FlizyPaymentReceiver. */
   receiver: string | null;
+  /** A merchant request's fee rate, fixed when it was made (web/lib/merchantRequests.ts); null for an API checkout. */
+  fixedFeeBps: number | null;
 };
 
 type Row = {
@@ -71,6 +73,8 @@ type Row = {
   expires_at: string;
   return_url: string | null;
   checkout_receiver: string | null;
+  source?: string | null;
+  merchant_fee_bps?: number | null;
 };
 
 /** The token a payer sends for an asset; null for ETH. */
@@ -85,7 +89,7 @@ type PlatformRow = { account_id: string; display_name: string; wallet_address: s
 async function loadRow(db: SupabaseClient, id: string): Promise<{ row: Row; platform: PlatformRow; owner: string | null } | null> {
   const { data: row, error } = await db
     .from('api_transactions')
-    .select('id, platform_id, state, amount, asset, received_units, overpaid, invoice_id, expires_at, return_url, checkout_receiver')
+    .select('id, platform_id, state, amount, asset, received_units, overpaid, invoice_id, expires_at, return_url, checkout_receiver, source, merchant_fee_bps')
     .eq('id', id)
     .eq('kind', 'payment')
     .maybeSingle();
@@ -132,6 +136,7 @@ export async function loadCheckout(db: SupabaseClient, id: string): Promise<Chec
     receivedUnits: BigInt(String(row.received_units ?? 0)),
     platformAccountId: platform.account_id,
     receiver: row.checkout_receiver ? row.checkout_receiver.toLowerCase() : null,
+    fixedFeeBps: row.source === 'merchant' && Number.isInteger(row.merchant_fee_bps) ? (row.merchant_fee_bps as number) : null,
   };
 }
 

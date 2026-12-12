@@ -1,7 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { CheckoutAccountPay } from './CheckoutAccountPay';
 import { useLocale } from './LocaleProvider';
 import { StoreIcon } from './ExploreIcons';
 import { DATE_LOCALE } from '../lib/locale';
@@ -11,9 +12,15 @@ import type { PublicBusiness } from '../lib/businessProfileFields';
 /**
  * A merchant's payment request, as the customer sees it (/pay/o/{token}).
  * Every line from the merchant (name, reference, description) is shown as
- * text, never as markup. "No fee": the customer pays exactly the amount. Paying
- * opens the request's checkout, which pays and verifies it like every Flizy
- * checkout.
+ * text, never as markup. "No fee": the customer pays exactly the amount.
+ *
+ * A signed-in customer pays here from their Flizy wallet, through the request's
+ * checkout (/api/checkout/[id]/pay): the server decides what is due and the
+ * request becomes paid only once the receipt is read and recorded. Signed out,
+ * the page offers sign-up or log-in and comes straight back here (/pay/ is a
+ * return path the login allows). A new customer can take free test funds in one
+ * tap: tUSD to pay, and ETH for the network. Other ways to pay (another wallet,
+ * chat) are on the checkout page.
  */
 
 export type RequestPageData = {
@@ -32,8 +39,33 @@ const CARD = {
     'radial-gradient(90% 32% at 50% 0%, rgba(92, 68, 16, 0.5) 0%, rgba(12, 11, 10, 0) 68%), radial-gradient(80% 24% at 50% 100%, rgba(70, 50, 12, 0.28) 0%, rgba(12, 11, 10, 0) 70%), #0c0b0a',
 };
 
-export function MerchantRequestView({ request, business, network }: { request: RequestPageData | null; business: PublicBusiness | null; network: string }) {
+export function MerchantRequestView({
+  request,
+  business,
+  network,
+  viewer = 'signed_out',
+  token = '',
+}: {
+  request: RequestPageData | null;
+  business: PublicBusiness | null;
+  network: string;
+  viewer?: 'signed_out' | 'owner' | 'customer';
+  token?: string;
+}) {
   const { t, locale } = useLocale();
+  const [funds, setFunds] = useState<'' | 'busy' | 'done' | 'error'>('');
+
+  /** tUSD to pay with, then ETH for the network; ETH on its cooldown is fine. */
+  async function getFunds() {
+    setFunds('busy');
+    try {
+      const res = await fetch('/api/faucet/claim?asset=tusd', { method: 'POST' });
+      await fetch('/api/faucet/claim', { method: 'POST' }).catch(() => null);
+      setFunds(res.ok ? 'done' : 'error');
+    } catch {
+      setFunds('error');
+    }
+  }
   if (!request) {
     return (
       <div lang={locale} className="mx-auto w-full max-w-[460px]">
@@ -81,17 +113,43 @@ export function MerchantRequestView({ request, business, network }: { request: R
         </dl>
 
         {open ? (
-          <div className="mt-4 grid gap-2">
+          <div className="mt-4 grid gap-3">
             <p className="m-0 font-sans text-[13px] leading-relaxed text-[#b7b1a8]">{t('req.noFeeNote')}</p>
-            <Link
-              href={`/checkout/${request.checkoutId}`}
-              className="btn-sun flex h-[54px] items-center justify-center rounded-[14px] font-sans text-[16px] font-semibold no-underline"
-            >
-              {t('req.pay', {
-                amount: request.status === 'partly_paid' ? remainder(request.amount, request.received) : request.amount,
-                asset: request.assetLabel,
-              })}
-            </Link>
+            {viewer === 'owner' ? (
+              <p className="m-0 font-sans text-[14px] text-paper">{t('req.ownRequest')}</p>
+            ) : viewer === 'customer' ? (
+              <>
+                <CheckoutAccountPay
+                  id={request.checkoutId}
+                  amount={request.status === 'partly_paid' ? remainder(request.amount, request.received) : request.amount}
+                  assetLabel={request.assetLabel}
+                  platformName={business?.name || t('business.payChip')}
+                />
+                <button type="button" className="btn btn-ghost w-full" disabled={funds === 'busy' || funds === 'done'} onClick={() => void getFunds()}>
+                  {funds === 'busy' ? t('req.fundsBusy') : t('req.funds')}
+                </button>
+                {funds === 'done' ? <p className="m-0 text-[13px] text-[#3ddc84]">{t('req.fundsDone')}</p> : null}
+                {funds === 'error' ? <p className="m-0 text-[13px] text-[#e0b070]">{t('req.fundsErr')}</p> : null}
+              </>
+            ) : (
+              <>
+                <p className="m-0 font-sans text-[14px] text-paper">{t('req.signedOut')}</p>
+                <Link
+                  href={`/signup?next=${encodeURIComponent(`/pay/o/${token}`)}`}
+                  className="btn-sun flex h-[54px] items-center justify-center rounded-[14px] font-sans text-[16px] font-semibold no-underline"
+                >
+                  {t('req.signup')}
+                </Link>
+                <Link href={`/login?next=${encodeURIComponent(`/pay/o/${token}`)}`} className="btn btn-ghost w-full no-underline">
+                  {t('req.login')}
+                </Link>
+              </>
+            )}
+            {viewer !== 'owner' ? (
+              <Link href={`/checkout/${request.checkoutId}`} className="text-center text-[13px] text-sun no-underline">
+                {t('req.otherWays')}
+              </Link>
+            ) : null}
           </div>
         ) : (
           <p className="m-0 mt-4 font-sans text-[13px] text-[#9a958c]">{t('req.closedNote')}</p>

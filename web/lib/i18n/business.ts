@@ -180,6 +180,15 @@ export const businessEn = {
   'req.hub.errSave': 'Could not create the request. Try again.',
   'req.hub.errCancel': 'Only a pending request with nothing paid can be cancelled.',
   'req.hub.testnet': 'Testnet: requests and payments have no real value.',
+  'req.signedOut': 'Pay with a Flizy account. New here? Creating one takes a minute and brings you straight back.',
+  'req.signup': 'Create account and pay',
+  'req.login': 'I have an account',
+  'req.funds': 'Get free test funds',
+  'req.fundsBusy': 'Sending test funds...',
+  'req.fundsDone': 'Test funds are on their way. They arrive in a few seconds.',
+  'req.fundsErr': 'Could not send test funds right now. You may have claimed them recently.',
+  'req.otherWays': 'Other ways to pay: another wallet or chat',
+  'req.ownRequest': 'This is your own request. Share it with your customer.',
 } as const;
 
 export type BusinessKey = keyof typeof businessEn;
@@ -346,4 +355,13 @@ export const businessId: Record<BusinessKey, string> = {
   'req.hub.errSave': 'Tidak dapat membuat permintaan. Coba lagi.',
   'req.hub.errCancel': 'Hanya permintaan tertunda yang belum dibayar yang bisa dibatalkan.',
   'req.hub.testnet': 'Testnet: permintaan dan pembayaran tidak memiliki nilai nyata.',
+  'req.signedOut': 'Bayar dengan akun Flizy. Baru di sini? Membuat akun hanya sebentar dan Anda langsung kembali ke sini.',
+  'req.signup': 'Buat akun dan bayar',
+  'req.login': 'Saya sudah punya akun',
+  'req.funds': 'Dapatkan dana uji gratis',
+  'req.fundsBusy': 'Mengirim dana uji...',
+  'req.fundsDone': 'Dana uji sedang dikirim. Akan tiba dalam beberapa detik.',
+  'req.fundsErr': 'Tidak dapat mengirim dana uji saat ini. Mungkin Anda baru saja mengklaimnya.',
+  'req.otherWays': 'Cara lain untuk membayar: dompet lain atau obrolan',
+  'req.ownRequest': 'Ini permintaan Anda sendiri. Bagikan kepada pelanggan Anda.',
 };

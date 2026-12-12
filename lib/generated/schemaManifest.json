@@ -1139,7 +1139,7 @@
     {
       "kind": "function",
       "name": "api_record_payment",
-      "providedBy": "20261211140000_merchant_requests.sql",
+      "providedBy": "20261212120000_merchant_one_tx.sql",
       "requiredBy": "lib/api/paymentWatcher.js"
     },
     {
