@@ -7,6 +7,7 @@ import { paymentsInReceipt, type ExternalPayment } from './externalPay.ts';
 import { checkoutPaidIn } from './checkoutQuote.ts';
 import { CHECKOUT_RECEIVER } from './checkoutReceiver.ts';
 import { listedBySymbol } from './listedTokens';
+import { sendMerchantPaidNotices } from './merchantNotice.ts';
 import { getDexAddresses } from './dexServer';
 
 /**
@@ -159,7 +160,10 @@ export function checkoutPaymentsIn(
   return matchCheckoutPayments(paymentsInReceipt(receipt, view.payee), view);
 }
 
-/** Record each of them once. Returns what api_record_payment said for each. */
+/**
+ * Record each of them once. Returns what api_record_payment said for each. The
+ * one that settles a merchant request also sends its notices.
+ */
 export async function recordCheckoutPayments(db: SupabaseClient, id: string, txHash: string, payments: CheckoutPaymentIn[]): Promise<string[]> {
   const found = await loadRow(db, id);
   if (!found) return [];
@@ -180,6 +184,8 @@ export async function recordCheckoutPayments(db: SupabaseClient, id: string, txH
     });
     if (error) throw new Error(error.message);
     out.push(String(data));
+    // The settling payment of a merchant request: its notices, once (./merchantNotice.ts).
+    if (String(data) === 'confirmed') await sendMerchantPaidNotices(db, id, p.payer);
   }
   return out;
 }

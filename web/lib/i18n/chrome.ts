@@ -28,6 +28,13 @@ export const chromeEn = {
   'bell.businessFee': 'Flizy kept {fee} {asset} as the business fee on {price} {asset}.',
   'bell.for': 'For: {note}',
   'bell.inWallet': 'It is in your Flizy wallet: {url}',
+  'bell.merchantPaid': 'Payment received: {amount} {asset} from {from}. Verified on {network}. Details: {url}',
+  'bell.merchantPaidFor': 'Payment received: {amount} {asset} for {ref} from {from}. Verified on {network}. Details: {url}',
+  'bell.aCustomer': 'a customer',
+  'bell.paidTo': 'Paid: {amount} {asset} to {business}. Verified on {network}. Details: {url}',
+  'bell.paidToFor': 'Paid: {amount} {asset} to {business} for {ref}. Verified on {network}. Details: {url}',
+  'bell.theBusiness': 'the business',
+  'bell.testnet': 'Testnet: no real value.',
 
   // The site header on public pages, and the dashboard's loading and signed-out screens.
   'site.guide': 'Guide',
@@ -189,6 +196,13 @@ export const chromeId: Record<ChromeKey, string> = {
   'bell.businessFee': 'Flizy menahan {fee} {asset} sebagai biaya bisnis dari {price} {asset}.',
   'bell.for': 'Untuk: {note}',
   'bell.inWallet': 'Sudah ada di dompet Flizy Anda: {url}',
+  'bell.merchantPaid': 'Pembayaran diterima: {amount} {asset} dari {from}. Terverifikasi di {network}. Detail: {url}',
+  'bell.merchantPaidFor': 'Pembayaran diterima: {amount} {asset} untuk {ref} dari {from}. Terverifikasi di {network}. Detail: {url}',
+  'bell.aCustomer': 'seorang pelanggan',
+  'bell.paidTo': 'Dibayar: {amount} {asset} kepada {business}. Terverifikasi di {network}. Detail: {url}',
+  'bell.paidToFor': 'Dibayar: {amount} {asset} kepada {business} untuk {ref}. Terverifikasi di {network}. Detail: {url}',
+  'bell.theBusiness': 'bisnis tersebut',
+  'bell.testnet': 'Testnet: tidak memiliki nilai nyata.',
 
   'site.guide': 'Panduan',
   'site.docs': 'Dokumen',

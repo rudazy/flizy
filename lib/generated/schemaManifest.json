@@ -1296,7 +1296,7 @@
       "kind": "table",
       "name": "account_notices",
       "providedBy": "20261027160000_account_notices.sql",
-      "requiredBy": "lib/api/paymentWatcher.js"
+      "requiredBy": "lib/api/paymentWatcher.js, lib/merchantNotice.js"
     },
     {
       "kind": "table",
@@ -1308,7 +1308,7 @@
       "kind": "table",
       "name": "accounts",
       "providedBy": "20260721100000_accounts_and_link_codes.sql",
-      "requiredBy": "lib/accountEmails.js, lib/agentWallet.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/buyAmounts.js, lib/claims.js, lib/commands/account.js, lib/commands/chat.js, lib/dailyLimits.js, lib/engine/executeTransfer.js, lib/engine/sendFee.js, lib/history.js, lib/identity.js, lib/invite.js, lib/payCode.js, lib/pots.js, lib/rewards.js, lib/rewardsView.js, lib/router.js, lib/saleNotice.js, lib/session.js, lib/tiers.js"
+      "requiredBy": "lib/accountEmails.js, lib/agentWallet.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/buyAmounts.js, lib/claims.js, lib/commands/account.js, lib/commands/chat.js, lib/dailyLimits.js, lib/engine/executeTransfer.js, lib/engine/sendFee.js, lib/history.js, lib/identity.js, lib/invite.js, lib/merchantNotice.js, lib/payCode.js, lib/pots.js, lib/rewards.js, lib/rewardsView.js, lib/router.js, lib/saleNotice.js, lib/session.js, lib/tiers.js"
     },
     {
       "kind": "table",
@@ -1362,13 +1362,13 @@
       "kind": "table",
       "name": "api_platforms",
       "providedBy": "20261104120000_api_foundation.sql",
-      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js"
+      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/merchantNotice.js"
     },
     {
       "kind": "table",
       "name": "api_transactions",
       "providedBy": "20261104120000_api_foundation.sql",
-      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js"
+      "requiredBy": "lib/api/checkoutPay.js, lib/api/checkoutQuote.js, lib/api/paymentWatcher.js, lib/api/payoutWorker.js, lib/merchantNotice.js"
     },
     {
       "kind": "table",
