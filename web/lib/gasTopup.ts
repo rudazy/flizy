@@ -34,7 +34,20 @@ const EP_IFACE = new ethers.Interface(['function depositTo(address account) paya
 type Env = Record<string, string | undefined>;
 type Log = { warn: (line: string) => void; info: (line: string) => void };
 
-export type TopupConfig = Readonly<{ enabled: boolean; address: string | null; walletDailyCap: bigint; dailyCap: bigint; ethUsd: bigint }>;
+export type TopupConfig = Readonly<{
+  enabled: boolean;
+  address: string | null;
+  walletDailyCap: bigint;
+  dailyCap: bigint;
+  /** Sponsored gas for customers paying fee-free merchant requests: every business, a day. 0 sponsors nothing extra. */
+  merchantDailyCap: bigint;
+  /** The same, for one business's customers. */
+  merchantPerDailyCap: bigint;
+  ethUsd: bigint;
+}>;
+
+/** A fee-free merchant request being paid: whose budget the top-up comes from. */
+export type MerchantSponsor = { accountId: string } | null;
 
 /** Error text for a log line: URLs (which can carry an RPC key) dropped, capped. */
 function short(err: unknown): string {
@@ -67,8 +80,37 @@ export function topupConfig(env: Env = process.env): TopupConfig {
     address,
     walletDailyCap: parseUsdMicro(capRaw, 'GAS_TOPUP_WALLET_DAILY_CAP_USD'),
     dailyCap: parseUsdMicro(dailyRaw, 'GAS_TOPUP_DAILY_CAP_USD'),
+    merchantDailyCap: parseUsdMicro(String(env.MERCHANT_GAS_DAILY_CAP_USD || '').trim() || '0', 'MERCHANT_GAS_DAILY_CAP_USD'),
+    merchantPerDailyCap: parseUsdMicro(String(env.MERCHANT_GAS_PER_MERCHANT_DAILY_USD || '').trim() || '0', 'MERCHANT_GAS_PER_MERCHANT_DAILY_USD'),
     ethUsd,
   });
+}
+
+/** The business whose budget pays this top-up, or null: a merchant payment, with both merchant caps set. */
+function merchantSponsor(cfg: TopupConfig, merchant: MerchantSponsor | undefined): string | null {
+  const id = merchant && merchant.accountId ? String(merchant.accountId) : '';
+  if (!id || cfg.merchantDailyCap <= 0n || cfg.merchantPerDailyCap <= 0n) return null;
+  return id;
+}
+
+/** micro-USD of merchant top-ups in the last 24 hours, pending or sent: one business, or all when null. Throws when it cannot be read or counted. */
+export async function merchantToppedUpToday(supabase: SupabaseClient, merchantAccountId: string | null, now: number = Date.now()): Promise<bigint> {
+  let sum = 0n;
+  for (let page = 0; page < COUNT_MAX_PAGES; page += 1) {
+    let q = supabase
+      .from(TABLE)
+      .select('usd_micro')
+      .eq('purpose', 'merchant')
+      .in('status', ['pending', 'sent'])
+      .gte('created_at', new Date(now - DAY_MS).toISOString());
+    if (merchantAccountId) q = q.eq('merchant_account_id', merchantAccountId);
+    const { data, error } = await q.order('id', { ascending: true }).range(page * COUNT_PAGE, (page + 1) * COUNT_PAGE - 1);
+    if (error) throw new Error(error.message);
+    const rows = (data || []) as Array<{ usd_micro: string | number }>;
+    sum += rows.reduce((total, r) => total + BigInt(r.usd_micro), 0n);
+    if (rows.length < COUNT_PAGE) return sum;
+  }
+  throw new Error('too many merchant top-ups today to count');
 }
 
 export function topupAmountWei(shortfallWei: bigint): bigint {
@@ -85,6 +127,7 @@ export async function toppedUpToday(supabase: SupabaseClient, wallet: string, no
     .from(TABLE)
     .select('usd_micro')
     .eq('wallet', String(wallet).toLowerCase())
+    .not('purpose', 'eq', 'merchant')
     .in('status', ['pending', 'sent'])
     .gte('created_at', new Date(now - DAY_MS).toISOString());
   if (error) throw new Error(error.message);
@@ -98,6 +141,7 @@ export async function toppedUpTotalToday(supabase: SupabaseClient, now: number =
     const { data, error } = await supabase
       .from(TABLE)
       .select('usd_micro')
+      .not('purpose', 'eq', 'merchant')
       .in('status', ['pending', 'sent'])
       .gte('created_at', new Date(now - DAY_MS).toISOString())
       .order('id', { ascending: true })
@@ -138,11 +182,16 @@ async function alertDailyCap(cfg: TopupConfig, log: Log, alert?: (text: string) 
 }
 
 /** Whether a top-up would cover this shortfall right now. Reads only; never throws. */
-export async function topupWouldCover(p: { supabase: SupabaseClient; wallet: string; shortfallWei: bigint; env?: Env }): Promise<boolean> {
+export async function topupWouldCover(p: { supabase: SupabaseClient; wallet: string; shortfallWei: bigint; env?: Env; merchant?: MerchantSponsor }): Promise<boolean> {
   try {
     const cfg = topupConfig(p.env ?? process.env);
     if (!cfg.enabled || BigInt(p.shortfallWei) <= 0n) return false;
     const usd = weiToUsdMicro(topupAmountWei(p.shortfallWei), cfg.ethUsd);
+    const sponsor = merchantSponsor(cfg, p.merchant);
+    if (sponsor) {
+      if ((await merchantToppedUpToday(p.supabase, sponsor)) + usd > cfg.merchantPerDailyCap) return false;
+      return (await merchantToppedUpToday(p.supabase, null)) + usd <= cfg.merchantDailyCap;
+    }
     if ((await toppedUpToday(p.supabase, p.wallet)) + usd > cfg.walletDailyCap) return false;
     return (await toppedUpTotalToday(p.supabase)) + usd <= cfg.dailyCap;
   } catch {
@@ -166,6 +215,8 @@ export async function topUpGasDeposit(p: {
   signer?: Pick<ethers.Wallet, 'address' | 'populateTransaction' | 'signTransaction'>;
   /** Told when the daily cap across all wallets is reached; Sentry by default. */
   alert?: (text: string) => Promise<void> | void;
+  /** A fee-free merchant request being paid: the merchant budget pays, within its own caps. */
+  merchant?: MerchantSponsor;
 }): Promise<TopupResult> {
   const env = p.env ?? process.env;
   const log = p.log ?? console;
@@ -192,22 +243,52 @@ export async function topUpGasDeposit(p: {
     return { ok: false, reason };
   };
 
-  let spent: bigint;
-  try {
-    spent = await toppedUpToday(supabase, walletLower);
-  } catch (err) {
-    return fail(null, `could not read today's top-ups (${short(err)})`);
-  }
-  if (spent + usdMicro > cfg.walletDailyCap) return fail(null, 'daily cap reached');
-  let total: bigint;
-  try {
-    total = await toppedUpTotalToday(supabase);
-  } catch (err) {
-    return fail(null, `could not read today's total (${short(err)})`);
-  }
-  if (total + usdMicro > cfg.dailyCap) {
-    await alertDailyCap(cfg, log, p.alert);
-    return fail(null, 'daily cap across all wallets reached');
+  // A customer paying a fee-free merchant request: the merchant budget, with
+  // its own caps, and a 'capped' row for review when one of them stops it.
+  const sponsor = merchantSponsor(cfg, p.merchant);
+  const capped = async (reason: string): Promise<TopupResult> => {
+    const { error } = await supabase.from(TABLE).insert({
+      wallet: walletLower,
+      account_id: p.accountId ?? null,
+      amount_wei: amountWei.toString(),
+      usd_micro: usdMicro.toString(),
+      status: 'capped',
+      reason,
+      purpose: 'merchant',
+      merchant_account_id: sponsor,
+    });
+    if (error) log.warn(`[gas-topup] could not log the capped merchant top-up: ${error.message}`);
+    return fail(null, reason);
+  };
+  if (sponsor) {
+    let mine: bigint;
+    let all: bigint;
+    try {
+      mine = await merchantToppedUpToday(supabase, sponsor);
+      all = await merchantToppedUpToday(supabase, null);
+    } catch (err) {
+      return fail(null, `could not read today's merchant top-ups (${short(err)})`);
+    }
+    if (mine + usdMicro > cfg.merchantPerDailyCap) return capped('merchant daily cap reached');
+    if (all + usdMicro > cfg.merchantDailyCap) return capped('daily cap across all merchants reached');
+  } else {
+    let spent: bigint;
+    try {
+      spent = await toppedUpToday(supabase, walletLower);
+    } catch (err) {
+      return fail(null, `could not read today's top-ups (${short(err)})`);
+    }
+    if (spent + usdMicro > cfg.walletDailyCap) return fail(null, 'daily cap reached');
+    let total: bigint;
+    try {
+      total = await toppedUpTotalToday(supabase);
+    } catch (err) {
+      return fail(null, `could not read today's total (${short(err)})`);
+    }
+    if (total + usdMicro > cfg.dailyCap) {
+      await alertDailyCap(cfg, log, p.alert);
+      return fail(null, 'daily cap across all wallets reached');
+    }
   }
 
   const key = p.signer ?? new ethers.Wallet(String(env.GAS_TOPUP_PRIVATE_KEY).trim(), provider);
@@ -222,7 +303,14 @@ export async function topUpGasDeposit(p: {
 
   const { data: row, error: insErr } = await supabase
     .from(TABLE)
-    .insert({ wallet: walletLower, account_id: p.accountId ?? null, amount_wei: amountWei.toString(), usd_micro: usdMicro.toString(), status: 'pending' })
+    .insert({
+      wallet: walletLower,
+      account_id: p.accountId ?? null,
+      amount_wei: amountWei.toString(),
+      usd_micro: usdMicro.toString(),
+      status: 'pending',
+      ...(sponsor ? { purpose: 'merchant', merchant_account_id: sponsor } : {}),
+    })
     .select('id')
     .maybeSingle();
   if (insErr || !row || !row.id) return fail(null, `could not record the top-up (${insErr ? insErr.message : 'no row'})`);
@@ -230,10 +318,15 @@ export async function topUpGasDeposit(p: {
   // Counted again with this row in: a top-up written in between is seen, and
   // over either cap this one is not sent.
   try {
-    if ((await toppedUpToday(supabase, walletLower)) > cfg.walletDailyCap) return fail(rowId, 'daily cap reached');
-    if ((await toppedUpTotalToday(supabase)) > cfg.dailyCap) {
-      await alertDailyCap(cfg, log, p.alert);
-      return fail(rowId, 'daily cap across all wallets reached');
+    if (sponsor) {
+      if ((await merchantToppedUpToday(supabase, sponsor)) > cfg.merchantPerDailyCap) return fail(rowId, 'merchant daily cap reached');
+      if ((await merchantToppedUpToday(supabase, null)) > cfg.merchantDailyCap) return fail(rowId, 'daily cap across all merchants reached');
+    } else {
+      if ((await toppedUpToday(supabase, walletLower)) > cfg.walletDailyCap) return fail(rowId, 'daily cap reached');
+      if ((await toppedUpTotalToday(supabase)) > cfg.dailyCap) {
+        await alertDailyCap(cfg, log, p.alert);
+        return fail(rowId, 'daily cap across all wallets reached');
+      }
     }
   } catch (err) {
     return fail(rowId, `could not read today's top-ups (${short(err)})`);

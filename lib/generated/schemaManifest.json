@@ -382,6 +382,12 @@
     },
     {
       "kind": "check",
+      "name": "api_transactions.api_transactions_merchant_fee_reason_check",
+      "providedBy": "20261212130000_merchant_pricing.sql",
+      "requiredBy": "check on api_transactions"
+    },
+    {
+      "kind": "check",
       "name": "api_transactions.api_transactions_merchant_shape_check",
       "providedBy": "20261211140000_merchant_requests.sql",
       "requiredBy": "check on api_transactions"
@@ -808,14 +814,26 @@
     },
     {
       "kind": "check",
+      "name": "gas_topups.gas_topups_merchant_check",
+      "providedBy": "20261212130000_merchant_pricing.sql",
+      "requiredBy": "check on gas_topups"
+    },
+    {
+      "kind": "check",
+      "name": "gas_topups.gas_topups_purpose_check",
+      "providedBy": "20261212130000_merchant_pricing.sql",
+      "requiredBy": "check on gas_topups"
+    },
+    {
+      "kind": "check",
       "name": "gas_topups.gas_topups_reason_check",
       "providedBy": "20261115120000_gas_topups.sql",
       "requiredBy": "check on gas_topups"
     },
     {
       "kind": "check",
-      "name": "gas_topups.gas_topups_status_check",
-      "providedBy": "20261115120000_gas_topups.sql",
+      "name": "gas_topups.gas_topups_status_check_v2",
+      "providedBy": "20261212130000_merchant_pricing.sql",
       "requiredBy": "check on gas_topups"
     },
     {

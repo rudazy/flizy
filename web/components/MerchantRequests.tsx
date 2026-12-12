@@ -40,6 +40,15 @@ type Overview = {
   counts: { paid: number; pending: number; expired: number; cancelled: number; failed: number };
   truncated: boolean;
   requests: Request[];
+  pricing?: Pricing;
+};
+
+/** What the next request will cost (web/lib/merchantPricing.ts pricingStatus). */
+type Pricing = {
+  feesOn: boolean;
+  feeBps: number;
+  pilotUntil: string | null;
+  allowance: { used: string; total: string } | null;
 };
 
 const CARD = 'rounded-[14px] border border-[#232323] bg-[#101010]';
@@ -170,6 +179,15 @@ export function MerchantRequests({ businessName }: { businessName: string | null
 
   const day = (iso: string) => new Date(iso).toLocaleString(DATE_LOCALE[locale], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+  /** One line: the pilot, this month's free volume, the fee, or none. Never promised as permanent. */
+  function pricingLine(p: Pricing): string {
+    const fee = `${p.feeBps / 100}%`;
+    if (!p.feesOn) return t('pricing.none');
+    if (p.pilotUntil) return t('pricing.pilot', { date: new Date(p.pilotUntil).toLocaleDateString(DATE_LOCALE[locale], { day: 'numeric', month: 'short', year: 'numeric' }) });
+    if (p.allowance) return t('pricing.allowance', { used: p.allowance.used, total: p.allowance.total, fee });
+    return p.feeBps > 0 ? t('pricing.fee', { fee }) : t('pricing.none');
+  }
+
   return (
     <section className="grid gap-3">
       <div className="grid gap-1 px-1">
@@ -202,6 +220,7 @@ export function MerchantRequests({ businessName }: { businessName: string | null
           </select>
         </label>
         {error ? <div className="alert alert-error text-sm">{error}</div> : null}
+        {overview?.pricing ? <p className="m-0 text-xs text-[#bdb6ab]">{pricingLine(overview.pricing)}</p> : null}
         <button type="button" className="btn btn-primary w-full" disabled={busy || !amount.trim()} onClick={() => void create()}>
           {busy ? t('req.hub.creating') : t('req.hub.create')}
         </button>

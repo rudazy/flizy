@@ -3,7 +3,7 @@ import { formatUnits, parseUnits } from 'ethers';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PAYOUT_ASSETS } from './apiPayouts.ts';
 import { newInvoiceId } from './apiPayments.ts';
-import { activeFeeConfig } from './feeQuote.ts';
+import { merchantFeeFor } from './merchantPricing.ts';
 import { hasControlChars } from './sanitize.ts';
 import { ClientError } from './apiError.ts';
 
@@ -254,8 +254,9 @@ export async function createRequest(
   const platform = await merchantPlatform(db, accountId);
   if (!platform) throw new RequestRefused('unavailable', 'Requests are not available right now.');
   if (!platform.enabled) throw new RequestRefused('unavailable', 'Requests are paused for this account. Contact Flizy.');
-  // Fixed now: a request keeps this fee whenever it is paid.
-  const feeBps = activeFeeConfig()?.merchantBps ?? 0;
+  // Fixed now (pilot, this month's free volume, or the fee): a request keeps
+  // this fee whenever it is paid (web/lib/merchantPricing.ts).
+  const fee = await merchantFeeFor(db, accountId, platform.id, req.amountUnits, now);
   const { data, error } = await db
     .from('api_transactions')
     .insert({
@@ -271,7 +272,8 @@ export async function createRequest(
       asset: REQUEST_ASSET,
       invoice_id: newInvoiceId(),
       public_token: newShareToken(),
-      merchant_fee_bps: feeBps,
+      merchant_fee_bps: fee.bps,
+      merchant_fee_reason: fee.reason,
       expires_at: new Date(now + req.expiresInHours * 3600 * 1000).toISOString(),
       checkout_receiver: receiver,
     })

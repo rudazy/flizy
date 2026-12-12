@@ -369,6 +369,17 @@ checkouts; NFTs and older plain wallets never carry one. A send over the daily p
 exactly the payment; once it lands, its fee is collected through the daily permission, or waived
 when the permission cannot take it. It is never sent on the owner key.
 
+- **Merchant requests** (Merchant Mode, `web/lib/merchantPricing.ts`). The customer never pays a
+  Flizy fee; the business fee comes out of what the business receives, and it is fixed when the
+  request is made. It is 0 with fees off, 0 for a business in the pilot, 0 while the business's
+  fee-free volume this calendar month (UTC) fits `MERCHANT_FREE_MONTHLY_USD`, and otherwise
+  `MERCHANT_FEE_BPS` (or `FEE_MERCHANT_BPS`). A business is put in the pilot, or taken out, in
+  the SQL Editor:
+
+  ```sql
+  update public.accounts set merchant_pilot_until = '2027-03-31T23:59:59Z' where username = 'shopname';
+  update public.accounts set merchant_pilot_until = null where username = 'shopname';
+  ```
 - **In chat.** The fee is quoted when the plan is made and shown in the preview (fee, total, and
   what the recipient gets when the fee comes out of the amount); CONFIRM sends exactly that. The
   balance, Savings, daily ETH limit and passkey limit checks all count the payment plus the fee.
@@ -605,6 +616,27 @@ the site and chat keep back for gas is zero for it.
   set aside on Flizy's books only, so the chain would take it from there too). When only Savings
   would cover it, or Savings cannot be read, the send is refused and nothing is sent
   (`executeGatorCall` in `lib/gatorExecute.js`, mirror `web/lib/gatorExecute.ts`).
+- **Merchant budget.** A customer paying a fee-free merchant request (Merchant Mode) is topped up
+  from a budget of its own: `MERCHANT_GAS_DAILY_CAP_USD` across every business and
+  `MERCHANT_GAS_PER_MERCHANT_DAILY_USD` per business, over 24 hours. These rows carry
+  `purpose = 'merchant'` and the business's `merchant_account_id`, and never count against the
+  caps above, so merchant volume cannot starve everyone else. When a merchant cap stops a top-up,
+  the payment goes ahead on the customer's own gas and a `capped` row is kept for review. With
+  either cap unset or 0, a merchant payment is topped up like any other.
+- **Deleting a business with merchant top-ups.** `gas_topups.merchant_account_id` is
+  `on delete restrict` (`20261212140000_merchant_topup_fk_restrict.sql`), so deleting such an
+  account is refused rather than leaving merchant rows without their business. The rows are the
+  record of gas Flizy paid, so keep them unless there is a reason not to. To delete the account,
+  first move its rows to the general budget, which keeps the spend and drops only the link, then
+  delete:
+
+  ```sql
+  update public.gas_topups set purpose = 'general', merchant_account_id = null
+  where merchant_account_id = '<account uuid>';
+  ```
+
+  Those rows then count toward the general 24-hour caps, so do it outside a busy day or accept
+  that general top-ups pause until they age out.
 - **Testnet only.** A deposit can be withdrawn by the wallet's owner, so this is replaced with a
   paymaster before ownership moves to users.
 - **Schema.** `supabase/migrations/20261115120000_gas_topups.sql` must be applied before this

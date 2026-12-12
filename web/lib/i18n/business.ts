@@ -201,6 +201,10 @@ export const businessEn = {
   'sales.filter.paid': 'Paid',
   'sales.filter.pending': 'Pending',
   'sales.truncated': 'More than 1,000 requests in this period: the figures cover the newest 1,000.',
+  'pricing.none': 'No business fee on requests right now.',
+  'pricing.pilot': 'No business fee during the pilot, until {date}.',
+  'pricing.allowance': 'Free this month: {used} of {total} tUSD used. Past that, a {fee} business fee this month.',
+  'pricing.fee': 'Business fee: {fee} of each payment, out of what you receive. Customers pay no fee.',
 } as const;
 
 export type BusinessKey = keyof typeof businessEn;
@@ -388,4 +392,8 @@ export const businessId: Record<BusinessKey, string> = {
   'sales.filter.paid': 'Lunas',
   'sales.filter.pending': 'Tertunda',
   'sales.truncated': 'Lebih dari 1.000 permintaan dalam periode ini: angka mencakup 1.000 terbaru.',
+  'pricing.none': 'Saat ini tidak ada biaya bisnis untuk permintaan.',
+  'pricing.pilot': 'Tanpa biaya bisnis selama masa uji coba, sampai {date}.',
+  'pricing.allowance': 'Gratis bulan ini: {used} dari {total} tUSD terpakai. Setelah itu, biaya bisnis {fee} untuk bulan ini.',
+  'pricing.fee': 'Biaya bisnis: {fee} dari setiap pembayaran, dipotong dari yang Anda terima. Pelanggan tidak membayar biaya.',
 };

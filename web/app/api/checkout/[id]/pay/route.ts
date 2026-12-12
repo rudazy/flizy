@@ -118,7 +118,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const signer = deriveAgentWallet(payerId).connect(provider);
       const walletAddr = viaGator ? predictGatorAddress(payerId) : signer.address;
       const ethBal = await provider.getBalance(walletAddr);
-      const gasBuf = viaGator ? await gatorGasReserveWei(provider, walletAddr) : gasBufferWei();
+      // A fee-free merchant request: the merchant gas budget may pay the customer's gas (web/lib/merchantPricing.ts).
+      const gasSponsor = fresh.fixedFeeBps === 0 ? { accountId: fresh.platformAccountId } : null;
+      const gasBuf = viaGator ? await gatorGasReserveWei(provider, walletAddr, gasSponsor) : gasBufferWei();
 
       if (native) {
         const fence = await assertSpendable(supabase, payerId, { asset: 'ETH', holding: ethBal, amount: due, gas: gasBuf, decimals: 18, label: 'ETH' });
@@ -182,7 +184,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           const approveData = ERC20.encodeFunctionData('approve', [target, due]);
           try {
             if (viaGator) {
-              await executeApprovalCall({ accountId: payerId, provider, chainId: chain.chainId, target: view.token, value: 0n, data: approveData });
+              await executeApprovalCall({ accountId: payerId, provider, chainId: chain.chainId, target: view.token, value: 0n, data: approveData, gasSponsor });
             } else {
               await (await signer.sendTransaction({ to: view.token, data: approveData })).wait(1);
             }
@@ -215,6 +217,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           target,
           value: payValue,
           data: payData,
+          gasSponsor,
         }).catch(async (sendErr: unknown) => {
           // Unknown outcome: the row stays 'submitted' for the reconciler.
           if (rowId && !outcomeUnknown(sendErr)) await markFailed();

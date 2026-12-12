@@ -11,7 +11,7 @@
 
 import { ethers } from 'ethers';
 import { deriveAgentWallet } from './agentWallet.ts';
-import { topupConfig, topupWouldCover, topUpGasDeposit } from './gasTopup.ts';
+import { topupConfig, topupWouldCover, topUpGasDeposit, type MerchantSponsor } from './gasTopup.ts';
 import {
   predictGatorAddress,
   gatorProxyBytecode,
@@ -428,7 +428,9 @@ export function prefundShortfallWei(
  */
 export async function gatorGasReserveWei(
   provider: ethers.JsonRpcProvider,
-  gator: string
+  gator: string,
+  /** A fee-free merchant request being paid: the merchant gas budget may cover it. */
+  gasSponsor: MerchantSponsor = null
 ): Promise<bigint> {
   let maxFee: bigint;
   try {
@@ -447,7 +449,7 @@ export async function gatorGasReserveWei(
   }
   const shortfall = prefundShortfallWei(maxFee, deposit);
   // Flizy's gas top-up (web/lib/gasTopup.ts) will pay it: the wallet keeps nothing back for gas.
-  if (shortfall > 0n && topupOn() && (await topupWouldCover({ supabase: await lazyDb(), wallet: gator, shortfallWei: shortfall }))) {
+  if (shortfall > 0n && topupOn() && (await topupWouldCover({ supabase: await lazyDb(), wallet: gator, shortfallWei: shortfall, merchant: gasSponsor }))) {
     return 0n;
   }
   return shortfall;
@@ -673,6 +675,8 @@ export async function executeGatorCall(args: {
   onBroadcast?: (txHash: string) => Promise<void> | void;
   /** ETH the account holds in Savings, null when unreadable. The live store by default. */
   savings?: (accountId: string) => Promise<bigint | null>;
+  /** A fee-free merchant request being paid: the merchant gas budget pays the top-up (web/lib/gasTopup.ts). */
+  gasSponsor?: MerchantSponsor;
 }): Promise<{ txHash: string; receipt: ethers.TransactionReceipt; gator: string; callGasLimit: bigint }> {
   const { accountId, provider, target, onBroadcast } = args;
   const savings = args.savings ?? savedEthWei;
@@ -727,6 +731,7 @@ export async function executeGatorCall(args: {
         wallet: gator,
         accountId,
         shortfallWei: shortfall,
+        merchant: args.gasSponsor ?? null,
       });
       if (topup.ok) deposit = await readAtLeast(provider, topup.blockNumber, (blockTag) => ep.balanceOf(gator, { blockTag }) as Promise<bigint>);
     }
