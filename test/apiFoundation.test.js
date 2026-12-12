@@ -80,13 +80,27 @@ describe('keys', () => {
 
 describe('the state machine', () => {
   it('in the app equals the one the database enforces', () => {
-    const sqlCase = SQL.slice(SQL.indexOf('allowed := case current_state'), SQL.indexOf('end;', SQL.indexOf('allowed := case current_state')));
+    // The latest migration that defines api_transition is the one in force.
+    const dir = path.join(__dirname, '..', 'supabase', 'migrations');
+    const latest = fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .filter((f) => fs.readFileSync(path.join(dir, f), 'utf8').includes('create or replace function public.api_transition('))
+      .pop();
+    assert.equal(latest, '20261211140000_merchant_requests.sql');
+    const LATEST = fs.readFileSync(path.join(dir, latest), 'utf8');
+    const sqlCase = LATEST.slice(LATEST.indexOf('allowed := case current_state'), LATEST.indexOf('end;', LATEST.indexOf('allowed := case current_state')));
     const fromSql = {};
     for (const m of sqlCase.matchAll(/when '([a-z_]+)' then array\[([^\]]*)\]/g)) {
       fromSql[m[1]] = [...m[2].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]);
     }
+    for (const state of Object.keys(S.DB_TRANSITIONS)) {
+      assert.deepEqual(fromSql[state] || [], [...S.DB_TRANSITIONS[state]], state);
+    }
+    // The API's own list is the database's, less the merchant-only cancel.
     for (const state of S.API_STATES) {
-      assert.deepEqual(fromSql[state] || [], [...S.API_TRANSITIONS[state]], state);
+      assert.deepEqual([...S.API_TRANSITIONS[state]], S.DB_TRANSITIONS[state].filter((s) => !S.MERCHANT_ONLY_STATES.includes(s)), state);
     }
     for (const state of S.API_STATES) assert.match(SQL, new RegExp(`'${state}'`));
   });

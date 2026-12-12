@@ -82,6 +82,8 @@ describe('creating a platform', () => {
     const taken = {
       from: () => ({
         insert: () => ({ select: () => ({ single: async () => ({ data: null, error: { code: '23505', message: 'duplicate key' } }) }) }),
+        // The existing platform is not a Merchant Mode one, so nothing is upgraded.
+        update: () => ({ eq: () => ({ eq: () => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) }),
       }),
     };
     await assert.rejects(

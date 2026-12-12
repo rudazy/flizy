@@ -79,6 +79,8 @@ export async function takeCallerAttempt(
 export const ACCOUNT_CAPS = {
   /** Business profile saves and logo uploads together. */
   business: 30,
+  /** Merchant order requests made. */
+  requests: 60,
 } as const;
 
 /**

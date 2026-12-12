@@ -31,6 +31,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       .eq('id', id)
       .eq('platform_id', caller.platformId)
       .eq('kind', 'payment')
+      .not('source', 'eq', 'merchant')
       .maybeSingle();
     if (error) {
       await logApiRequest(db, req, caller, 503);

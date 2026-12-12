@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AppTopBar } from '../../../components/AppTopBar';
 import { AppPage } from '../../../components/AppSection';
 import { PayIdentity } from '../../../components/PayIdentity';
+import { MerchantRequests } from '../../../components/MerchantRequests';
 import { StoreIcon } from '../../../components/ExploreIcons';
 import { useDashboard } from '../../../components/DashboardProvider';
 import { useLocale } from '../../../components/LocaleProvider';
@@ -16,7 +17,8 @@ import type { MessageKey } from '../../../lib/i18n/messages';
  * name, logo and category over the account's pay QR, account number,
  * username and pay link, with a share button (components/PayIdentity.tsx).
  * The QR encodes /pay/c/{code}, the account's identity, never a wallet
- * address. Order requests and sales join this page in later slices.
+ * address. Slice 3 adds order requests (components/MerchantRequests.tsx);
+ * sales join this page in a later slice.
  *
  * Business off: a pointer to Account > Business, where it is turned on.
  */
@@ -92,6 +94,8 @@ export default function BusinessHubPage() {
               <p className="m-0 text-sm text-paper">{t('business.hub.noPayId')}</p>
             </div>
           )}
+
+          <MerchantRequests businessName={profile?.name || null} />
         </>
       )}
     </AppPage>

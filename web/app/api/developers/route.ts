@@ -50,7 +50,7 @@ export async function GET() {
       db.from('api_transactions').select(PAYOUT_COLUMNS).eq('platform_id', platform.id).eq('kind', 'payout').order('created_at', { ascending: false }).limit(20),
       listEndpoints(db, platform.id),
       listDeliveries(db, platform.id, 20),
-      db.from('api_transactions').select(PAYMENT_COLUMNS).eq('platform_id', platform.id).eq('kind', 'payment').order('created_at', { ascending: false }).limit(20),
+      db.from('api_transactions').select(PAYMENT_COLUMNS).eq('platform_id', platform.id).eq('kind', 'payment').not('source', 'eq', 'merchant').order('created_at', { ascending: false }).limit(20),
       listOrigins(db, platform.id),
     ]);
     if (limitsRes.error) throw new Error(limitsRes.error.message);

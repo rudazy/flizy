@@ -1,9 +1,10 @@
 /**
  * The one state machine for Flizy Pay API payments and payouts.
  *
- * The database enforces it: api_transition() in
- * supabase/migrations/20261104120000_api_foundation.sql refuses any move not
- * listed here and writes the move's webhook event in the same transaction. This
+ * The database enforces it: api_transition(), last defined in
+ * supabase/migrations/20261211140000_merchant_requests.sql, refuses any move not
+ * listed here (DB_TRANSITIONS, which adds the merchant-only cancel) and writes
+ * the move's webhook event in the same transaction (none for a merchant request). This
  * file mirrors that list for the app, and test/apiFoundation.test.js keeps the
  * two equal.
  *
@@ -56,3 +57,21 @@ export function isFinal(state: ApiState): boolean {
 export function isCompleted(state: ApiState): boolean {
   return state === 'confirmed' || state === 'refunded';
 }
+
+/**
+ * States only Merchant Mode uses (supabase/migrations/20261211140000_merchant_requests.sql).
+ * The API never returns them: it leaves merchant requests out.
+ */
+export const MERCHANT_ONLY_STATES = ['cancelled'] as const;
+export type DbState = ApiState | (typeof MERCHANT_ONLY_STATES)[number];
+
+/**
+ * Every move api_transition() allows, merchant requests included: the API's
+ * moves plus a pending request cancelled by its merchant. test/apiFoundation.test.js
+ * keeps this equal to the latest definition of the function.
+ */
+export const DB_TRANSITIONS: Readonly<Record<DbState, readonly DbState[]>> = {
+  ...API_TRANSITIONS,
+  accepted: [...API_TRANSITIONS.accepted, 'cancelled'],
+  cancelled: [],
+};

@@ -141,6 +141,8 @@ export async function GET(req: Request) {
       .select(PAYMENT_COLUMNS)
       .eq('platform_id', caller.platformId)
       .eq('kind', 'payment')
+      // Merchant Mode requests are the business's, not the API's.
+      .not('source', 'eq', 'merchant')
       .order('created_at', { ascending: false })
       .limit(limit + 1);
     if (before) query = query.lt('created_at', new Date(before).toISOString());

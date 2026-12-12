@@ -1,0 +1,249 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocale } from './LocaleProvider';
+import { DATE_LOCALE } from '../lib/locale';
+import type { MessageKey } from '../lib/i18n/messages';
+
+/**
+ * The merchant's payment requests, on /dashboard/business: make one (an
+ * exact tUSD amount, an optional order number and description, and how long
+ * the customer has), share its link, see where each one stands, and cancel a
+ * pending one. Data from /api/business/requests (web/lib/merchantRequests.ts).
+ * The business fee is fixed when a request is made and shown on it.
+ */
+
+type Status = 'pending' | 'partly_paid' | 'processing' | 'paid' | 'expired' | 'cancelled' | 'failed';
+type Request = {
+  id: string;
+  token: string;
+  status: Status;
+  amount: string;
+  received: string;
+  excess: string | null;
+  assetLabel: string;
+  reference: string | null;
+  description: string | null;
+  feeBps: number;
+  createdAt: string;
+  expiresAt: string;
+  refundDue: boolean;
+};
+
+const CARD = 'rounded-[14px] border border-[#232323] bg-[#101010]';
+const EXPIRIES = [24, 72, 168] as const;
+const ERROR_KEY: Record<string, MessageKey> = {
+  amount: 'req.hub.errAmount',
+  reference: 'req.hub.errReference',
+  description: 'req.hub.errDescription',
+  characters: 'req.hub.errCharacters',
+  limited: 'req.hub.errLimit',
+};
+
+function linkFor(token: string): string {
+  return `${window.location.origin}/pay/o/${token}`;
+}
+
+export function MerchantRequests({ businessName }: { businessName: string | null }) {
+  const { t, locale } = useLocale();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const [list, setList] = useState<Request[] | null>(null);
+  const [amount, setAmount] = useState('');
+  const [reference, setReference] = useState('');
+  const [description, setDescription] = useState('');
+  const [hours, setHours] = useState<number>(72);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch('/api/business/requests', { cache: 'no-store' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(body.requests)) setError(tRef.current('req.hub.errLoad'));
+      else setList(body.requests as Request[]);
+    } catch {
+      setError(tRef.current('req.hub.errLoad'));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function create() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/business/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount, reference, description, expiresInHours: hours }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(t(ERROR_KEY[String(body.code)] || 'req.hub.errSave'));
+        return;
+      }
+      setAmount('');
+      setReference('');
+      setDescription('');
+      setList((prev) => [body.request as Request, ...(prev || [])]);
+    } catch {
+      setError(t('req.hub.errSave'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancel(id: string) {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/business/requests/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) setError(t('req.hub.errCancel'));
+      else setList((prev) => (prev || []).map((r) => (r.id === id ? (body.request as Request) : r)));
+    } catch {
+      setError(t('req.hub.errCancel'));
+    } finally {
+      setBusy(false);
+      setConfirmCancel('');
+    }
+  }
+
+  async function share(r: Request) {
+    const link = linkFor(r.token);
+    const text = t('req.hub.shareText', {
+      name: businessName || t('business.payChip'),
+      amount: r.amount,
+      asset: r.assetLabel,
+      ref: r.reference ? ` (${r.reference})` : '',
+      link,
+    });
+    const nav = navigator as Navigator & { share?: (data: { text: string }) => Promise<void> };
+    if (typeof nav.share === 'function') {
+      try {
+        await nav.share({ text });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+    await copy(r.id, text);
+  }
+
+  async function copy(id: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(id);
+      window.setTimeout(() => setCopied(''), 2000);
+    } catch {
+      setCopied('');
+    }
+  }
+
+  const day = (iso: string) => new Date(iso).toLocaleString(DATE_LOCALE[locale], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <section className="grid gap-3">
+      <div className="grid gap-1 px-1">
+        <h2 className="m-0 font-sans text-[18px] font-semibold text-paper">{t('req.hub.title')}</h2>
+        <p className="m-0 text-[13px] leading-relaxed text-[#bdb6ab]">{t('req.hub.intro')}</p>
+      </div>
+
+      <div className={`${CARD} grid gap-3 p-4`}>
+        <h3 className="m-0 font-sans text-[15px] font-semibold text-paper">{t('req.hub.new')}</h3>
+        <label className="grid gap-1.5 text-sm text-paper">
+          {t('req.hub.amount')}
+          <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="10.00" />
+        </label>
+        <label className="grid gap-1.5 text-sm text-paper">
+          {t('req.hub.reference')}
+          <input className="input" maxLength={40} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t('req.hub.referencePh')} />
+        </label>
+        <label className="grid gap-1.5 text-sm text-paper">
+          {t('req.hub.description')}
+          <input className="input" maxLength={140} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('req.hub.descriptionPh')} />
+        </label>
+        <label className="grid gap-1.5 text-sm text-paper">
+          {t('req.hub.expiry')}
+          <select className="input" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+            {EXPIRIES.map((h) => (
+              <option key={h} value={h}>
+                {h < 48 ? t('req.hub.hours', { hours: String(h) }) : t('req.hub.days', { days: String(h / 24) })}
+              </option>
+            ))}
+          </select>
+        </label>
+        {error ? <div className="alert alert-error text-sm">{error}</div> : null}
+        <button type="button" className="btn btn-primary w-full" disabled={busy || !amount.trim()} onClick={() => void create()}>
+          {busy ? t('req.hub.creating') : t('req.hub.create')}
+        </button>
+        <p className="m-0 text-xs text-muted">{t('req.hub.testnet')}</p>
+      </div>
+
+      {list && list.length === 0 ? <p className="m-0 px-1 text-sm text-muted">{t('req.hub.none')}</p> : null}
+      {(list || []).map((r) => {
+        const open = r.status === 'pending' || r.status === 'partly_paid';
+        const status =
+          r.status === 'partly_paid'
+            ? t('req.status.partly_paid', { received: r.received, amount: r.amount, asset: r.assetLabel })
+            : t(`req.status.${r.status}` as MessageKey);
+        return (
+          <div key={r.id} className={`${CARD} grid gap-2 p-4`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="m-0 font-sans text-[18px] font-semibold text-paper">
+                  {r.amount} {r.assetLabel}
+                </p>
+                {r.reference ? <p className="m-0 break-words text-[13px] text-[#bdb6ab]">{r.reference}</p> : null}
+                {r.description ? <p className="m-0 break-words text-[13px] text-[#9a958c]">{r.description}</p> : null}
+              </div>
+              <span className={`shrink-0 text-right text-[12px] ${r.status === 'paid' ? 'text-[#3ddc84]' : open ? 'text-sun' : 'text-[#9a958c]'}`}>{status}</span>
+            </div>
+            <p className="m-0 text-xs text-muted">
+              {day(r.createdAt)}
+              {open ? ` · ${t('req.expires', { date: day(r.expiresAt) })}` : ''}
+            </p>
+            <p className="m-0 text-xs text-muted">{r.feeBps > 0 ? t('req.hub.fee', { fee: `${r.feeBps / 100}%` }) : t('req.hub.feeNone')}</p>
+            {r.excess ? <p className="m-0 text-xs text-[#e0b070]">{t('req.hub.excess', { excess: r.excess, asset: r.assetLabel })}</p> : null}
+            {r.refundDue ? <p className="m-0 text-xs text-[#e0b070]">{t('req.hub.refundDue', { received: r.received, asset: r.assetLabel })}</p> : null}
+            {open ? (
+              confirmCancel === r.id ? (
+                <div className="grid gap-2">
+                  <p className="m-0 text-sm text-paper">{t('req.hub.cancelConfirm')}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setConfirmCancel('')}>
+                      {t('req.hub.keep')}
+                    </button>
+                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void cancel(r.id)}>
+                      {t('req.hub.cancel')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-primary !px-3 !py-1.5 text-xs" onClick={() => void share(r)}>
+                    {t('req.hub.share')}
+                  </button>
+                  <button type="button" className="btn btn-ghost !px-3 !py-1.5 text-xs" onClick={() => void copy(r.id, linkFor(r.token))}>
+                    {copied === r.id ? t('req.hub.copied') : t('req.hub.copy')}
+                  </button>
+                  {r.status === 'pending' ? (
+                    <button type="button" className="btn btn-ghost !px-3 !py-1.5 text-xs" onClick={() => setConfirmCancel(r.id)}>
+                      {t('req.hub.cancel')}
+                    </button>
+                  ) : null}
+                </div>
+              )
+            ) : null}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

@@ -73,7 +73,7 @@ export async function loadTractionInput(db: SupabaseClient, now = Date.now()): P
     ),
     all<{ platform_id: string | null; status: number; created_at: string }>((a, b) => db.from('api_requests').select('platform_id, status, created_at').order('id').range(a, b)),
     all<{ platform_id: string; kind: string; state: string; created_at: string }>((a, b) =>
-      db.from('api_transactions').select('platform_id, kind, state, created_at').order('id').range(a, b)
+      db.from('api_transactions').select('platform_id, kind, state, created_at').not('source', 'eq', 'merchant').order('id').range(a, b)
     ),
     all<{ id: string; account_id: string }>((a, b) => db.from('api_platforms').select('id, account_id').order('id').range(a, b)),
     all<{ account_id: string | null; phone_e164: string | null }>((a, b) =>

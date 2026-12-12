@@ -91,10 +91,16 @@ const UNIQUE_CODE = '23505';
  */
 export const API_TERMS_VERSION = 'terms-2026-10-05';
 
+/**
+ * The account's developer platform. A platform made only for Merchant Mode
+ * (created_by 'merchant', web/lib/merchantRequests.ts) is not one: its owner
+ * has not accepted the API terms, so the Developers tab offers to create one.
+ */
 export async function platformForAccount(db: PlatformDb, accountId: string): Promise<Platform | null> {
   const { data, error } = await platforms(db).select(PLATFORM_COLS).eq('account_id', accountId).maybeSingle();
   if (error) throw new Error(error.message || 'platform read failed');
-  return (data as Platform | null) ?? null;
+  const row = (data as Platform | null) ?? null;
+  return row && (row as Platform & { created_by?: string }).created_by === 'merchant' ? null : row;
 }
 
 function toView(row: Record<string, unknown>): KeyView {
@@ -151,7 +157,19 @@ export async function createPlatform(
     })
     .select(PLATFORM_COLS)
     .single();
-  if (error?.code === UNIQUE_CODE) throw new KeyRequestError('This account already has a platform.');
+  if (error?.code === UNIQUE_CODE) {
+    // A Merchant Mode platform becomes the developer platform, terms accepted now.
+    // Same account, same wallet; its merchant requests stay merchant requests.
+    const { data: upgraded, error: upErr } = await platforms(db)
+      .update({ display_name: name, created_by: 'owner', terms_version: API_TERMS_VERSION, terms_accepted_at: new Date().toISOString() })
+      .eq('account_id', account.id)
+      .eq('created_by', 'merchant')
+      .select(PLATFORM_COLS)
+      .maybeSingle();
+    if (upErr) throw new Error(upErr.message || 'platform upgrade failed');
+    if (upgraded) return upgraded as Platform;
+    throw new KeyRequestError('This account already has a platform.');
+  }
   if (error || !data) throw new Error(error?.message || 'platform insert failed');
   return data as Platform;
 }

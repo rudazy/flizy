@@ -96,6 +96,8 @@ describe('translated screens text', () => {
     'components/PinField.tsx',
     'components/BusinessAccountPanel.tsx',
     'app/dashboard/business/page.tsx',
+    'components/MerchantRequests.tsx',
+    'components/MerchantRequestView.tsx',
     'components/RewardsPanel.tsx',
     'app/dashboard/explore/page.tsx',
     'components/ExploreTokens.tsx',
