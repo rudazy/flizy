@@ -31,7 +31,6 @@ import { assertSpendable, resolveReserveAsset } from '../../../../lib/reserveSto
 import { passkeyLimitRefusal } from '../../../../lib/custody/allowanceLeft.ts';
 import {
   PAY_FEE_COPY,
-  businessFeeNote,
   feeCall,
   feeView,
   openPayFee,
@@ -161,8 +160,6 @@ export async function POST(req: Request) {
      */
     let fee: PayFee | null = null;
     let feeShown: ReturnType<typeof feeView> | null = null;
-    /** For a business: what Flizy kept, in its payment notice. */
-    let merchantNote: string | null = null;
     /**
      * The fee planned against what the wallet can spend. sendUnits is what the
      * payee gets. Any refusal is the response to return; nothing is sent.
@@ -260,7 +257,6 @@ export async function POST(req: Request) {
         if (capped) return NextResponse.json({ error: capped }, { status: 400 });
       }
       amountHuman = ethers.formatEther(amountWei);
-      if (fee?.merchant) merchantNote = businessFeeNote(fee, amountWei + feeWei, asset);
       const { data: logRow } = await supabase
         .from('transfers')
         .insert({
@@ -405,7 +401,6 @@ export async function POST(req: Request) {
         if (capped) return NextResponse.json({ error: capped }, { status: 400 });
       }
       amountHuman = ethers.formatUnits(amountTok, decimals);
-      if (fee?.merchant) merchantNote = businessFeeNote(fee, amountTok + feeTok, asset);
       const { data: logRow } = await supabase
         .from('transfers')
         .insert({
@@ -514,7 +509,6 @@ export async function POST(req: Request) {
           amount: amountHuman,
           asset,
           note,
-          feeNote: merchantNote,
           fromLabel,
           walletUrl: `${siteOrigin()}/dashboard/wallet`,
         })

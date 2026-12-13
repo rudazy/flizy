@@ -11,7 +11,8 @@
  * goes to the treasury in the same operation (wallet and permission paths);
  * over the passkey limit, the approval covers the business's part and the fee
  * is then collected; the ledger row is the merchant kind, charged or settled by
- * the reconciler; and the business is told what arrived and what Flizy kept.
+ * the reconciler; and the business is told what arrived, with no line about
+ * the fee (what Flizy kept is in its history).
  *
  * Run: node --test test/merchantFee.test.js
  */
@@ -294,29 +295,30 @@ describe('sending it', () => {
 });
 
 describe('what the business is told', () => {
-  it('what arrived, and what Flizy kept of the price', async () => {
+  it('what arrived, and no line about what Flizy kept', async () => {
     const p = plan();
     await attach(p);
     assert.equal(SF.arrivedAmount(p), '0.04975');
-    const note = SF.businessFeeNote(p);
-    assert.equal(note, 'Flizy kept 0.00025 ETH as the business fee on 0.05 ETH.');
-    assert.match(formatReceivedNotice({ amountEth: SF.arrivedAmount(p), asset: 'ETH', fromLabel: '@ada', feeNote: note }), /^You received 0\.04975 ETH from @ada\.\nFlizy kept 0\.00025 ETH as the business fee on 0\.05 ETH\./);
-    assert.match(formatRequestPaidNotice({ amountEth: '0.04975', asset: 'ETH', fromLabel: '@ada', feeNote: note }), /0\.04975 ETH from @ada\.\nFlizy kept/);
-    assert.match(formatPotContributionNotice({ byLabel: '@ada', amountEth: '0.04975', potName: 'Rent', code: 'P1', feeNote: note }), /into Rent\.\nFlizy kept/);
+    // The fee is still taken; the notice says what arrived and nothing more.
+    // What Flizy kept is in the business's history (lib/history.js).
+    const received = formatReceivedNotice({ amountEth: SF.arrivedAmount(p), asset: 'ETH', fromLabel: '@ada' });
+    assert.match(received, /^You received 0\.04975 ETH from @ada\.\n/);
+    assert.doesNotMatch(received, /Flizy kept|business fee/);
+    assert.doesNotMatch(formatRequestPaidNotice({ amountEth: '0.04975', asset: 'ETH', fromLabel: '@ada' }), /Flizy kept|business fee/);
+    assert.doesNotMatch(formatPotContributionNotice({ byLabel: '@ada', amountEth: '0.04975', potName: 'Rent', code: 'P1' }), /Flizy kept|business fee/);
     // Whole amounts read as people write them; only a trailing ".0" goes.
-    const whole = { input: { amount: '10' }, fee: { merchant: true, asset: 'TUSD', feeHuman: '0.1', sendHuman: '9.9', totalHuman: '10.0' } };
-    assert.equal(SF.businessFeeNote(whole), 'Flizy kept 0.1 tUSD as the business fee on 10 tUSD.');
     assert.equal(SF.arrivedAmount({ input: { amount: '10' }, fee: { merchant: true, sendHuman: '10.0' } }), '10');
-    // A person-to-person payment: the plan's amount, and no note.
+    // A person-to-person payment: the plan's amount.
     const plain = plan();
     fake.db.tables.accounts[1].is_business = false;
     await attach(plain);
-    assert.deepEqual([SF.arrivedAmount(plain), SF.businessFeeNote(plain)], ['0.05', null]);
+    assert.equal(SF.arrivedAmount(plain), '0.05');
+    assert.equal(SF.businessFeeNote, undefined, 'the fee line is gone from notices');
   });
 
-  it('the chat flow passes them on for a direct payment, a pot and a request', () => {
+  it('the chat flow tells a business what arrived, for a direct payment, a pot and a request, and never the fee', () => {
     const router = fs.readFileSync(path.join(__dirname, '..', 'lib', 'router.js'), 'utf8');
-    assert.equal((router.match(/feeNote: businessFeeNote\(plan\)/g) || []).length, 3);
+    assert.doesNotMatch(router, /feeNote/);
     assert.equal((router.match(/amount: arrivedAmount\(plan\),/g) || []).length, 2);
     assert.match(router, /amount: plan\.fee\?\.merchant \? arrivedAmount\(plan\) : paidAmount,/);
   });

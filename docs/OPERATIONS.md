@@ -435,8 +435,8 @@ when the permission cannot take it. It is never sent on the owner key.
   pays the price and sees no fee; the business is paid the price less the fee and the fee goes to
   the treasury in the same operation (`lib/engine/sendFee.js`, the executors). Over the passkey
   limit the approval covers the business's part and the fee is collected after. The ledger row is
-  kind `merchant`; the business's notices say what arrived and what Flizy kept. Paying your own
-  business is a person-to-person payment. On the site, `GET /api/pay/fee` shows the payer no fee
+  kind `merchant`; the business's notices say what arrived, and its history shows what Flizy
+  kept. Paying your own business is a person-to-person payment. On the site, `GET /api/pay/fee` shows the payer no fee
   for a business and `/api/pay/execute` splits the price the same way (`web/lib/payFee.ts`); the
   payer's record is the price. Paying a token with ETH instead is a swap and carries no merchant fee.
   A business's history (chat `history` and the site's History, both from `lib/history.js`) shows

@@ -21,7 +21,7 @@
  * receives (a payment no bigger than that is refused). The payer pays
  * the price and is shown no fee, so the page sends none back and nothing is
  * planned against the balance: the price is the total, as for any payment.
- * The business is told what arrived and what Flizy kept.
+ * The business is told what arrived; what Flizy kept is in its history.
  *
  * Ledger: pending before the send (nothing is sent without it), charged when
  * the payment lands, waived when it is not sent or reverts, left pending with
@@ -54,14 +54,6 @@ export type PayFee = {
   /** A merchant fee: out of the price, paid by the business, never shown to the payer. */
   merchant: boolean;
 };
-
-/** For the business: what Flizy kept of the price. */
-export function businessFeeNote(fee: PayFee, priceUnits: bigint, asset: string): string {
-  const d = fee.quote.decimals;
-  const label = symbolLabel(asset);
-  const tidy = (units: bigint) => ethers.formatUnits(units, d).replace(/\.0$/, '');
-  return `Flizy kept ${tidy(fee.units)} ${label} as the business fee on ${tidy(priceUnits)} ${label}.`;
-}
 
 /** How a payment and its fee leave the wallet: what the payee gets, and whether the fee came out of the amount. */
 export type PayPlan = { sendUnits: bigint; feeFromAmount: boolean };

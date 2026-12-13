@@ -8,7 +8,8 @@
  * when it rounds to 0; a quote that cannot be made refuses; the ledger settles
  * and waives a merchant fee; and, in the route, the business is paid the price
  * less the fee, the payer's record is the price, the fee is never shown to the
- * payer, and the business is told what arrived and what Flizy kept; the fee
+ * payer, and the business is told what arrived, with no line about the fee
+ * (it is in the business's history); the fee
  * endpoint names the payee and shows no fee for a business.
  *
  * Run: node --test test/payMerchantFee.test.js
@@ -84,15 +85,13 @@ describe('a site payment to a business', () => {
     assert.deepEqual([out.ok, out.status, out.error], [false, 503, P.PAY_FEE_COPY.unavailable]);
   });
 
-  it('the business is told what arrived and what Flizy kept', async () => {
+  it('the business is told what arrived, with no line about the fee', async () => {
     const out = await ask();
-    const note = P.businessFeeNote(out.fee, 5_000_000n, 'TUSD');
-    assert.equal(note, 'Flizy kept 0.025 tUSD as the business fee on 5 tUSD.');
-    // Only a trailing ".0" goes: 10 stays 10.
-    assert.equal(P.businessFeeNote({ ...out.fee, units: 100_000n }, 10_000_000n, 'TUSD'), 'Flizy kept 0.1 tUSD as the business fee on 10 tUSD.');
-    const text = N.formatPaymentReceived({ amount: '4.975', asset: 'TUSD', fromLabel: '@ada', feeNote: note, walletUrl: 'https://flizy.app/dashboard/wallet' });
-    assert.match(text, /^You received 4\.975 tUSD from @ada\.\nFlizy kept 0\.025 tUSD as the business fee on 5 tUSD\./);
-    assert.doesNotMatch(N.formatPaymentReceived({ amount: '5', asset: 'TUSD', fromLabel: '@ada', walletUrl: 'x' }), /Flizy kept/);
+    assert.equal(out.fee.merchant, true, 'the fee is still taken');
+    const text = N.formatPaymentReceived({ amount: '4.975', asset: 'TUSD', fromLabel: '@ada', walletUrl: 'https://flizy.app/dashboard/wallet' });
+    assert.match(text, /^You received 4\.975 tUSD from @ada\.\n/);
+    assert.doesNotMatch(text, /Flizy kept|business fee/);
+    assert.equal(P.businessFeeNote, undefined, 'the fee line is gone from notices');
   });
 
   it('the ledger settles and waives a merchant fee', async () => {
@@ -123,12 +122,10 @@ describe('the route and the fee endpoint', () => {
     assert.equal((route.match(/if \(fee && planned\.plan\) feeShown = feeView\(fee, planned\.plan, asset\);/g) || []).length, 2);
   });
 
-  it('the payer record is the price, and the business is told what Flizy kept', () => {
+  it('the payer record is the price, and the business notice names no fee', () => {
     assert.match(route, /amount_eth: fee\?\.merchant \? ethers\.formatEther\(amountWei \+ feeWei\) : amountHuman,/);
     assert.match(route, /amount_eth: fee\?\.merchant \? ethers\.formatUnits\(amountTok \+ feeTok, decimals\) : amountHuman,/);
-    assert.match(route, /if \(fee\?\.merchant\) merchantNote = businessFeeNote\(fee, amountWei \+ feeWei, asset\);/);
-    assert.match(route, /if \(fee\?\.merchant\) merchantNote = businessFeeNote\(fee, amountTok \+ feeTok, asset\);/);
-    assert.match(route, /feeNote: merchantNote,/);
+    assert.doesNotMatch(route, /businessFeeNote|merchantNote|feeNote/);
   });
 
   it('the fee endpoint needs the payee, and shows no fee for a business before reading the wallet', () => {

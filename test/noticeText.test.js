@@ -38,17 +38,16 @@ describe('a stored payment notice', () => {
     );
   });
 
-  it('translates the business fee line, and the claim payout sender', () => {
-    const body = formatPaymentReceived({
-      amount: '9.95',
-      asset: 'TUSD',
-      fromLabel: 'a held claim',
-      feeNote: 'Flizy kept 0.05 tUSD as the business fee on 10 tUSD.',
-      walletUrl: URL,
-    });
-    const out = localizeNotice(body, id).split('\n');
-    assert.equal(out[0], 'Anda menerima 9.95 tUSD dari klaim yang ditahan.');
-    assert.equal(out[1], 'Flizy menahan 0.05 tUSD sebagai biaya bisnis dari 10 tUSD.');
+  it('leaves out the business fee line older notices carry, and translates the claim payout sender', () => {
+    // Stored before payment notices stopped naming the fee: the bell drops the
+    // line in either language. What Flizy kept is in the business's history.
+    const body = ['You received 9.95 tUSD from a held claim.', 'Flizy kept 0.05 tUSD as the business fee on 10 tUSD.', '', `It is in your Flizy wallet: ${URL}`].join('\n');
+    const inId = localizeNotice(body, id);
+    assert.equal(inId.split('\n')[0], 'Anda menerima 9.95 tUSD dari klaim yang ditahan.');
+    assert.doesNotMatch(inId, /Flizy menahan|Flizy kept|biaya bisnis/);
+    assert.doesNotMatch(localizeNotice(body, en), /Flizy kept|business fee/);
+    // A notice written now has no such line to begin with.
+    assert.doesNotMatch(formatPaymentReceived({ amount: '9.95', asset: 'TUSD', fromLabel: '@ada', walletUrl: URL }), /Flizy kept/);
   });
 
   it('reads the shape the bots store the same way', () => {
