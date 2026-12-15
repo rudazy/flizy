@@ -1,6 +1,7 @@
 /**
- * Landing hero video: the launch video in the column beside the headline.
- * Silent, respects reduced motion, and only on the landing page.
+ * Landing video: the launch video in its own section of the landing page,
+ * which the hero's "See how it works" scrolls to. Silent, respects reduced
+ * motion, and only on the landing page.
  *
  * The component needs a browser to render, so this reads its source, the same
  * way test/homeUi does.
@@ -57,13 +58,14 @@ describe('HeroVideo', () => {
 });
 
 describe('landing page', () => {
-  it('renders the video inside the hero section', () => {
-    const hero = LANDING.slice(LANDING.indexOf('<section className="hero-grid'));
-    assert.ok(hero.indexOf('<HeroVideo />') > 0);
-    assert.ok(hero.indexOf('<HeroVideo />') < hero.indexOf('</section>'));
-    // Second column on large screens, after the headline everywhere else.
-    assert.ok(LANDING.includes('lg:grid-cols-['));
-    assert.ok(hero.indexOf('<HeroVideo />') > hero.indexOf('</h1>'));
+  it('renders the video in its own section, which "See how it works" scrolls to', () => {
+    const section = LANDING.slice(LANDING.indexOf('<section id="see-it"'));
+    assert.ok(LANDING.indexOf('<section id="see-it"') > 0);
+    assert.ok(section.indexOf('<HeroVideo />') > 0);
+    assert.ok(section.indexOf('<HeroVideo />') < section.indexOf('</section>'));
+    assert.match(LANDING, /<a href="#see-it" className="btn btn-ghost[^"]*">\s*<PlayIcon \/>\s*See how it works/);
+    // Below the headline, never above it.
+    assert.ok(LANDING.indexOf('<HeroVideo />') > LANDING.indexOf('</h1>'));
   });
 
   it('is the only page that uses it', () => {

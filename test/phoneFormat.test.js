@@ -86,12 +86,8 @@ describe('opening page', () => {
   const page = fs.readFileSync(path.join(__dirname, '../web/app/page.tsx'), 'utf8');
   const pay = fs.readFileSync(path.join(__dirname, '../web/components/PayPeople.tsx'), 'utf8');
 
-  it('keeps the video in the hero and teaches the phone in the pay section', () => {
-    const hero = page.slice(page.indexOf('<section className="hero-grid'));
-    assert.ok(hero.indexOf('<HeroVideo />') > hero.indexOf('</h1>'));
-    assert.match(page, /Pay people, not addresses/);
-    assert.match(page, /Send to a Flizy username or phone number/);
-    assert.match(page, /<PayPeople \/>/);
+  it('says you can pay a phone number, and the pay component (off the page for now) still teaches it', () => {
+    assert.match(page, /Send and receive crypto with a username, phone number or email\./);
     assert.match(pay, /Country code included automatically/);
     assert.match(pay, /Phone numbers must include the country code/);
     assert.match(pay, /send 0\.01 ETH to /);

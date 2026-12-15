@@ -16,7 +16,7 @@ export function DevDocArticle({ title, description, path, children }: { title: s
     ...(path === '/developers' ? [] : [{ name: title, path }]),
   ];
   return (
-    <article className="fade-up space-y-6">
+    <article className="fade-up space-y-8">
       <StructuredData data={breadcrumbJsonLd(siteOrigin(), crumbs)} />
       <nav className="text-xs text-muted" aria-label="Breadcrumb">
         <ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
@@ -38,23 +38,30 @@ export function DevDocArticle({ title, description, path, children }: { title: s
           ))}
         </ol>
       </nav>
-      <header>
-        <p className="m-0 text-xs uppercase tracking-[0.18em] text-gold">Flizy Pay API</p>
-        <h1 className="mt-3 font-sans text-3xl tracking-wide text-paper sm:text-4xl">{title}</h1>
-        <p className="mt-3 text-base text-muted">{description}</p>
+      <header className="relative overflow-hidden rounded-2xl border border-border bg-[linear-gradient(165deg,#17130c,#0d0c0a)] p-6 sm:p-10">
+        <div className="home-arc pointer-events-none absolute -right-40 top-1/2 h-[420px] w-[420px] -translate-y-1/2 rounded-full opacity-70" aria-hidden />
+        <p className="relative m-0 text-xs font-semibold uppercase tracking-[0.22em] text-lime">Flizy Pay API</p>
+        <h1 className="relative mt-4 font-sans text-3xl font-bold tracking-wide text-paper sm:text-5xl">{title}</h1>
+        <p className="relative mt-4 max-w-2xl text-base leading-relaxed text-paper/75">{description}</p>
       </header>
       <div className="space-y-5 text-sm leading-relaxed text-muted sm:text-base">{children}</div>
-      <nav aria-label="Previous and next" className="flex flex-wrap justify-between gap-3 border-t border-border pt-6">
+      <nav aria-label="Previous and next" className="grid gap-3 border-t border-border pt-8 sm:grid-cols-2">
         {prev ? (
-          <Link href={prev.path} className="btn btn-ghost">
-            <span aria-hidden>&larr;</span> {prev.title}
+          <Link href={prev.path} className="group rounded-xl border border-border bg-surface/70 p-4 no-underline transition-colors hover:border-lime/40">
+            <span className="block text-xs uppercase tracking-[0.18em] text-muted">
+              <span aria-hidden>&larr;</span> Previous
+            </span>
+            <span className="mt-1 block font-sans text-base font-semibold text-paper group-hover:text-lime">{prev.title}</span>
           </Link>
         ) : (
           <span />
         )}
         {next ? (
-          <Link href={next.path} className="btn btn-ghost">
-            {next.title} <span aria-hidden>&rarr;</span>
+          <Link href={next.path} className="group rounded-xl border border-border bg-surface/70 p-4 text-right no-underline transition-colors hover:border-lime/40">
+            <span className="block text-xs uppercase tracking-[0.18em] text-muted">
+              Next <span aria-hidden>&rarr;</span>
+            </span>
+            <span className="mt-1 block font-sans text-base font-semibold text-paper group-hover:text-lime">{next.title}</span>
           </Link>
         ) : null}
       </nav>

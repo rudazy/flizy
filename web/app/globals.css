@@ -44,25 +44,31 @@ body {
   background-attachment: fixed;
 }
 
-/* The grid sits on its own layer so the fade-out mask applies to the grid only,
-   not to the hero content above it. */
-.hero-grid {
-  position: relative;
-  isolation: isolate;
+/* Home hero: a gold arc behind the phone, the rim of a dark circle, turning
+   slowly so the hero is never a still gradient. */
+.home-arc {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(11, 10, 9, 0) 60%, rgba(224, 184, 74, 0.1) 66%, transparent 72%),
+    conic-gradient(from 200deg, transparent 0deg, rgba(245, 200, 66, 0.55) 40deg, rgba(196, 137, 63, 0.15) 110deg, transparent 160deg);
+  mask-image: radial-gradient(circle, transparent 58%, black 62%, black 64%, transparent 74%);
+  filter: blur(2px);
+  animation: home-arc-turn 26s linear infinite;
 }
 
-.hero-grid::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(224, 184, 74, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(224, 184, 74, 0.04) 1px, transparent 1px);
-  background-size: 56px 56px;
-  background-position: center top;
-  mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+@keyframes home-arc-turn {
+  from {
+    transform: translateY(-50%) rotate(0deg);
+  }
+  to {
+    transform: translateY(-50%) rotate(360deg);
+  }
+}
+
+/* Home closing card: a low gold glow from the lower right. */
+.home-cta {
+  background:
+    radial-gradient(ellipse 60% 90% at 85% 120%, rgba(224, 184, 74, 0.28), transparent 70%),
+    linear-gradient(165deg, #17130c, #0f0d0a);
 }
 
 a {
@@ -476,6 +482,10 @@ textarea {
 
 @media (prefers-reduced-motion: reduce) {
   .scan-orbit {
+    animation: none;
+  }
+
+  .home-arc {
     animation: none;
   }
 

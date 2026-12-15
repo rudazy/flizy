@@ -1,116 +1,79 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { DiscordGlyph, TelegramGlyph, WhatsAppGlyph } from '../components/ExploreIcons';
 import { HeroVideo } from '../components/HeroVideo';
-import { InstallAppButton } from '../components/InstallAppButton';
-import { PayPeople } from '../components/PayPeople';
 import { ResumeChatLink } from '../components/ResumeChatLink';
 import { hasSessionCookie } from '../lib/cookies';
 
 /**
- * Opening page. The video stays beside the headline. The phone row shows how
- * a country code is applied on the site and required in chat.
+ * Opening page: what flizy.app shows before sign up or sign in. The hero has
+ * the wallet drawn in code (an illustration, not live data) over a slow gold
+ * arc; the launch video has its own section, which "See how it works" scrolls
+ * to. The chat cards quote the bots' real replies (lib/engine/plan.js,
+ * lib/commands/render.js), shortened.
+ *
+ * The three chat apps keep their own brand colours on their logos and on the
+ * chat bubbles: an exception to the site's no-blue palette for these
+ * third-party marks only. Everything else stays gold.
  */
 
-const FEATURES = [
-  {
-    t: 'Pay and get paid',
-    d: 'Pay a username, phone number or email; if they are not on Flizy yet, the money waits. Share a pay link with the amount filled in. Turn it on, and people without Flizy can pay it from their own wallet.',
-  },
-  {
-    t: 'Ask, split and collect',
-    d: 'Request money from someone, split a bill into a request each, or collect into a named pot from chat, and see who has paid.',
-  },
-  {
-    t: 'Swap',
-    d: 'Swap the tokens you pay with, from chat or the swap screen. You see the quote before you confirm.',
-  },
-  {
-    t: 'One account',
-    d: 'WhatsApp, Telegram and the site share one wallet, one history and the same limits.',
-  },
+/** Each chat app with its logo (components/ExploreIcons.tsx) and brand colours. */
+const APPS: Array<{ name: string; icon: ReactNode; brand: string; bubble: string }> = [
+  { name: 'WhatsApp', icon: <WhatsAppGlyph />, brand: '#25D366', bubble: '#005C4B' },
+  { name: 'Telegram', icon: <TelegramGlyph />, brand: '#2AABEE', bubble: '#2B7FD4' },
+  { name: 'Discord', icon: <DiscordGlyph />, brand: '#5865F2', bubble: '#5865F2' },
+];
+const app = (name: string) => APPS.find((a) => a.name === name) ?? APPS[0];
+
+const FEATURES: Array<{ t: string; d: string; icon: ReactNode }> = [
+  { t: 'Pay and get paid', d: 'Send and receive crypto with a username, phone number or email.', icon: <WalletIcon /> },
+  { t: 'Ask, split and collect', d: 'Request money, split bills or collect into a shared pot from chat.', icon: <StackIcon /> },
+  { t: 'Swap', d: 'Exchange tokens with a clear quote before you confirm.', icon: <SwapIcon /> },
+  { t: 'One account', d: 'Use the same wallet on WhatsApp, Telegram and the Flizy app.', icon: <StackIcon /> },
 ];
 
-const WHY = [
-  {
-    t: 'No complex setup',
-    d: 'No seed phrase in chat, and no network to pick. Link WhatsApp or Telegram once.',
-  },
-  {
-    t: 'Pay anyone',
-    d: 'A Flizy username, or a phone number or email, even before they join.',
-  },
-  {
-    t: 'Your wallet, your rules',
-    d: 'A raw address works only after you save it on the site with your password, and a new one waits 24 hours.',
-  },
-];
-
-const FUND_STEPS = [
-  {
-    n: '01',
-    t: 'Create your account',
-    d: 'Sign up and verify your email.',
-    href: '/signup',
-  },
-  {
-    n: '02',
-    t: 'Choose a username',
-    d: 'Your @username is how people pay you.',
-    href: '/dashboard/account',
-  },
-  {
-    n: '03',
-    t: 'Claim in one tap',
-    d: 'Open Wallet, then Fund. Claim 100 test dollars (tUSD) a day, and 0.02 test ETH for fees every 72 hours.',
-    href: '/dashboard/wallet?s=fund',
-  },
+const STEPS = [
+  { n: '01', t: 'Create an account', d: 'Sign up and verify your email.', href: '/signup' },
+  { n: '02', t: 'Choose a username', d: 'Your @username is how people pay you.', href: '/dashboard/account' },
+  { n: '03', t: 'Fund your wallet', d: 'Claim test funds (tUSD) and GIWA ETH to try it out.', href: '/dashboard/wallet?s=fund' },
 ];
 
 export default async function HomePage() {
   const signedIn = await hasSessionCookie();
+  const openHref = signedIn ? '/dashboard' : '/signup';
   return (
-    <div className="fade-up space-y-16 md:space-y-24">
+    <div className="fade-up space-y-20 md:space-y-28">
       {signedIn ? <ResumeChatLink /> : null}
 
-      <section className="hero-grid relative -mx-6 grid gap-10 px-6 py-8 md:py-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-center lg:gap-14">
-        <div className="max-w-xl">
-          <p className="text-xs uppercase tracking-[0.22em] text-gold">Simple · Social · On GIWA</p>
-          <h1 className="mt-4 font-sans text-4xl font-semibold tracking-wide text-paper sm:text-5xl md:leading-[1.05] lg:text-5xl xl:text-6xl">
-            Pay anyone
-            <span className="mt-1 block">
-              with a <span className="text-[#f5c842]">phone number</span>.
-            </span>
+      {/* Hero */}
+      <section className="relative grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
+        <div className="relative z-10 max-w-xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-lime/30 bg-surface/80 px-3 py-1.5 text-xs text-paper">
+            <StackIcon className="h-3.5 w-3.5 text-lime" />
+            On GIWA
+          </span>
+          <h1 className="mt-6 font-sans text-[2.6rem] font-bold leading-[1.05] tracking-wide text-paper sm:text-6xl">
+            The social crypto wallet for <span className="text-[#f5c842]">everyone.</span>
           </h1>
-          <p className="mt-6 font-sans text-base leading-relaxed text-paper md:text-lg">
-            Pay and get paid in test dollars or crypto from WhatsApp, Telegram or the Flizy app.
-            If they are not on Flizy yet, the money waits for them. You confirm before anything moves.
+          <p className="mt-6 max-w-md text-base leading-relaxed text-paper/80 md:text-lg">
+            Send, receive and manage crypto through WhatsApp, Telegram and the Flizy app. Simple, fast and built for real people.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            {signedIn ? (
-              <>
-                <Link href="/dashboard" className="btn btn-primary min-h-[44px]">
-                  Open app
-                </Link>
-                <Link href="/how-it-works" className="btn btn-ghost min-h-[44px]">
-                  See how it works
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link href="/signup" className="btn btn-primary min-h-[44px]">
-                  Open app
-                </Link>
-                <Link href="/how-it-works" className="btn btn-ghost min-h-[44px]">
-                  See how it works
-                </Link>
-              </>
-            )}
+            <Link href={openHref} className="btn btn-primary min-h-[48px] gap-2 px-6">
+              Open App
+              <ArrowIcon />
+            </Link>
+            <a href="#see-it" className="btn btn-ghost min-h-[48px] gap-2 px-5">
+              <PlayIcon />
+              See how it works
+            </a>
           </div>
           <p className="mt-5 text-xs leading-relaxed text-muted">
             {signedIn ? (
               'You are signed in. Continue in the app.'
             ) : (
               <>
-                One account. Works on WhatsApp and Telegram. GIWA Sepolia testnet.{' '}
+                GIWA Sepolia testnet: test funds have no real value.{' '}
                 <Link href="/login" className="text-muted underline-offset-4 hover:text-lime">
                   Already have an account?
                 </Link>
@@ -118,133 +81,321 @@ export default async function HomePage() {
             )}
           </p>
         </div>
-        <HeroVideo />
+        <HeroPhone />
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {FEATURES.map((item) => (
-          <div key={item.t} className="card p-5">
-            <h2 className="font-sans text-base tracking-wide text-paper">{item.t}</h2>
+      {/* What it does */}
+      <section id="features" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {FEATURES.map((item, i) => (
+          <div
+            key={item.t}
+            className={`rounded-xl border p-6 ${i === 0 ? 'border-lime/45 bg-[linear-gradient(165deg,#221b0e,#141109)]' : 'border-border bg-surface/70'}`}
+          >
+            <span className="text-lime">{item.icon}</span>
+            <h2 className="mt-5 font-sans text-lg font-semibold tracking-wide text-paper">{item.t}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">{item.d}</p>
           </div>
         ))}
       </section>
 
-      <section className="space-y-6" id="pay">
+      {/* The video */}
+      <section id="see-it" className="scroll-mt-24 space-y-6">
         <div className="max-w-2xl">
-          <p className="text-xs uppercase tracking-[0.18em] text-gold">Pay people, not addresses</p>
-          <h2 className="mt-2 font-sans text-3xl tracking-wide text-paper md:text-4xl">
-            Send to a Flizy username or phone number.
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-muted md:text-base">
-            On the site the country is selected for you. In chat, include the country code.
-            Flizy stores every number the same way.
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">See it in action</p>
+          <h2 className="mt-3 font-sans text-3xl font-bold tracking-wide text-paper md:text-4xl">From a chat message to a payment.</h2>
         </div>
-        <PayPeople />
+        <HeroVideo />
       </section>
 
-      <section className="space-y-6">
+      {/* Where it works */}
+      <section className="grid items-center gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-gold">See it in action</p>
-          <h2 className="mt-2 font-sans text-3xl tracking-wide text-paper">Simple commands.</h2>
-          <p className="mt-2 text-sm text-muted">
-            The same experience on WhatsApp and Telegram. A leading flizy is optional.
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">Works where you chat</p>
+          <h2 className="mt-3 font-sans text-3xl font-bold leading-tight tracking-wide text-paper md:text-4xl">
+            Your wallet, inside your favourite apps.
+          </h2>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-paper/75 md:text-base">
+            Use Flizy on WhatsApp, Telegram or the web. Same account, same balance, everywhere.
           </p>
+          <ul className="mt-6 flex flex-wrap gap-3" aria-label="Where Flizy works">
+            {APPS.map((a) => (
+              <li key={a.name} className="inline-flex min-h-[44px] items-center gap-2.5 rounded-lg border border-border bg-surface px-3 pr-4 text-sm text-paper">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white" style={{ background: a.brand }}>
+                  {a.icon}
+                </span>
+                {a.name}
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="card overflow-hidden">
-          <div className="grid md:grid-cols-2">
-            <div className="border-b border-border p-6 md:border-b-0 md:border-r md:p-8">
-              <div className="space-y-3 font-mono text-sm">
-                <p className="text-muted">You</p>
-                <p className="mono-box text-paper">send 0.01 ETH to @ada</p>
-                <p className="text-muted">Flizy</p>
-                <p className="mono-box text-lime">Transfer plan. Reply CONFIRM</p>
-                <p className="text-muted">You</p>
-                <p className="mono-box text-paper">confirm</p>
-                <p className="text-muted">Flizy</p>
-                <p className="mono-box text-lime">Sent. https://sepolia-explorer.giwa.io/tx/0x…</p>
-              </div>
+        <div className="relative pb-4 pt-8 sm:min-h-[460px]">
+          {/* A glass panel behind the two windows. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-6 bottom-0 top-4 hidden rounded-[28px] border border-lime/20 bg-[linear-gradient(160deg,rgba(224,184,74,0.08),rgba(255,255,255,0.02))] shadow-[0_0_60px_rgba(224,184,74,0.08)] backdrop-blur-sm sm:block"
+          />
+          <div className="relative grid gap-10 sm:absolute sm:inset-0 sm:block">
+            <div className="relative z-10 sm:absolute sm:bottom-2 sm:left-0 sm:w-[53%] sm:-rotate-[3deg]">
+              <ChatWindow
+                app="WhatsApp"
+                name="Flizy"
+                sub="Bot"
+                badge="left"
+                you="send 0.01 ETH to @ada"
+                ticks
+                title="Transfer plan"
+                lines={['Amount:  0.01 ETH', 'To:      @ada']}
+                reply="Reply CONFIRM to send, or CANCEL to stop."
+              />
             </div>
-            <div className="flex flex-col justify-center gap-3 p-6 md:p-8">
-              <p className="font-mono text-sm text-paper">send 0.01 to @ada</p>
-              <p className="text-xs text-muted">A Flizy username</p>
-              <p className="font-mono text-sm text-paper">send 0.01 ETH to +234 708 043 7343</p>
-              <p className="text-xs text-muted">A phone number, country code included, held until they claim</p>
-              <p className="font-mono text-sm text-paper">send 0.01 to ada@email.com</p>
-              <p className="text-xs text-muted">An email, held until they claim</p>
-              <Link href="/docs" className="mt-2 text-sm text-lime no-underline hover:text-gold">
-                Every command
-              </Link>
+            <div className="relative sm:absolute sm:right-0 sm:top-6 sm:w-[51%] sm:rotate-[3deg]">
+              <ChatWindow
+                app="Telegram"
+                name="Flizy Bot"
+                sub="bot"
+                badge="right"
+                you="flizy buy 0.005 flz"
+                title="Swap plan"
+                lines={['You asked for: 0.005 FLZ']}
+                reply="Reply CONFIRM to swap, or CANCEL to stop."
+              />
             </div>
           </div>
         </div>
       </section>
 
-      <section className="space-y-6">
+      {/* Getting started */}
+      <section className="space-y-8">
         <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-gold">Why Flizy</p>
-          <h2 className="mt-2 font-sans text-3xl tracking-wide text-paper">Built for real people.</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-            Flizy brings the wallet to the chats you already use.
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-lime">Get started in minutes</p>
+          <h2 className="mt-3 font-sans text-3xl font-bold tracking-wide text-paper md:text-4xl">From account to first payment.</h2>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {WHY.map((item) => (
-            <div key={item.t} className="card p-5">
-              <h3 className="font-sans text-base tracking-wide text-paper">{item.t}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{item.d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="card space-y-4 p-5 md:p-8">
-        <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-gold">Get test money (GIWA)</p>
-          <h2 className="mt-2 font-sans text-2xl tracking-wide text-paper">Fund your Flizy wallet</h2>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
-            One tap puts 100 test dollars (tUSD) or 0.02 GIWA test ETH straight into your Flizy wallet.
-            No address to copy and no other site.
-          </p>
-        </div>
-        <ol className="grid gap-3 sm:grid-cols-3">
-          {FUND_STEPS.map((step) => (
-            <li key={step.n} className="rounded-md border border-border bg-ink/40 p-4">
-              <p className="font-mono text-[10px] text-lime">{step.n}</p>
-              <h3 className="mt-1 font-sans text-sm tracking-wide text-paper">{step.t}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted">{step.d}</p>
-              <a
+        <ol className="grid gap-4 md:grid-cols-3">
+          {STEPS.map((step) => (
+            <li key={step.n}>
+              <Link
                 href={step.href}
-                className="mt-3 inline-flex min-h-[44px] items-center text-xs text-lime no-underline hover:text-gold"
-                target={step.href.startsWith('http') ? '_blank' : undefined}
-                rel={step.href.startsWith('http') ? 'noreferrer' : undefined}
+                className="flex h-full items-start gap-4 rounded-xl border border-border bg-surface/70 p-5 no-underline transition-colors hover:border-lime/40"
               >
-                Open
-              </a>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-lime/35 bg-[#1c160b] font-sans text-base font-semibold text-lime">
+                  {step.n}
+                </span>
+                <span>
+                  <span className="block font-sans text-base font-semibold tracking-wide text-paper">{step.t}</span>
+                  <span className="mt-1 block text-sm leading-relaxed text-muted">{step.d}</span>
+                </span>
+              </Link>
             </li>
           ))}
         </ol>
-        <Link href="/dashboard/wallet?s=fund" className="btn btn-primary min-h-[44px] w-full no-underline sm:w-auto">
-          Claim test ETH
-        </Link>
       </section>
 
-      <section className="card p-6 md:p-10">
-        <h2 className="font-sans text-2xl tracking-wide text-paper">Ready when you are</h2>
-        <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
-          Create an account, link WhatsApp or Telegram, and try a small test send.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Link href="/signup" className="btn btn-primary min-h-[44px]">
-            Create account
-          </Link>
-          <Link href="/docs" className="btn btn-ghost min-h-[44px]">
-            Open guide
-          </Link>
-          <InstallAppButton />
+      {/* Closing */}
+      <section className="home-cta relative overflow-hidden rounded-2xl border border-lime/30 p-8 md:p-12">
+        <div className="relative z-10 flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 className="font-sans text-3xl font-bold tracking-wide text-paper md:text-4xl">Ready when you are.</h2>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-paper/75 md:text-base">
+              Create an account, link your messaging app and try a small test send today.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href={openHref} className="btn btn-primary min-h-[48px] gap-2 px-6">
+              {signedIn ? 'Open App' : 'Create account'}
+              <ArrowIcon />
+            </Link>
+            <Link href="/how-it-works" className="btn btn-ghost min-h-[48px] gap-2 px-5">
+              <BookIcon />
+              Open guide
+            </Link>
+          </div>
         </div>
       </section>
     </div>
+  );
+}
+
+/** The wallet on a phone, drawn in code: an illustration with test amounts, not anyone's data. */
+function HeroPhone() {
+  return (
+    <div className="relative mx-auto flex w-full max-w-[420px] justify-center overflow-hidden py-10 lg:max-w-none">
+      <div className="home-arc pointer-events-none absolute inset-x-0 top-1/2 mx-auto h-[460px] w-[460px] -translate-y-1/2 rounded-full" aria-hidden />
+      <figure className="relative z-10 m-0 w-[270px] rotate-[4deg] rounded-[2.6rem] border border-[#3a3226] bg-[#0d0c0a] p-3 shadow-[0_40px_90px_rgba(0,0,0,0.6)] sm:w-[300px]">
+        <figcaption className="sr-only">An illustration of the Flizy wallet: a test balance with Send, Receive, Swap and More.</figcaption>
+        <div className="overflow-hidden rounded-[2.1rem] bg-[linear-gradient(180deg,#14120f,#0b0a09)] px-4 pb-6 pt-3" aria-hidden>
+          <div className="flex items-center justify-between px-2 text-[10px] font-semibold text-paper">
+            <span>9:41</span>
+            <span className="h-4 w-20 rounded-full bg-black" />
+            <span className="tracking-widest">...</span>
+          </div>
+          <div className="mt-4 flex items-center justify-between">
+            <span className="flex items-center gap-2 font-sans text-sm font-semibold text-paper">
+              <Logo small />
+              Flizy
+            </span>
+            <span className="h-7 w-7 rounded-md border border-lime/40" />
+          </div>
+          <div className="mt-4 rounded-2xl border border-border bg-surface px-4 py-5 text-center">
+            <p className="text-[11px] text-muted">Total Balance</p>
+            <p className="mt-1 font-sans text-3xl font-bold text-paper">$100.00</p>
+            <p className="text-[11px] text-muted">(tUSD)</p>
+          </div>
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            {['Send', 'Receive', 'Swap', 'More'].map((a) => (
+              <div key={a} className="flex flex-col items-center gap-1 rounded-xl border border-border bg-surface py-2.5">
+                <span className="h-3.5 w-3.5 rounded-sm border-2 border-lime" />
+                <span className="text-[9px] text-paper">{a}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 divide-y divide-border rounded-2xl border border-border bg-surface">
+            {[
+              ['tUSD', 'Test Dollar', '100.00'],
+              ['GIWA ETH', 'Test ETH', '0.02'],
+            ].map(([sym, name, amt]) => (
+              <div key={sym} className="flex items-center justify-between px-3 py-2.5">
+                <span className="flex items-center gap-2">
+                  <span className="h-6 w-6 rounded-full bg-[radial-gradient(circle_at_35%_30%,#f5d77a,#b8862f)]" />
+                  <span>
+                    <span className="block text-[11px] font-semibold text-paper">{sym}</span>
+                    <span className="block text-[9px] text-muted">{name}</span>
+                  </span>
+                </span>
+                <span className="text-[11px] font-semibold text-paper">{amt}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </figure>
+    </div>
+  );
+}
+
+/** A chat window quoting what the bot replies (shortened), in the app's colours. */
+function ChatWindow({
+  app: appName,
+  name,
+  sub,
+  badge,
+  you,
+  ticks = false,
+  title,
+  lines,
+  reply,
+}: {
+  app: string;
+  name: string;
+  sub: string;
+  badge: 'left' | 'right';
+  you: string;
+  ticks?: boolean;
+  title: string;
+  lines: string[];
+  reply: string;
+}) {
+  const a = app(appName);
+  return (
+    <figure className="relative m-0 rounded-2xl border border-white/10 bg-[linear-gradient(170deg,#1b1a18,#111110)] shadow-[0_30px_70px_rgba(0,0,0,0.55)]">
+      <span
+        aria-hidden
+        className={`absolute -top-5 flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-[0_12px_28px_rgba(0,0,0,0.5)] ${badge === 'left' ? '-left-3' : '-right-3'}`}
+        style={{ background: a.brand }}
+      >
+        {a.icon}
+      </span>
+      <figcaption className={`flex items-center gap-3 border-b border-white/10 py-3 pr-4 ${badge === 'left' ? 'pl-11' : 'pl-4'}`}>
+        <span aria-hidden className="text-paper/70">
+          &larr;
+        </span>
+        <Logo small />
+        <span>
+          <span className="block font-sans text-sm font-semibold text-paper">{name}</span>
+          <span className="block text-[11px] text-muted">{sub}</span>
+        </span>
+        <span className="sr-only">On {appName}</span>
+      </figcaption>
+      <div className="space-y-3 p-4 font-sans text-[13px] leading-relaxed">
+        <div className="ml-auto w-fit max-w-[92%] rounded-xl rounded-br-sm px-3 py-2 text-white" style={{ background: a.bubble }}>
+          <p className="m-0 font-mono text-[12px]">{you}</p>
+          <p className="m-0 mt-0.5 text-right text-[10px] text-white/70">
+            10:24{ticks ? <span aria-hidden className="ml-1 text-[#53BDEB]">&#10003;&#10003;</span> : null}
+          </p>
+        </div>
+        <div className="w-fit max-w-[95%] rounded-xl rounded-bl-sm bg-[#262523] px-3 py-2 text-paper">
+          <p className="m-0 font-semibold">{title}</p>
+          {lines.map((l) => (
+            <p key={l} className="m-0 whitespace-pre font-mono text-[12px] text-paper/85">
+              {l}
+            </p>
+          ))}
+          <p className="m-0 mt-2 text-paper/85">{reply}</p>
+          <p className="m-0 mt-0.5 text-right text-[10px] text-muted">10:24</p>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+function Logo({ small = false }: { small?: boolean }) {
+  return (
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-md border border-lime/50 bg-surface font-sans font-bold text-lime ${small ? 'h-7 w-7 text-xs' : 'h-9 w-9 text-base'}`}
+      aria-hidden
+    >
+      F.
+    </span>
+  );
+}
+
+const svg = 'fill-none stroke-current';
+
+function WalletIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className={`h-7 w-7 ${svg}`} strokeWidth="1.6" aria-hidden>
+      <rect x="3" y="6" width="18" height="13" rx="2.5" />
+      <path d="M3 9.5h18M16 14h2" />
+    </svg>
+  );
+}
+
+function StackIcon({ className = 'h-7 w-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`${className} ${svg}`} strokeWidth="1.6" aria-hidden>
+      <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 12 9 5 9-5M3 16l9 5 9-5" />
+    </svg>
+  );
+}
+
+function SwapIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className={`h-7 w-7 ${svg}`} strokeWidth="1.6" aria-hidden>
+      <path d="M4 8h14l-3-3M20 16H6l3 3" />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className={`h-4 w-4 ${svg}`} strokeWidth="2" aria-hidden>
+      <path d="M5 12h14m-5-5 5 5-5 5" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className={`h-5 w-5 ${svg}`} strokeWidth="1.6" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m10 8.5 5 3.5-5 3.5v-7Z" />
+    </svg>
+  );
+}
+
+function BookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className={`h-5 w-5 ${svg}`} strokeWidth="1.6" aria-hidden>
+      <path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5m0-13c2-1.5 5-2 8-1.5v13c-3-.5-6 0-8 1.5m0-13v13" />
+    </svg>
   );
 }

@@ -252,9 +252,10 @@ const PROBLEM_KEY: Record<ProfileProblem, MessageKey> = {
 /**
  * The business profile customers see: name, category, description, contact
  * and logo, saved to /api/account/business (PATCH) and
- * /api/account/business/logo. Country comes from Account > Country. Shown
- * only while Business is on. The profile is never labelled verified: Flizy
- * does not check business details yet.
+ * /api/account/business/logo. Country comes from Account > Country: the one
+ * chosen there is shown, with a link to change it, or to set one when there is
+ * none. Shown only while Business is on. The profile is never labelled
+ * verified: Flizy does not check business details yet.
  */
 function BusinessProfileCard({ initial }: { initial: BusinessProfile }) {
   const { t, locale } = useLocale();
@@ -328,82 +329,128 @@ function BusinessProfileCard({ initial }: { initial: BusinessProfile }) {
     }
   }
 
+  const field = 'input !rounded-[10px] !border-chrome-line !bg-[#131210] focus:!border-sun/60';
+  const label = 'grid gap-2 text-sm font-semibold text-paper';
   return (
-    <div className={`${CARD} grid gap-4 p-4`}>
-      <div>
-        <h3 className="m-0 font-sans text-lg font-semibold tracking-wide text-paper">{t('business.profile.title')}</h3>
-        <p className="m-0 mt-1 text-[13px] leading-relaxed text-[#bdb6ab]">{t('business.profile.intro')}</p>
-        <p className="m-0 mt-1 text-xs text-muted">{t('business.profile.unverified')}</p>
+    <div className="overflow-hidden rounded-[16px] border border-chrome-line bg-[linear-gradient(170deg,#15130e,#0d0c0a)]">
+      <div className="flex items-start gap-4 border-b border-chrome-line p-5">
+        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] border border-sun/40 bg-[#211b0c] text-sun">
+          <StoreIcon size={24} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="m-0 font-sans text-lg font-semibold tracking-wide text-paper sm:text-xl">{t('business.profile.title')}</h3>
+          <p className="m-0 mt-1 text-[13px] leading-relaxed text-[#bdb6ab]">{t('business.profile.intro')}</p>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sun/40 bg-[#211b0c] px-3 py-1 text-xs text-paper">
+          <span aria-hidden className="h-2 w-2 rounded-full bg-sun" />
+          {t('business.profile.notVerified')}
+        </span>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-sun/30 bg-[#100e08] text-sun">
-          {logoUrl ? <img src={logoUrl} alt={t('business.profile.logoAlt')} className="h-full w-full object-cover" /> : <StoreIcon size={28} />}
-        </div>
-        <div className="grid min-w-0 gap-2">
-          <span className="text-sm text-paper">{t('business.profile.logo')}</span>
-          <span className="text-xs text-muted">{t('business.profile.logoNote')}</span>
-          <div className="flex flex-wrap gap-2">
-            <label className={`btn btn-ghost cursor-pointer !px-3 !py-1.5 text-xs ${busy ? 'pointer-events-none opacity-60' : ''}`}>
-              {logoUrl ? t('business.profile.logoReplace') : t('business.profile.logoUpload')}
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/webp,image/jpeg,image/png"
-                className="sr-only"
-                disabled={Boolean(busy)}
-                onChange={(e) => void sendLogo(e.target.files?.[0] || null)}
-              />
-            </label>
+      <div className="grid gap-5 p-5">
+        <p className="m-0 -mt-1 text-xs text-muted">{t('business.profile.unverified')}</p>
+
+        <div className="flex items-center gap-4">
+          <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-dashed border-[#4a4234] bg-[#131210] text-muted">
             {logoUrl ? (
-              <button type="button" className="btn btn-ghost !px-3 !py-1.5 text-xs" disabled={Boolean(busy)} onClick={() => void sendLogo(null)}>
-                {t('business.profile.logoRemove')}
-              </button>
-            ) : null}
+              <img src={logoUrl} alt={t('business.profile.logoAlt')} className="h-full w-full object-cover" />
+            ) : (
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+                <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                <circle cx="9" cy="10" r="1.8" />
+                <path d="m4 18 5-5 3.5 3.5L15 14l5 4.5" />
+              </svg>
+            )}
+          </div>
+          <div className="grid min-w-0 gap-1.5">
+            <span className="text-sm font-semibold text-paper">{t('business.profile.logo')}</span>
+            <span className="text-xs text-muted">{t('business.profile.logoNote')}</span>
+            <div className="mt-1 flex flex-wrap gap-2">
+              <label
+                className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-[10px] border border-sun/70 bg-[#1c170b] px-4 text-sm font-semibold text-sun transition-colors hover:bg-[#2a2210] ${busy ? 'pointer-events-none opacity-60' : ''}`}
+              >
+                {logoUrl ? t('business.profile.logoReplace') : t('business.profile.logoUpload')}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/webp,image/jpeg,image/png"
+                  className="sr-only"
+                  disabled={Boolean(busy)}
+                  onChange={(e) => void sendLogo(e.target.files?.[0] || null)}
+                />
+              </label>
+              {logoUrl ? (
+                <button type="button" className="btn btn-ghost min-h-[44px] !px-4 text-sm" disabled={Boolean(busy)} onClick={() => void sendLogo(null)}>
+                  {t('business.profile.logoRemove')}
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
-      </div>
 
-      <label className="grid gap-1.5 text-sm text-paper">
-        {t('business.profile.name')}
-        <input className="input" value={name} maxLength={NAME_MAX} placeholder={t('business.profile.namePh')} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label className="grid gap-1.5 text-sm text-paper">
-        {t('business.profile.category')}
-        <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">{t('business.profile.categoryNone')}</option>
-          {BUSINESS_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {t(`business.category.${c}` as MessageKey)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm text-paper">
-        {t('business.profile.description')}
-        <textarea
-          className="input min-h-[72px]"
-          value={description}
-          maxLength={DESCRIPTION_MAX}
-          placeholder={t('business.profile.descriptionPh')}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </label>
-      <label className="grid gap-1.5 text-sm text-paper">
-        {t('business.profile.contact')}
-        <input className="input" value={contact} maxLength={CONTACT_MAX} placeholder={t('business.profile.contactPh')} onChange={(e) => setContact(e.target.value)} />
-        <span className="text-xs text-muted">{t('business.profile.contactNote')}</span>
-      </label>
-      <div className="grid gap-1 text-sm">
-        <span className="text-paper">{t('business.profile.country')}</span>
-        <span className="text-[#bdb6ab]">{initial.country ? countryName(initial.country, locale) : t('business.profile.countryNone')}</span>
-        <span className="text-xs text-muted">{t('business.profile.countryNote')}</span>
-      </div>
+        <label className={label}>
+          {t('business.profile.name')}
+          <input className={field} value={name} maxLength={NAME_MAX} placeholder={t('business.profile.namePh')} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className={label}>
+          {t('business.profile.category')}
+          <select className={`${field} ${category ? '' : '!border-sun/50'}`} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">{t('business.profile.categoryNone')}</option>
+            {BUSINESS_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {t(`business.category.${c}` as MessageKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={label}>
+          {t('business.profile.description')}
+          <textarea
+            className={`${field} min-h-[88px]`}
+            value={description}
+            maxLength={DESCRIPTION_MAX}
+            placeholder={t('business.profile.descriptionPh')}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          <span className="-mt-1 text-right text-xs font-normal text-muted" aria-live="polite">
+            {description.length}/{DESCRIPTION_MAX}
+          </span>
+        </label>
+        <label className={label}>
+          {t('business.profile.contact')}
+          <input className={field} value={contact} maxLength={CONTACT_MAX} placeholder={t('business.profile.contactPh')} onChange={(e) => setContact(e.target.value)} />
+          <span className="text-xs font-normal text-muted">{t('business.profile.contactNote')}</span>
+        </label>
 
-      {note ? <div className={`alert text-sm ${note.ok ? 'alert-ok' : 'alert-error'}`}>{note.text}</div> : null}
-      <button type="button" className="btn btn-primary w-full" disabled={Boolean(busy)} onClick={() => void save()}>
-        {busy === 'save' ? t('business.profile.saving') : t('business.profile.save')}
-      </button>
+        <div className="grid gap-2 text-sm">
+          <span className="font-semibold text-paper">{t('business.profile.country')}</span>
+          {initial.country ? (
+            <div className="flex min-h-[48px] items-center gap-3 rounded-[10px] border border-chrome-line bg-[#131210] px-3">
+              <span className="rounded-md border border-sun/40 bg-[#211b0c] px-2 py-0.5 font-mono text-xs font-semibold text-sun">{initial.country}</span>
+              <span className="min-w-0 flex-1 truncate text-paper">{countryName(initial.country, locale)}</span>
+              <a href="/dashboard/account?s=country" className="shrink-0 text-xs font-semibold text-sun no-underline hover:underline">
+                {t('business.profile.countryChange')}
+              </a>
+            </div>
+          ) : (
+            <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-3 rounded-[10px] border border-dashed border-sun/40 bg-[#131210] px-3 py-2">
+              <span className="text-[#bdb6ab]">{t('business.profile.countryNone')}</span>
+              <a
+                href="/dashboard/account?s=country"
+                className="inline-flex min-h-[40px] items-center rounded-[10px] border border-sun/70 bg-[#1c170b] px-4 text-xs font-semibold text-sun no-underline hover:bg-[#2a2210]"
+              >
+                {t('business.profile.countrySet')}
+              </a>
+            </div>
+          )}
+          <span className="text-xs text-muted">{t('business.profile.countryNote')}</span>
+        </div>
+
+        {note ? <div className={`alert text-sm ${note.ok ? 'alert-ok' : 'alert-error'}`}>{note.text}</div> : null}
+        <button type="button" className="btn btn-primary min-h-[52px] w-full !rounded-[12px] text-base" disabled={Boolean(busy)} onClick={() => void save()}>
+          {busy === 'save' ? t('business.profile.saving') : t('business.profile.save')}
+        </button>
+      </div>
     </div>
   );
 }

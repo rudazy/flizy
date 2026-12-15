@@ -214,7 +214,8 @@ describe('hidden stays hidden', () => {
 
   it('the homepage and llms.txt lead with payments, then swap, and name no paused feature', () => {
     const home = read('web/app/page.tsx');
-    const features = home.slice(home.indexOf('const FEATURES = ['), home.indexOf('const WHY = ['));
+    const features = home.slice(home.indexOf('const FEATURES'), home.indexOf('const STEPS = ['));
+    assert.ok(features.length > 0, 'the feature list is where the test looks');
     assert.ok(features.indexOf("t: 'Pay and get paid'") < features.indexOf("t: 'Swap'"));
     assert.doesNotMatch(features, /NFT|Mint|task/i);
     const llms = read('web/public/llms.txt');

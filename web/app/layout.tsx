@@ -120,8 +120,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const askConsent =
     analyticsConfigured() && readConsent((await cookies()).get(CONSENT_COOKIE)?.value) === null;
 
+  // suppressHydrationWarning on <html> and <body> only: browser extensions
+  // (Grammarly, and others) add attributes to these two tags before React
+  // loads. It covers their attributes and nothing inside them, so a real
+  // mismatch in the page is still reported.
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         {/*
           Inline and parser-blocking. The listener has to exist before
@@ -130,7 +134,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         */}
         <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_JS }} />
       </head>
-      <body className="page-shell font-mono antialiased">
+      <body className="page-shell font-mono antialiased" suppressHydrationWarning>
         <JsonLd />
         {/*
           The tags read useSearchParams, because a claim token can ride in the

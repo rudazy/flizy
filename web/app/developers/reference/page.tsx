@@ -20,6 +20,20 @@ export function generateMetadata(): Metadata {
 const SCHEMA_NAMES = new Set(schemas(OPENAPI).map((s) => s.name));
 const objectId = (name: string) => `object-${slugify(name)}`;
 
+/** An HTTP method as a badge. */
+function Method({ method }: { method: string }) {
+  const solid = method.toUpperCase() !== 'GET';
+  return (
+    <span
+      className={`inline-flex min-w-[3.5rem] justify-center rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${
+        solid ? 'bg-lime text-[#1a140c]' : 'border border-lime/45 text-lime'
+      }`}
+    >
+      {method}
+    </span>
+  );
+}
+
 /** Text from the spec, with its `code` and links. */
 function Prose({ text }: { text: string }) {
   return text ? <DocInline nodes={parseInline(text, SLUGS)} /> : null;
@@ -47,12 +61,12 @@ function TypeName({ type }: { type: string }) {
 
 function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-[8px] border border-border">
+    <div className="overflow-x-auto rounded-xl border border-border bg-surface/40">
       <table className="w-full text-left text-sm">
         <thead>
-          <tr className="border-b border-border bg-surface text-xs uppercase tracking-wide text-muted">
+          <tr className="border-b border-border bg-[#17130c] text-[11px] uppercase tracking-[0.16em] text-lime">
             {head.map((h) => (
-              <th key={h} className="px-3 py-2 font-normal">
+              <th key={h} className="px-4 py-3 font-semibold">
                 {h}
               </th>
             ))}
@@ -64,7 +78,7 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
   );
 }
 
-const cell = 'border-b border-border px-3 py-2.5 align-top';
+const cell = 'border-b border-border px-4 py-3 align-top';
 
 export default function ReferencePage() {
   const ops = operations(OPENAPI);
@@ -75,8 +89,8 @@ export default function ReferencePage() {
   return (
     <DevDocArticle title={REFERENCE.title} description={REFERENCE.description} path={REFERENCE.path}>
       <p className="m-0">
-        Base URL <code className="rounded-[4px] bg-surface px-1.5 py-0.5 font-mono text-[0.9em] text-paper">{base}</code>. Every call
-        needs a key in the <code className="rounded-[4px] bg-surface px-1.5 py-0.5 font-mono text-[0.9em] text-paper">Authorization</code>{' '}
+        Base URL <code className="rounded-md border border-border bg-[#1a1610] px-1.5 py-0.5 font-mono text-[0.88em] text-[#f2d58a]">{base}</code>. Every call
+        needs a key in the <code className="rounded-md border border-border bg-[#1a1610] px-1.5 py-0.5 font-mono text-[0.88em] text-[#f2d58a]">Authorization</code>{' '}
         header (<Link href="/developers/authentication" className="text-paper underline decoration-border underline-offset-2 hover:text-lime">Authentication</Link>).
         The OpenAPI document is at{' '}
         <a href="/developers/openapi.json" className="text-paper underline decoration-border underline-offset-2 hover:text-lime">
@@ -85,13 +99,13 @@ export default function ReferencePage() {
         .
       </p>
 
-      <nav aria-label="Endpoints" className="rounded-[8px] border border-border p-4">
-        <ul className="m-0 list-none space-y-1.5 p-0 font-mono text-xs">
+      <nav aria-label="Endpoints" className="rounded-xl border border-border bg-surface/70 p-4 sm:p-5">
+        <ul className="m-0 grid list-none gap-1.5 p-0 font-mono text-xs md:grid-cols-2">
           {ops.map((o) => (
             <li key={o.id}>
-              <a href={`#${o.id}`} className="no-underline hover:text-lime">
-                <span className="inline-block w-12 text-gold">{o.method}</span>
-                <span className="text-paper">{o.path}</span>
+              <a href={`#${o.id}`} className="flex items-center gap-3 rounded-lg px-2 py-1.5 no-underline transition-colors hover:bg-ink/60">
+                <Method method={o.method} />
+                <span className="break-all text-paper">{o.path}</span>
               </a>
             </li>
           ))}
@@ -101,16 +115,16 @@ export default function ReferencePage() {
       {tags.map((t) => (
         <section key={t.name} className="space-y-10">
           <div>
-            <h2 id={slugify(t.name)} className="m-0 scroll-mt-24 pt-4 font-sans text-xl tracking-wide text-paper">
+            <h2 id={slugify(t.name)} className="m-0 flex scroll-mt-24 items-center gap-3 border-t border-border pt-8 font-sans text-2xl font-bold tracking-wide text-paper before:h-6 before:w-1 before:shrink-0 before:rounded-full before:bg-lime before:content-['']">
               {t.name}
             </h2>
             {t.description ? <p className="m-0 mt-2">{t.description}</p> : null}
           </div>
           {t.ops.map((o) => (
-            <section key={o.id} id={o.id} className="scroll-mt-24 space-y-4">
-              <h3 className="m-0 font-sans text-base tracking-wide text-lime">{o.summary}</h3>
-              <p className="m-0 break-all font-mono text-sm">
-                <span className="mr-2 text-gold">{o.method}</span>
+            <section key={o.id} id={o.id} className="scroll-mt-24 space-y-4 rounded-xl border border-border bg-surface/50 p-5 sm:p-6">
+              <h3 className="m-0 font-sans text-lg font-semibold tracking-wide text-lime">{o.summary}</h3>
+              <p className="m-0 flex flex-wrap items-center gap-3 break-all rounded-lg border border-border bg-[#0f0d0a] px-3 py-2 font-mono text-sm">
+                <Method method={o.method} />
                 <span className="text-paper">{o.path}</span>
               </p>
               <p className="m-0">
@@ -137,11 +151,11 @@ export default function ReferencePage() {
               ) : null}
               {o.body ? (
                 <div className="space-y-2">
-                  <p className="m-0 text-xs uppercase tracking-wide text-muted">
+                  <p className="m-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-lime">
                     Request body {o.body.schema ? <TypeName type={o.body.schema} /> : null}
                   </p>
                   {o.body.example ? (
-                    <pre className="m-0 overflow-x-auto rounded-[8px] border border-border bg-surface p-4 font-mono text-[12.5px] leading-relaxed text-paper">
+                    <pre className="m-0 overflow-x-auto rounded-xl border border-border bg-[#0f0d0a] p-5 font-mono text-[12.5px] leading-relaxed text-paper">
                       <code>{JSON.stringify(o.body.example, null, 2)}</code>
                     </pre>
                   ) : null}
@@ -164,12 +178,12 @@ export default function ReferencePage() {
       ))}
 
       <section className="space-y-8">
-        <h2 id="objects" className="m-0 scroll-mt-24 pt-4 font-sans text-xl tracking-wide text-paper">
+        <h2 id="objects" className="m-0 flex scroll-mt-24 items-center gap-3 border-t border-border pt-8 font-sans text-2xl font-bold tracking-wide text-paper before:h-6 before:w-1 before:shrink-0 before:rounded-full before:bg-lime before:content-['']">
           Objects
         </h2>
         {objects.map((s) => (
-          <section key={s.name} id={objectId(s.name)} className="scroll-mt-24 space-y-3">
-            <h3 className="m-0 font-mono text-base text-lime">{s.name}</h3>
+          <section key={s.name} id={objectId(s.name)} className="scroll-mt-24 space-y-3 rounded-xl border border-border bg-surface/50 p-5 sm:p-6">
+            <h3 className="m-0 font-mono text-lg font-semibold text-lime">{s.name}</h3>
             {s.description ? (
               <p className="m-0">
                 <Prose text={s.description} />

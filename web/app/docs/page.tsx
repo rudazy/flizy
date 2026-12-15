@@ -272,7 +272,7 @@ export default function DocsPage() {
   const origin = siteOrigin();
 
   return (
-    <article className="fade-up mx-auto max-w-3xl space-y-12">
+    <article className="fade-up mx-auto max-w-4xl space-y-14">
       <StructuredData
         data={breadcrumbJsonLd(origin, [
           { name: 'Home', path: '/' },
@@ -294,29 +294,30 @@ export default function DocsPage() {
         </ol>
       </nav>
 
-      <div>
-        <p className="text-xs uppercase tracking-[0.18em] text-gold">Docs</p>
-        <h1 className="mt-3 font-sans text-3xl tracking-wide text-paper md:text-4xl">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-[linear-gradient(165deg,#17130c,#0d0c0a)] p-6 sm:p-10">
+        <div className="home-arc pointer-events-none absolute -right-40 top-1/2 h-[420px] w-[420px] -translate-y-1/2 rounded-full opacity-70" aria-hidden />
+        <p className="relative text-xs font-semibold uppercase tracking-[0.22em] text-lime">Docs</p>
+        <h1 className="relative mt-4 font-sans text-4xl font-bold tracking-wide text-paper md:text-5xl">
           Security &amp; full commands
         </h1>
-        <p className="mt-4 text-base leading-relaxed text-muted">
+        <p className="relative mt-4 max-w-2xl text-base leading-relaxed text-paper/75">
           Flizy makes sending money feel like sending a message. Chat is the everyday surface;
           this page is the full context when you want every command.
         </p>
       </div>
 
       {/* Security */}
-      <section className="space-y-4">
-        <h2 className="font-sans text-xl tracking-wide text-paper">Why trusted people</h2>
+      <section className="space-y-5">
+        <h2 className="flex items-center gap-3 font-sans text-2xl font-bold tracking-wide text-paper sm:text-3xl before:h-6 before:w-1 before:shrink-0 before:rounded-full before:bg-lime before:content-['']">Why trusted people</h2>
         <p className="text-base leading-relaxed text-muted">
           Raw wallet addresses only work once you&apos;ve saved them on the site with your password,
           and a new one waits 24 hours before it can receive. In chat, add wallet gives you a
           link, and you finish on the site with your password. A leading flizy still works.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="card p-5">
-            <h3 className="font-sans text-base text-lime">On the site</h3>
-            <ul className="mt-3 space-y-2 text-sm text-muted">
+          <div className="rounded-xl border border-lime/40 bg-[linear-gradient(165deg,#221b0e,#141109)] p-6">
+            <h3 className="font-sans text-lg font-semibold text-lime">On the site</h3>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted marker:text-lime">
               <li>Add or remove trusted people</li>
               <li>Set unlock PIN and daily limits</li>
               <li>Link chat apps and platforms (e.g. GitHub)</li>
@@ -324,9 +325,9 @@ export default function DocsPage() {
               <li>See balance, history, pending claims</li>
             </ul>
           </div>
-          <div className="card p-5">
-            <h3 className="font-sans text-base text-gold">On WhatsApp or Telegram</h3>
-            <ul className="mt-3 space-y-2 text-sm text-muted">
+          <div className="rounded-xl border border-border bg-surface/70 p-6">
+            <h3 className="font-sans text-lg font-semibold text-gold">On WhatsApp or Telegram</h3>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted marker:text-gold">
               <li>Send, request, claim, pay</li>
               <li>Confirm or cancel a plan</li>
               <li>Check balance and history</li>
@@ -341,8 +342,8 @@ export default function DocsPage() {
         </p>
       </section>
 
-      <section id="invites" className="space-y-4">
-        <h2 className="font-sans text-xl tracking-wide text-paper">Invites</h2>
+      <section id="invites" className="scroll-mt-24 space-y-4 rounded-2xl border border-border bg-surface/50 p-6 sm:p-8">
+        <h2 className="flex items-center gap-3 font-sans text-2xl font-bold tracking-wide text-paper sm:text-3xl before:h-6 before:w-1 before:shrink-0 before:rounded-full before:bg-lime before:content-['']">Invites</h2>
         <p className="text-base leading-relaxed text-muted">
           Every account with a username gets a personal invite link on Home:
           <span className="text-paper"> flizy.app/i/yourname</span>. Copy it and share it.
@@ -354,11 +355,23 @@ export default function DocsPage() {
           link) and Credit. Invite on Home is only the link. Credit goes up by one only after
           they finish all of these:
         </p>
-        <ul className="list-disc space-y-2 pl-5 text-sm text-muted">
-          <li>Signed up through your invite link (or a claim you sent with invite attached)</li>
-          <li>Verified their email and set a Flizy username</li>
-          <li>Bound a verified phone on WhatsApp or Telegram</li>
-          <li>Completed any confirmed Flizy tx (claim, send, buy, swap, add or remove liquidity)</li>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          <li className="flex items-start gap-3 rounded-lg border border-border bg-ink/50 p-3 text-sm text-muted">
+            <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-lime/50 text-[11px] text-lime">&#10003;</span>
+            Signed up through your invite link (or a claim you sent with invite attached)
+          </li>
+          <li className="flex items-start gap-3 rounded-lg border border-border bg-ink/50 p-3 text-sm text-muted">
+            <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-lime/50 text-[11px] text-lime">&#10003;</span>
+            Verified their email and set a Flizy username
+          </li>
+          <li className="flex items-start gap-3 rounded-lg border border-border bg-ink/50 p-3 text-sm text-muted">
+            <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-lime/50 text-[11px] text-lime">&#10003;</span>
+            Bound a verified phone on WhatsApp or Telegram
+          </li>
+          <li className="flex items-start gap-3 rounded-lg border border-border bg-ink/50 p-3 text-sm text-muted">
+            <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-lime/50 text-[11px] text-lime">&#10003;</span>
+            Completed any confirmed Flizy tx (claim, send, buy, swap, add or remove liquidity)
+          </li>
         </ul>
         <p className="text-base leading-relaxed text-muted">
           Only a failed on-chain receipt is ignored. One phone can only produce one credit,
@@ -382,8 +395,8 @@ export default function DocsPage() {
       {/* Commands */}
       <section className="space-y-8">
         <div>
-          <h2 className="font-sans text-xl tracking-wide text-paper">All chat commands</h2>
-          <p className="mt-2 text-sm text-muted">
+          <h2 className="flex items-center gap-3 font-sans text-2xl font-bold tracking-wide text-paper sm:text-3xl before:h-6 before:w-1 before:shrink-0 before:rounded-full before:bg-lime before:content-['']">All chat commands</h2>
+          <p className="mt-3 text-sm text-muted">
             WhatsApp: type the command. A leading flizy still works. Telegram: use a slash
             or the same words. Type <span className="text-paper">help</span> or{' '}
             <span className="text-paper">
@@ -393,28 +406,32 @@ export default function DocsPage() {
         </div>
 
         {CMD_GROUPS.map((group) => (
-          <div key={group.title} className="space-y-3">
+          <div key={group.title} className="space-y-4 rounded-2xl border border-border bg-surface/50 p-5 sm:p-6">
             <div>
-              <h3 className="font-sans text-base tracking-wide text-lime">{group.title}</h3>
-              <p className="mt-1 text-xs text-muted">{group.blurb}</p>
+              <h3 className="font-sans text-lg font-semibold tracking-wide text-lime">{group.title}</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted sm:text-sm">{group.blurb}</p>
             </div>
-            <div className="overflow-x-auto rounded border border-border">
+            <div className="overflow-x-auto rounded-xl border border-border bg-ink/40">
               <table className="w-full min-w-[36rem] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-surface text-xs uppercase tracking-wide text-muted">
-                    <th className="px-3 py-2 font-normal">WhatsApp</th>
-                    <th className="px-3 py-2 font-normal">Telegram</th>
-                    <th className="px-3 py-2 font-normal">What it does</th>
+                  <tr className="border-b border-border bg-[#17130c] text-[11px] uppercase tracking-[0.16em] text-lime">
+                    <th className="px-4 py-3 font-semibold">WhatsApp</th>
+                    <th className="px-4 py-3 font-semibold">Telegram</th>
+                    <th className="px-4 py-3 font-semibold">What it does</th>
                   </tr>
                 </thead>
                 <tbody>
                   {group.rows.filter((row) => !row.feature || featureOn(row.feature)).map((row) => (
-                    <tr key={row.wa} className="border-b border-border last:border-0">
-                      <td className="px-3 py-2.5 font-mono text-xs text-paper">{row.wa}</td>
-                      <td className="px-3 py-2.5 font-mono text-xs text-paper">
-                        <TgCommand command={row.tg} />
+                    <tr key={row.wa} className="border-b border-border align-top transition-colors last:border-0 hover:bg-surface/60">
+                      <td className="px-4 py-3">
+                        <code className="inline-block rounded-md border border-lime/30 bg-[#2a2210] px-2 py-1 font-mono text-xs leading-relaxed text-paper">{row.wa}</code>
                       </td>
-                      <td className="px-3 py-2.5 text-muted">{row.meaning}</td>
+                      <td className="px-4 py-3">
+                        <code className="inline-block rounded-md border border-border bg-surface px-2 py-1 font-mono text-xs leading-relaxed text-paper">
+                          <TgCommand command={row.tg} />
+                        </code>
+                      </td>
+                      <td className="px-4 py-3 text-muted">{row.meaning}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -424,25 +441,32 @@ export default function DocsPage() {
         ))}
       </section>
 
-      <section className="card space-y-3 p-5">
-        <h2 className="font-sans text-base text-paper">Setup in three steps</h2>
-        <ol className="list-decimal space-y-2 pl-5 text-sm text-muted">
-          <li>Create an account and set your @username on the site</li>
-          <li>Add trusted people, unlock PIN, link WhatsApp or Telegram (and GitHub if you want claims)</li>
-          <li>
-            In chat: send → confirm. Full fund steps live under Wallet → Fund on the dashboard
-          </li>
+      <section className="space-y-5">
+        <h2 className="flex items-center gap-3 font-sans text-2xl font-bold tracking-wide text-paper sm:text-3xl before:h-6 before:w-1 before:shrink-0 before:rounded-full before:bg-lime before:content-['']">Setup in three steps</h2>
+        <ol className="grid gap-3 md:grid-cols-3">
+          {[
+            'Create an account and set your @username on the site',
+            'Add trusted people, unlock PIN, link WhatsApp or Telegram (and GitHub if you want claims)',
+            'In chat: send → confirm. Full fund steps live under Wallet → Fund on the dashboard',
+          ].map((step, i) => (
+            <li key={step} className="flex items-start gap-4 rounded-xl border border-border bg-surface/70 p-5 text-sm leading-relaxed text-muted">
+              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-lime/35 bg-[#1c160b] font-sans text-sm font-semibold text-lime">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+              <span className="pt-1">{step}</span>
+            </li>
+          ))}
         </ol>
       </section>
 
-      <div className="flex flex-wrap gap-3">
-        <Link href="/dashboard" className="btn btn-primary">
+      <div className="home-cta flex flex-wrap gap-3 rounded-2xl border border-lime/30 p-6 sm:p-8">
+        <Link href="/dashboard" className="btn btn-primary min-h-[48px] px-6">
           Open dashboard
         </Link>
-        <Link href="/how-it-works" className="btn btn-ghost">
+        <Link href="/how-it-works" className="btn btn-ghost min-h-[48px] px-5">
           How it works
         </Link>
-        <Link href="/signup" className="btn btn-ghost">
+        <Link href="/signup" className="btn btn-ghost min-h-[48px] px-5">
           Create account
         </Link>
       </div>

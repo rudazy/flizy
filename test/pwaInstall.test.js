@@ -1,7 +1,7 @@
 /**
- * The opening page offers Install after Open guide. That button opens the
- * browser install dialog. The dashboard banner uses the same captured prompt,
- * and still only inside the app.
+ * The install button opens the browser install dialog. The opening page no
+ * longer shows it (its closing card has Create account and Open guide); the
+ * dashboard banner uses the same captured prompt, only inside the app.
  *
  * Run: node --test test/pwaInstall.test.js
  */
@@ -24,13 +24,10 @@ const BANNER = read('web/components/PwaRegister.tsx');
 const CSS = read('web/app/globals.css');
 
 describe('opening page install', () => {
-  it('places Install after Open guide on the closing card', () => {
+  it('the opening page closes with Open guide, and no install button', () => {
     const card = PAGE.slice(PAGE.indexOf('Ready when you are'));
-    const guide = card.indexOf('Open guide');
-    const install = card.indexOf('<InstallAppButton />');
-    assert.ok(guide > 0);
-    assert.ok(install > guide);
-    assert.equal(card.indexOf('<InstallAppButton />', install + 1), -1);
+    assert.ok(card.indexOf('Open guide') > 0);
+    assert.equal(PAGE.indexOf('<InstallAppButton'), -1);
   });
 
   it('is a button that opens the browser dialog, not a file download', () => {
