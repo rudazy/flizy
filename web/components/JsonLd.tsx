@@ -6,6 +6,7 @@
 import { ENTITY } from '../lib/entity';
 import { PUBLIC_MAIL, publicMail } from '../lib/publicMail';
 import { serializeJsonLd } from '../lib/jsonLd';
+import { OG_IMAGE } from '../lib/seo';
 import { siteOrigin } from '../lib/siteOrigin';
 
 export function JsonLd() {
@@ -45,7 +46,7 @@ export function JsonLd() {
           width: 512,
           height: 512,
         },
-        image: `${origin}/og.jpg`,
+        image: `${origin}${OG_IMAGE.url}`,
         sameAs,
         description:
           'Chat wallet for WhatsApp and Telegram. Send crypto only to people you already trust.',

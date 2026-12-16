@@ -43,9 +43,12 @@ describe('footer bot links', () => {
     assert.equal(bot.footerBotLinks().telegramUrl, null);
   });
 
-  it('keeps the WhatsApp number out of public HTML unless the deploy allows it', () => {
+  it('keeps the WhatsApp number out of public HTML unless the deploy allows it, linking the redirect instead', () => {
+    set({});
+    assert.equal(bot.footerBotLinks().whatsappUrl, null, 'no number configured: no link');
     set({ BOT_WHATSAPP_NUMBER: '+2348000000000' });
-    assert.equal(bot.footerBotLinks().whatsappUrl, null);
+    assert.equal(bot.footerBotLinks().whatsappUrl, '/api/bots/whatsapp');
+    assert.doesNotMatch(String(bot.footerBotLinks().whatsappUrl), /2348000000000/);
     set({ BOT_WHATSAPP_NUMBER: '+2348000000000', NEXT_PUBLIC_SHOW_BOT_NUMBER: 'true' });
     assert.equal(bot.footerBotLinks().whatsappUrl, 'https://wa.me/2348000000000');
   });
@@ -56,5 +59,23 @@ describe('footer bot links', () => {
     const footer = web('components', 'SiteFooter.tsx');
     assert.match(footer, /href=\{telegramUrl \?\? '\/how-it-works'\}/);
     assert.match(footer, /href=\{whatsappUrl \?\? '\/how-it-works'\}/);
+  });
+});
+
+describe('homepage app chips open the bots', () => {
+  const web = (...p) => fs.readFileSync(path.join(__dirname, '..', 'web', ...p), 'utf8');
+
+  it('the WhatsApp redirect only ever goes to wa.me, or to the guide with no number', () => {
+    const route = web('app', 'api', 'bots', 'whatsapp', 'route.ts');
+    assert.match(route, /to && to\.startsWith\('https:\/\/wa\.me\/'\) \? to : new URL\('\/how-it-works', req\.url\)\.toString\(\)/);
+    assert.match(route, /'X-Robots-Tag', 'noindex'/);
+  });
+
+  it('each chip links its own bot in a new tab, falling back to the guide', () => {
+    const page = web('app', 'page.tsx');
+    assert.match(page, /WhatsApp: whatsappUrl \?\? '\/how-it-works',/);
+    assert.match(page, /Telegram: telegramUrl \?\? '\/how-it-works',/);
+    assert.match(page, /Discord: '\/api\/discord\/add\?to=account',/);
+    assert.match(page, /href=\{botHref\[a\.name\]\}\s*target="_blank"\s*rel="noopener noreferrer"/);
   });
 });

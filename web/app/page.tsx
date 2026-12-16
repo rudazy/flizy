@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { DiscordGlyph, TelegramGlyph, WhatsAppGlyph } from '../components/ExploreIcons';
 import { HeroVideo } from '../components/HeroVideo';
 import { ResumeChatLink } from '../components/ResumeChatLink';
+import { footerBotLinks } from '../lib/botPublic';
 import { hasSessionCookie } from '../lib/cookies';
 
 /**
@@ -41,6 +42,13 @@ const STEPS = [
 export default async function HomePage() {
   const signedIn = await hasSessionCookie();
   const openHref = signedIn ? '/dashboard' : '/signup';
+  // Each chip opens that app's Flizy bot (lib/botPublic.ts); the guide when one is not configured.
+  const { telegramUrl, whatsappUrl } = footerBotLinks();
+  const botHref: Record<string, string> = {
+    WhatsApp: whatsappUrl ?? '/how-it-works',
+    Telegram: telegramUrl ?? '/how-it-works',
+    Discord: '/api/discord/add?to=account',
+  };
   return (
     <div className="fade-up space-y-20 md:space-y-28">
       {signedIn ? <ResumeChatLink /> : null}
@@ -119,11 +127,19 @@ export default async function HomePage() {
           </p>
           <ul className="mt-6 flex flex-wrap gap-3" aria-label="Where Flizy works">
             {APPS.map((a) => (
-              <li key={a.name} className="inline-flex min-h-[44px] items-center gap-2.5 rounded-lg border border-border bg-surface px-3 pr-4 text-sm text-paper">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white" style={{ background: a.brand }}>
-                  {a.icon}
-                </span>
-                {a.name}
+              <li key={a.name}>
+                <a
+                  href={botHref[a.name]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Open Flizy on ${a.name}`}
+                  className="inline-flex min-h-[44px] items-center gap-2.5 rounded-lg border border-border bg-surface px-3 pr-4 text-sm text-paper no-underline transition-colors hover:border-lime/50"
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white" style={{ background: a.brand }}>
+                    {a.icon}
+                  </span>
+                  {a.name}
+                </a>
               </li>
             ))}
           </ul>

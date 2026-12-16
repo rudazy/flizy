@@ -10,15 +10,18 @@
 import type { Metadata } from 'next';
 
 /**
- * Declared dimensions must match the real file. public/og.jpg is currently
- * 1280x720; when a purpose-built 1200x630 card ships, update these three values
- * and nothing else needs to change.
+ * The link-preview image. Declared dimensions must match the real file:
+ * public/og-flizy.jpg is 1200x630, the size the big link cards use, and kept
+ * well under 300 KB, above which WhatsApp tends to skip the preview. A new file
+ * name when the image changes makes the platforms fetch it again instead of
+ * showing their cached copy. public/og.jpg holds the same picture for anything
+ * still asking for the old address.
  */
 export const OG_IMAGE = {
-  url: '/og.jpg',
-  width: 1280,
-  height: 720,
-  alt: 'Flizy — send crypto from WhatsApp and Telegram, only to people you trust',
+  url: '/og-flizy.jpg',
+  width: 1200,
+  height: 630,
+  alt: 'Flizy: payments through the apps you already use, on WhatsApp, Telegram, Discord and the web',
 } as const;
 
 type PageMetaInput = {
