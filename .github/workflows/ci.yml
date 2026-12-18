@@ -1,6 +1,11 @@
 # Continuous integration: the Node test suite, the web typecheck and build, and
 # the Foundry contract tests, on every push to main and every pull request.
 #
+# Both npm projects (root and web/) also run `npm audit --omit=dev
+# --audit-level=critical`. It prints every advisory in production dependencies
+# but fails the job only on a critical one, so the known high backlog is visible
+# in the log without blocking CI.
+#
 # It needs no secrets and reaches no database or live RPC:
 #   - The Node suite runs against the repo's own test doubles. lib/runtime.js
 #     refuses to load without five variables, so they are set to values that are
@@ -77,6 +82,9 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: npm ci --no-audit --no-fund
 
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=critical
+
       - name: Run the test suite
         env:
           SUPABASE_URL: http://127.0.0.1:54321
@@ -106,6 +114,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=critical
 
       - name: Typecheck
         run: npx tsc -p tsconfig.json --noEmit
