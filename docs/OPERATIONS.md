@@ -252,6 +252,57 @@ journalctl -u flizy -f
 journalctl -u flizy-telegram -f
 ```
 
+### Monitoring
+
+systemd restarts a bot that crashes, but not one that is running and unable to send. For
+that, each bot pings an external dead man's switch (a Healthchecks.io style check) from
+`lib/heartbeat.js`. When the pings stop, the service alerts.
+
+**What pings, and when.** Each of the three processes pings its own check URL every
+`HEARTBEAT_INTERVAL_MS` (default 60000, at least 10000), and only while it is healthy:
+
+| Process | Client must be | Plus |
+|---|---|---|
+| `flizy` (WhatsApp) | `client.getState()` returns `CONNECTED` within 5 s | every loop below has ticked in time |
+| `flizy-telegram` | an authenticated `getMe` answers within 5 s, and the long poll returned within the poll timeout plus 60 s | its outbox and approval loops have ticked in time |
+| `flizy-discord` | the client is ready and the gateway reports `Ready` | its outbox and approval loops have ticked in time |
+
+A loop has ticked in time when a tick finished within three of its intervals plus two
+minutes. The WhatsApp process watches the outbox drain, chat approvals, limit orders, the
+reconciler, rewards and merchant referrals (when on), claim reminders (when email is on),
+claim expiry, passkey approvals, API key notices (when configured), Pay API payouts,
+webhooks, the payment watcher, and the Ammora inventory (with `AMMORA_ENABLED`).
+
+When a process is unhealthy it does not ping. It posts the reason to the check's `/fail`
+endpoint, writes one log line (`[heartbeat] <bot> unhealthy: <reason>`), and reports to
+Sentry under `alert=heartbeat`, once per new reason. A ping that fails is retried on the
+next interval and never affects the bot.
+
+**Environment (VPS only).** `HEARTBEAT_URL_WHATSAPP`, `HEARTBEAT_URL_TELEGRAM`,
+`HEARTBEAT_URL_DISCORD`, and optionally `HEARTBEAT_INTERVAL_MS`. The URLs are secrets:
+anyone holding one can silence or fake that alert. https only, never a `NEXT_PUBLIC_` name,
+never in the repo. A bot with no URL logs `heartbeat disabled` once and runs normally.
+
+**Website.** `GET /api/health` returns 200 with `{"ok":true}` and nothing else, and makes
+no database call, so an external uptime checker can call it every minute.
+`/api/health/schema` is the deeper check and does query the database.
+
+**Setting it up (by hand, once).**
+
+1. In the monitoring service, create one check per bot: WhatsApp, Telegram, Discord.
+   Period 1 minute, grace 5 minutes (raise the grace if restarts after deploys alert).
+   Point each check's notifications at you.
+2. Add a fourth check of the HTTP kind for `https://flizy.app/api/health`, if the service
+   offers one, or use any uptime checker for it.
+3. On the VPS, put the three ping URLs in `/opt/flizy/.env`:
+   `HEARTBEAT_URL_WHATSAPP=...`, `HEARTBEAT_URL_TELEGRAM=...`, `HEARTBEAT_URL_DISCORD=...`
+4. Restart: `sudo systemctl restart flizy flizy-telegram flizy-discord`
+5. Check the logs for `[heartbeat] <bot>: pinging every 60s while healthy.` and confirm
+   each check turns green in the service.
+6. Prove the alert: `sudo systemctl stop flizy-discord`, wait past period plus grace, and
+   confirm the alert arrives. Then `sudo systemctl start flizy-discord` and confirm it
+   recovers.
+
 ### Cautions
 
 - **Never run the same WhatsApp session in two places at once.** A local run and the server

@@ -12,10 +12,10 @@ const path = require('path');
 // Installed before the requires below, so a throw while loading them is
 // reported rather than silent. lib/sentry loads dotenv itself, because the
 // env is otherwise not read until lib/runtime, further down.
-const { initSentry, installProcessHandlers } = require('./lib/sentry');
+const { initSentry, installProcessHandlers, reportHeartbeat } = require('./lib/sentry');
 initSentry('flizy-whatsapp');
 installProcessHandlers('flizy-whatsapp');
-const { Client, LocalAuth } = require('whatsapp-web.js');
+const { Client, LocalAuth, WAState } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 
 const { config } = require('./lib/config');
@@ -49,6 +49,7 @@ const { startApiWebhookWorker } = require('./lib/api/webhookWorker');
 const { startApiPaymentWatcher } = require('./lib/api/paymentWatcher');
 const { requestPaymentNotice } = require('./lib/paymentNotice');
 const { startAmmora } = require('./lib/ammora/boot');
+const { registerLoop, startHeartbeat } = require('./lib/heartbeat');
 const router = require('./lib/router');
 
 const CHANNEL = CHANNELS.WHATSAPP;
@@ -506,6 +507,34 @@ async function main() {
   // inventory runs from this process only. Never awaited: a slow RPC must not
   // hold up WhatsApp.
   void startAmmora({ supabase, provider, inventory: true });
+  // Heartbeat (lib/heartbeat.js). The six loops above that move money are
+  // registered here, so their files carry only the markTick line; every other
+  // loop registers itself when it starts. The intervals match each worker's
+  // own constant (test/heartbeatWiring.test.js).
+  registerLoop('limit-orders', 15_000);
+  registerLoop('reconciler', 60_000);
+  registerLoop('claim-expiry', 10 * 60_000);
+  registerLoop('passkey-approvals', 5_000);
+  registerLoop('api-payouts', 5_000);
+  registerLoop('payment-watcher', 15_000);
+  // The live socket state read from the WhatsApp Web page. It throws before the
+  // page exists and hangs if the browser is stuck; both count as unhealthy. A
+  // read that is still hanging is not repeated, so a stuck page cannot collect
+  // one pending call per interval.
+  let stateRead = null;
+  startHeartbeat({
+    service: 'whatsapp',
+    envName: 'HEARTBEAT_URL_WHATSAPP',
+    report: reportHeartbeat,
+    checkClient: async () => {
+      if (stateRead) return { ok: false, reason: 'whatsapp state read still pending' };
+      stateRead = client.getState().finally(() => {
+        stateRead = null;
+      });
+      const state = await stateRead;
+      return state === WAState.CONNECTED ? { ok: true } : { ok: false, reason: `whatsapp state ${state || 'unknown'}` };
+    },
+  });
   await client.initialize();
 }
 

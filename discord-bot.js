@@ -25,7 +25,7 @@ const envFileName = env.mode === 'dev' ? '.env.dev' : '.env';
 
 // Installed before the requires below, so a throw while loading them is
 // reported rather than silent. It reads SENTRY_DSN from the env loaded above.
-const { initSentry, installProcessHandlers } = require('./lib/sentry');
+const { initSentry, installProcessHandlers, reportHeartbeat } = require('./lib/sentry');
 initSentry('flizy-discord');
 installProcessHandlers('flizy-discord');
 // Fails fast on shared env (Supabase, RPC, keys) before anything else starts
@@ -35,6 +35,8 @@ const { DiscordBot } = require('./lib/discord/bot');
 const { startAmmora } = require('./lib/ammora/boot');
 const { registerClaimEmailSender } = require('./lib/claimEmailNotice');
 const { claimExpiryDays } = require('./lib/claimExpiry');
+const { startHeartbeat } = require('./lib/heartbeat');
+const { Status } = require('discord.js');
 
 const token = process.env.DISCORD_BOT_TOKEN;
 if (!token) {
@@ -64,6 +66,19 @@ async function main() {
   // Claims made here to an email not on Flizy are emailed through the site too.
   // Reminders run from the WhatsApp process only.
   registerClaimEmailSender();
+  // Heartbeat (lib/heartbeat.js): healthy while the gateway client is ready and
+  // its connection reports Ready. The outbox and approval loops this bot starts
+  // register themselves.
+  startHeartbeat({
+    service: 'discord',
+    envName: 'HEARTBEAT_URL_DISCORD',
+    report: reportHeartbeat,
+    checkClient: () => {
+      const client = bot.client;
+      const ready = Boolean(client) && client.isReady() && client.ws.status === Status.Ready;
+      return ready ? { ok: true } : { ok: false, reason: 'discord gateway not ready' };
+    },
+  });
   // Claims made here get their deadline from CLAIM_EXPIRY_DAYS: a malformed one
   // stops the bot now, not after a hold has already moved the money.
   claimExpiryDays();
