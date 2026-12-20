@@ -5,6 +5,7 @@ import { ClientError } from './apiError.ts';
 import { getWebChain } from './webChain.ts';
 import { closureOf, isMissingClosureColumn } from './accountClosure.ts';
 import { listedBySymbol } from './listedTokens.ts';
+import { assertDistinctKeys } from './keyRoles.ts';
 
 /**
  * One-tap faucet: GIWA Sepolia test ETH, or Flizy Test USD (tUSD), from a
@@ -116,6 +117,7 @@ export type FaucetSender = {
 function faucetKey(): string | null {
   const key = String(process.env.FAUCET_PRIVATE_KEY || '').trim();
   if (!key || /your_|placeholder/i.test(key)) return null;
+  assertDistinctKeys();
   return key;
 }
 

@@ -18,6 +18,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULTS as FEE_DEFAULTS, parseUsdMicro } from './fees.ts';
 import { withRelayerLock } from './relayerLock.ts';
 import { classifyBroadcastError } from './gatorExecute.ts';
+import { assertDistinctKeys } from './keyRoles.ts';
 
 const TABLE = 'gas_topups';
 const DAY_MS = 24 * 3600 * 1000;
@@ -68,6 +69,7 @@ export function topupConfig(env: Env = process.env): TopupConfig {
     if (rawKey.toLowerCase() === String(env.PRIVATE_KEY || '').trim().toLowerCase()) {
       throw new Error('GAS_TOPUP_PRIVATE_KEY must not be PRIVATE_KEY');
     }
+    assertDistinctKeys(env);
   }
   if (enabled && !address) throw new Error('GAS_TOPUP_ENABLED needs GAS_TOPUP_PRIVATE_KEY');
   const capRaw = String(env.GAS_TOPUP_WALLET_DAILY_CAP_USD || '').trim() || DEFAULT_WALLET_DAILY_CAP_USD;

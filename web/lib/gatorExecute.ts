@@ -12,6 +12,7 @@
 import { ethers } from 'ethers';
 import { deriveAgentWallet } from './agentWallet.ts';
 import { topupConfig, topupWouldCover, topUpGasDeposit, type MerchantSponsor } from './gasTopup.ts';
+import { assertDistinctKeys } from './keyRoles.ts';
 import {
   predictGatorAddress,
   gatorProxyBytecode,
@@ -607,6 +608,7 @@ export function signUserOp(
 function opsWallet(provider: ethers.Provider): ethers.Wallet {
   const key = process.env.PRIVATE_KEY || '';
   if (!key) throw new Error('PRIVATE_KEY is required to submit HybridDeleGator UserOps');
+  assertDistinctKeys();
   return new ethers.Wallet(key, provider);
 }
 

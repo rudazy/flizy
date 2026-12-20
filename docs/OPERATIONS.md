@@ -924,6 +924,32 @@ The derivation is implemented twice, in `lib/agentWallet.js` (bot) and `web/lib/
 `test/webAgentWallet.test.js` pin the same vector on both sides, so drift fails the suite.
 Do not edit one without the other.
 
+### Signing keys: one per role
+
+Six keys can move money on their own: `PRIVATE_KEY` (ops), `ESCROW_PRIVATE_KEY` (claim
+escrow), `CUSTODY_RELAYER_KEY`, `API_RELAYER_KEY`, `GAS_TOPUP_PRIVATE_KEY` and
+`FAUCET_PRIVATE_KEY`. No two may be the same key: one stolen key would empty both roles, and a
+cap on one would be no cap. `lib/keyRoles.js` (bots) and `web/lib/keyRoles.ts` (site, held
+equal by `test/keyRolesDrift.test.js`) enforce it. The bots refuse to start and the site
+refuses to load a shared key. When `ESCROW_PRIVATE_KEY` is unset, the escrow key derived from
+`PRIVATE_KEY` (testnet only) counts as a key too, and an explicit `ESCROW_PRIVATE_KEY` must not
+equal that derived key. On any chain other than the named testnet, a derived escrow key is
+refused outright (`lib/escrowWallet.js`, `web/lib/claimPayout.ts`).
+
+**Before deploying a key change**, check the env files. The script prints names only:
+
+```bash
+cd /opt/flizy && FLIZY_ALLOW_PROD_ENV=1 node scripts/check-key-roles.js
+node scripts/check-key-roles.js --env-file <vercel env pulled to a file outside the repo>
+```
+
+**Moving the escrow to a dedicated key.** `scripts/sweep-escrow.js` moves the escrow funds
+from the derived address to the `ESCROW_PRIVATE_KEY` address. It is a dry run unless
+`--broadcast` is given, needs `--chain-id`, refuses while any claim is `processing`, and sends
+nothing unless the new escrow will cover every pending claim in every asset. The order of work
+(stop the bots, set the key on the VPS and Vercel, sweep, start the bots) is at the top of the
+script.
+
 ---
 
 ## Engineering rules

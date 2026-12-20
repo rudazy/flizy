@@ -35,6 +35,7 @@ import { isNativeClaim, claimAssetSymbol, nftTokenIdOf } from './claimAmount.ts'
 import { withRelayerLock } from './relayerLock.ts';
 import { recordClaimEvent } from '../../lib/claimEvents.js';
 import { formatClaimAmount } from './claimAmount.ts';
+import { assertDistinctKeys } from './keyRoles.ts';
 
 const ERC20_ABI = [
   'function transfer(address to, uint256 amount) returns (bool)',
@@ -95,6 +96,7 @@ export function getEscrowWallet(
   chain: Pick<WebChain, 'id' | 'chainId'>,
   provider?: ethers.Provider
 ): ethers.Wallet {
+  assertDistinctKeys();
   const explicit = process.env.ESCROW_PRIVATE_KEY || '';
   let wallet: ethers.Wallet;
   if (explicit && !/^your_/i.test(explicit) && !explicit.includes('placeholder')) {
