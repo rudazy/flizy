@@ -32,6 +32,8 @@ type Props = {
   clarity: string;
   umami: string;
   umamiSrc: string;
+  /** This request's CSP nonce (middleware.ts), set on every tag. */
+  nonce?: string;
 };
 
 /** Mirrors the shape in lib/analytics.ts, widened for the commands used here. */
@@ -73,7 +75,7 @@ function stopTags(ga: string): void {
   // the pageviews this component hands it, and it is about to stop doing that.
 }
 
-export function AnalyticsScripts({ ga, clarity, umami, umamiSrc }: Props) {
+export function AnalyticsScripts({ ga, clarity, umami, umamiSrc, nonce }: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // The query is part of the decision, not decoration: /login?next=/claim/<token>
@@ -122,8 +124,9 @@ export function AnalyticsScripts({ ga, clarity, umami, umamiSrc }: Props) {
           <Script
             src={`https://www.googletagmanager.com/gtag/js?id=${ga}`}
             strategy="afterInteractive"
+            nonce={nonce}
           />
-          <Script id="ga4-init" strategy="afterInteractive">
+          <Script id="ga4-init" strategy="afterInteractive" nonce={nonce}>
             {`
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
@@ -135,7 +138,7 @@ gtag('config', '${ga}', { anonymize_ip: true, send_page_view: false });
       ) : null}
 
       {clarity ? (
-        <Script id="ms-clarity" strategy="afterInteractive">
+        <Script id="ms-clarity" strategy="afterInteractive" nonce={nonce}>
           {`
 (function(c,l,a,r,i,t,y){
   c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -152,6 +155,7 @@ gtag('config', '${ga}', { anonymize_ip: true, send_page_view: false });
           data-website-id={umami}
           data-auto-track="false"
           strategy="afterInteractive"
+          nonce={nonce}
           defer
         />
       ) : null}

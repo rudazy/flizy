@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { Suspense } from 'react';
 import { DashboardProvider } from '../../components/DashboardProvider';
 import { DashboardGate } from '../../components/DashboardGate';
@@ -23,7 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // This request's CSP nonce (middleware.ts), for the inline boot script.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <>
       {/*
@@ -31,7 +34,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         so a filter here cannot become the containing block for the bottom nav.
       */}
       <div id="flizy-app-bg" className="app-bg" aria-hidden="true" />
-      <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
+      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
       <Suspense fallback={<p className="text-muted">Loading dashboard...</p>}>
         <ExternalWalletProvider>
           <DashboardProvider>

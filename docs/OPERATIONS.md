@@ -308,6 +308,41 @@ no database call, so an external uptime checker can call it every minute.
    confirm the alert arrives. Then `sudo systemctl start flizy-discord` and confirm it
    recovers.
 
+### Content Security Policy (nonces)
+
+The site sends two CSP headers on every page:
+
+- `Content-Security-Policy` (enforced, `web/next.config.mjs`): still allows `'unsafe-inline'` scripts.
+- `Content-Security-Policy-Report-Only` (`web/middleware.ts`): the stricter policy being tried. A
+  script runs only with this request's nonce, or when loaded by one that had it
+  (`'strict-dynamic'`). Browsers apply the enforced header and only report what this one would
+  have blocked, to `POST /api/csp-report`, which reduces each report to directive, blocked
+  origin and page area and sends it to Sentry tagged `alert=csp_report_only`, once per distinct
+  violation per hour.
+
+Next.js puts the nonce on its own scripts; the two inline scripts in the layouts and every
+analytics tag carry it explicitly. Every page renders per request, so each response has its own
+nonce.
+
+**Phase 2: enforce.** Only after several days in production with no unexpected
+`alert=csp_report_only` events in Sentry (each one reviewed: ours fixed, third-party ones
+allowed or accepted):
+
+1. In `web/middleware.ts`, set the response header `Content-Security-Policy` instead of
+   `Content-Security-Policy-Report-Only`, and pass the policy to Next in the request header
+   `content-security-policy` instead of `content-security-policy-report-only`.
+2. In `web/lib/contentSecurityPolicy.mjs`, have the enforced builder keep
+   `upgrade-insecure-requests` in the nonce policy (it is left out only while report-only), and
+   keep `report-uri /api/csp-report` so violations are still seen.
+3. In `web/next.config.mjs`, remove the `Content-Security-Policy` entry from `securityHeaders`, so
+   the middleware's nonce policy is the only CSP. Keep every other header.
+4. Update `test/cspNonce.test.js` to pin the enforced header, run the full suite and a clean
+   build, deploy to a Preview first, walk the main pages, then production.
+5. Watch `alert=csp_report_only` for a few days after: a real block now breaks something.
+
+To roll back phase 2, restore the `next.config.mjs` entry and switch the middleware back to the
+report-only header names.
+
 ### Cautions
 
 - **Never run the same WhatsApp session in two places at once.** A local run and the server

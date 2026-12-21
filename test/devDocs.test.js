@@ -128,9 +128,9 @@ describe('rendering', () => {
     assert.match(read('web/components/DevDocs.tsx'), /target="_blank" rel="noopener noreferrer"/);
   });
 
-  it('every page is built once; any other path is a 404', () => {
+  it('every page renders per request (for the CSP nonce); any other path is a 404', () => {
     const src = read('web/app/developers/[...slug]/page.tsx');
-    assert.match(src, /export const dynamicParams = false;/);
+    assert.match(src, /export const dynamic = 'force-dynamic';/);
     assert.match(src, /if \(!page \|\| page\.slug === 'introduction'\) notFound\(\);/);
     assert.match(read('web/app/developers/openapi.json/route.ts'), /export const dynamic = 'force-static';/);
   });

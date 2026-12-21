@@ -46,6 +46,7 @@ describe('every state-changing route checks the request Origin', () => {
     'v1/payouts/[id]/cancel': 'Flizy Pay API: no cookie, an API key with the payout permission instead (test/apiClaims.test.js)',
     'v1/payments': 'Flizy Pay API: no cookie, an API key with the collect permission instead (test/apiPayments.test.js)',
     'webhooks/nodit': 'server to server: no cookie, Nodit signs the body with x-signature (checked below)',
+    'csp-report': 'browser CSP reports: no cookie, no Origin a browser reliably sends; it changes nothing, rate-limits, and always answers 204 (test/cspReport.test.js)',
   };
   const ORIGIN_CHECK = /rejectIfCrossOrigin\(|generationCaller\(/;
 

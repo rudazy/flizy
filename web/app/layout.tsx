@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { Suspense } from 'react';
 import { Analytics, analyticsConfigured } from '../components/Analytics';
 import { AppChrome } from '../components/AppChrome';
@@ -113,6 +113,9 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const signedIn = await hasSessionCookie();
+  // This request's CSP nonce (middleware.ts). Next applies it to its own
+  // scripts; the inline script below carries it explicitly.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   // Ask only when there is something to ask about, and only once. Deciding this
   // on the server means a visitor who already answered never sees the banner
@@ -132,7 +135,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           hydration: after an uninstall Chromium fires its one install
           prompt before React attaches, and a downloaded script can miss it.
         */}
-        <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_JS }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_JS }} />
       </head>
       <body className="page-shell font-mono antialiased" suppressHydrationWarning>
         <JsonLd />

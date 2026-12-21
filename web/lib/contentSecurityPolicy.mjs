@@ -98,6 +98,49 @@ export function contentSecurityPolicy({ dev, dsn, privy = false }) {
     .join('; ');
 }
 
+/** Where browsers send violations of the report-only policy (app/api/csp-report). */
+export const CSP_REPORT_PATH = '/api/csp-report';
+
+/** A nonce from middleware.ts: base64 of at least 16 random bytes. */
+export function isValidNonce(nonce) {
+  return /^[A-Za-z0-9+/]{22,}={0,2}$/.test(String(nonce || ''));
+}
+
+/**
+ * The nonce-based policy, sent as Content-Security-Policy-Report-Only while it
+ * is tried (phase 1), then as the enforced policy (phase 2, docs/OPERATIONS.md).
+ *
+ * It is the enforced policy with script-src replaced: a script runs only if it
+ * carries this request's nonce, or was loaded by one that did
+ * ('strict-dynamic', which is what lets Privy, WalletConnect and the analytics
+ * loaders add their own scripts). 'self' and the analytics hosts stay as the
+ * fallback for browsers too old for 'strict-dynamic'; browsers that support it
+ * ignore them. No 'unsafe-inline'. Every other directive is copied from the
+ * enforced policy, so this can never be looser than it.
+ *
+ * upgrade-insecure-requests is left out here only because browsers ignore it
+ * in a report-only policy and log a warning on every page; the enforced header
+ * keeps it, and phase 2 keeps it.
+ */
+export function reportOnlyContentSecurityPolicy({ nonce, dev, dsn, privy = false }) {
+  if (!isValidNonce(nonce)) throw new Error('reportOnlyContentSecurityPolicy: invalid nonce');
+  const scriptSrc = [
+    "script-src 'self'",
+    `'nonce-${nonce}'`,
+    "'strict-dynamic'",
+    dev ? "'unsafe-eval'" : '',
+    'https://www.googletagmanager.com https://www.clarity.ms',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const directives = contentSecurityPolicy({ dev, dsn, privy })
+    .split('; ')
+    .filter((d) => d !== 'upgrade-insecure-requests')
+    .map((d) => (d.startsWith('script-src ') ? scriptSrc : d));
+  directives.push(`report-uri ${CSP_REPORT_PATH}`);
+  return directives.join('; ');
+}
+
 /** Passkeys run inside Privy's iframe, so that origin needs an explicit allow. */
 export function permissionsPolicy({ privy = false } = {}) {
   const base = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';

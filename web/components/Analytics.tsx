@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { analyticsAllowed, CONSENT_COOKIE } from '../lib/consent';
 import { AnalyticsScripts } from './AnalyticsScripts';
 
@@ -82,5 +82,7 @@ export async function Analytics() {
 
   if (!ga && !clarity && !umami) return null;
 
-  return <AnalyticsScripts ga={ga} clarity={clarity} umami={umami} umamiSrc={UMAMI_SRC} />;
+  // This request's CSP nonce (middleware.ts): each tag below carries it.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
+  return <AnalyticsScripts ga={ga} clarity={clarity} umami={umami} umamiSrc={UMAMI_SRC} nonce={nonce} />;
 }
