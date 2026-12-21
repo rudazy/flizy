@@ -2,7 +2,11 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import path from 'path';
 import { config as loadEnv } from 'dotenv';
 
-// Root .env is the base; the more specific files override it.
+// The root .env holds production values, so it is read only with
+// FLIZY_ALLOW_PROD_ENV=1 (lib/prodEnvGuard.js). Without the flag a local next
+// dev or next build reads web/.env and web/.env.local and nothing from
+// production. With it, the root .env is the base and the more specific files
+// override it.
 //
 // override:true is load bearing. dotenv does not overwrite an already-set key
 // by default, so the root .env used to win outright and pointing
@@ -15,14 +19,15 @@ import { config as loadEnv } from 'dotenv';
 // convention everywhere else, and loading it earlier would leave the same
 // precedence trap one file further down.
 //
-// All three are no-ops on Vercel: the Root Directory is web, so ../.env is
-// never uploaded and neither .env file is committed. The platform supplies
-// process.env directly there.
+// All three are no-ops on Vercel: no .env file is committed (each is
+// gitignored), so none exists in the build, and the platform supplies
+// process.env directly there. The flag therefore never matters on Vercel.
 // Under node --test the env files are not read unless FLIZY_ALLOW_PROD_ENV=1
 // (lib/prodEnvGuard.js): the root .env holds production values.
 const skipEnvFiles = Boolean(process.env.NODE_TEST_CONTEXT) && String(process.env.FLIZY_ALLOW_PROD_ENV ?? '').trim() !== '1';
+const readRootEnv = String(process.env.FLIZY_ALLOW_PROD_ENV ?? '').trim() === '1';
 if (!skipEnvFiles) {
-  loadEnv({ path: path.join(process.cwd(), '..', '.env') });
+  if (readRootEnv) loadEnv({ path: path.join(process.cwd(), '..', '.env') });
   loadEnv({ path: path.join(process.cwd(), '.env'), override: true });
   loadEnv({ path: path.join(process.cwd(), '.env.local'), override: true });
 }

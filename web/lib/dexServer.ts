@@ -491,8 +491,8 @@ export async function removeLiquidityEth(args: {
   signer: ethers.Wallet;
   pool: LiquidityPool;
   liquidityWei: bigint;
-  amountTokenMin?: bigint;
-  amountEthMin?: bigint;
+  amountTokenMin: bigint;
+  amountEthMin: bigint;
   recipient?: string;
 }) {
   const d = getDexAddresses();
@@ -512,8 +512,8 @@ export async function removeLiquidityEth(args: {
   const tx = await router.removeLiquidityETH(
     args.pool.token,
     args.liquidityWei,
-    args.amountTokenMin ?? 0n,
-    args.amountEthMin ?? 0n,
+    args.amountTokenMin,
+    args.amountEthMin,
     to,
     deadline
   );
@@ -529,8 +529,8 @@ export async function removeLiquidityEthViaGator(args: {
   chainId?: number;
   pool: LiquidityPool;
   liquidityWei: bigint;
-  amountTokenMin?: bigint;
-  amountEthMin?: bigint;
+  amountTokenMin: bigint;
+  amountEthMin: bigint;
   recipient: string;
   /** Called with the tx hash before the main call is broadcast (persist it). */
   onBroadcast?: (txHash: string) => Promise<void> | void;
@@ -564,8 +564,8 @@ export async function removeLiquidityEthViaGator(args: {
     data: router.encodeFunctionData('removeLiquidityETH', [
       args.pool.token,
       args.liquidityWei,
-      args.amountTokenMin ?? 0n,
-      args.amountEthMin ?? 0n,
+      args.amountTokenMin,
+      args.amountEthMin,
       to,
       deadline,
     ]),

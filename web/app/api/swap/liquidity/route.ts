@@ -21,6 +21,7 @@ import { tryAccountTxLock, releaseAccountTxLock } from '../../../../lib/accountT
 import { gatorGasReserveWei, pointerIsGator } from '../../../../lib/gatorExecute.ts';
 import { assertSpendable, resolveReserveAsset } from '../../../../lib/reserveStore';
 import { predictGatorAddress } from '../../../../lib/gatorAccount.ts';
+import { addMinimum, liquiditySlippageBps, removeMinimums } from '../../../../lib/liquiditySlippage.ts';
 
 const ROUTE_GET = 'GET /api/swap/liquidity';
 const ROUTE_POST = 'POST /api/swap/liquidity';
@@ -93,7 +94,14 @@ export async function POST(req: Request) {
     const pool = liquidityPool(body.token == null ? null : String(body.token));
     if (!pool) return NextResponse.json({ error: NOT_A_POOL }, { status: 400 });
     // The value stays in the account (LP tokens in, or ETH and the token back),
-    // so on testnet this takes no PIN. The 2% minimums below bound the fill.
+    // so on testnet this takes no PIN. The minimums below bound the fill: 2% by
+    // default, or the request's slippageBps inside 0.1% to 5% (liquiditySlippage.ts).
+    let slippageBps: number;
+    try {
+      slippageBps = liquiditySlippageBps(body.slippageBps);
+    } catch {
+      return NextResponse.json({ error: 'Slippage must be between 0.1% and 5%.' }, { status: 400 });
+    }
 
     const lock = await tryAccountTxLock(supabase, accountId, 'liquidity');
     if (!lock.ok) {
@@ -135,12 +143,10 @@ export async function POST(req: Request) {
       }
       if (liquidityWei > position.lpBalance) liquidityWei = position.lpBalance;
 
-      // 2% min slip vs proportional share of current reserves
-      let ethMin = 0n;
-      let tokenMin = 0n;
-      if (position.lpBalance > 0n) {
-        ethMin = (position.ethShareWei * liquidityWei * 98n) / (position.lpBalance * 100n);
-        tokenMin = (position.tokenShareWei * liquidityWei * 98n) / (position.lpBalance * 100n);
+      // The position's share of current reserves, less the slippage.
+      const { ethMin, tokenMin } = removeMinimums(position, liquidityWei, slippageBps);
+      if (ethMin <= 0n || tokenMin <= 0n) {
+        return NextResponse.json({ error: 'Liquidity amount too small' }, { status: 400 });
       }
 
       const result = viaGator
@@ -183,6 +189,8 @@ export async function POST(req: Request) {
         txHash: result.txHash,
         explorerUrl: explorerTxUrl(chain, result.txHash),
         liquidityBurned: ethers.formatEther(liquidityWei),
+        slippageBps,
+        minimums: { eth: ethers.formatEther(ethMin), token: ethers.formatUnits(tokenMin, pool.decimals) },
         pair: pool.pair,
         note: `Liquidity removed. ETH and ${pool.symbol} returned to your Flizy wallet.`,
       });
@@ -205,8 +213,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid amounts' }, { status: 400 });
     }
 
-    const amountTokenMin = tokenWei - tokenWei / 50n;
-    const amountEthMin = ethWei - ethWei / 50n;
+    const amountTokenMin = addMinimum(tokenWei, slippageBps);
+    const amountEthMin = addMinimum(ethWei, slippageBps);
 
     const gasBuf = viaGator ? await gatorGasReserveWei(provider, walletAddr) : gasBufferWei();
     const ethBal = await provider.getBalance(walletAddr);
@@ -274,6 +282,8 @@ export async function POST(req: Request) {
       action: 'add',
       txHash: result.txHash,
       explorerUrl: explorerTxUrl(chain, result.txHash),
+      slippageBps,
+      minimums: { eth: ethers.formatEther(amountEthMin), token: ethers.formatUnits(amountTokenMin, pool.decimals) },
       pair: pool.pair,
       note: 'Liquidity added. LP tokens are in your Flizy wallet.',
     });

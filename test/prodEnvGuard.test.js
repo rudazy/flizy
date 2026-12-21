@@ -64,7 +64,10 @@ describe('the production env guard', () => {
     for (const rel of ['web/lib/supabase.ts', 'web/lib/server.ts']) {
       const src = read(rel);
       assert.match(src, /const skipEnvFiles = Boolean\(process\.env\.NODE_TEST_CONTEXT\) && String\(process\.env\.FLIZY_ALLOW_PROD_ENV \?\? ''\)\.trim\(\) !== '1';/, rel);
-      assert.match(src, /if \(!skipEnvFiles\) \{\n  loadEnv\(\{ path: path\.join\(process\.cwd\(\), '\.\.', '\.env'\) \}\);/, rel);
+      // The root .env (production values) is read only with the flag, in or out of tests.
+      assert.match(src, /const readRootEnv = String\(process\.env\.FLIZY_ALLOW_PROD_ENV \?\? ''\)\.trim\(\) === '1';/, rel);
+      assert.match(src, /if \(!skipEnvFiles\) \{\n  if \(readRootEnv\) loadEnv\(\{ path: path\.join\(process\.cwd\(\), '\.\.', '\.env'\) \}\);/, rel);
+      assert.equal(src.split("path.join(process.cwd(), '..', '.env')").length - 1, 1, `${rel}: one root .env load, behind the flag`);
     }
   });
 

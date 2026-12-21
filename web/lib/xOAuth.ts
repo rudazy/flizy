@@ -154,7 +154,7 @@ export async function exchangeCodeForIdentity(
     // Public client fallback: client_id in body (if portal app type is SPA/native)
     if (!tokenRes.ok) {
       console.error(
-        `[oauth:x] confidential token exchange HTTP ${tokenRes.status}: ${tokenText.slice(0, 200)}`
+        `[oauth:x] confidential token exchange HTTP ${tokenRes.status}: refused, retrying as a public client`
       );
       const publicBody = new URLSearchParams({
         code,
@@ -168,7 +168,7 @@ export async function exchangeCodeForIdentity(
     }
 
     if (!tokenRes.ok) {
-      console.error(`[oauth:x] token exchange failed HTTP ${tokenRes.status}: ${tokenText.slice(0, 300)}`);
+      console.error(`[oauth:x] token exchange failed HTTP ${tokenRes.status}: refused`);
       return { ok: false, reason: 'exchange_failed' };
     }
 
@@ -228,7 +228,7 @@ export async function exchangeCodeForIdentity(
       lastStatus = userRes.status;
       if (!userRes.ok) {
         lastBody = await userRes.text().catch(() => '');
-        console.error(`[oauth:x] user read HTTP ${userRes.status} ${userUrl}: ${lastBody.slice(0, 200)}`);
+        console.error(`[oauth:x] user read HTTP ${userRes.status} ${userUrl}: refused`);
         continue;
       }
       const payload = (await userRes.json()) as {
@@ -243,7 +243,7 @@ export async function exchangeCodeForIdentity(
       return { ok: true, identity: { externalId: id, login } };
     }
 
-    console.error(`[oauth:x] all user reads failed last=${lastStatus}: ${lastBody.slice(0, 300)}`);
+    console.error(`[oauth:x] all user reads failed last=${lastStatus}`);
     // X Free / unenrolled apps often 403 with this "Project" wording even when the
     // app is already under a project in the portal.
     if (

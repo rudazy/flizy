@@ -3,10 +3,13 @@ import { createRequire } from 'module';
 import { config as loadEnv } from 'dotenv';
 
 // Under node --test the env files are not read unless FLIZY_ALLOW_PROD_ENV=1
-// (lib/prodEnvGuard.js): the root .env holds production values.
+// (lib/prodEnvGuard.js). The root .env holds production values, so outside
+// tests it is read only with that flag too: a local next dev or next build
+// never picks it up by accident. On Vercel no .env file exists.
 const skipEnvFiles = Boolean(process.env.NODE_TEST_CONTEXT) && String(process.env.FLIZY_ALLOW_PROD_ENV ?? '').trim() !== '1';
+const readRootEnv = String(process.env.FLIZY_ALLOW_PROD_ENV ?? '').trim() === '1';
 if (!skipEnvFiles) {
-  loadEnv({ path: path.join(process.cwd(), '..', '.env') });
+  if (readRootEnv) loadEnv({ path: path.join(process.cwd(), '..', '.env') });
   loadEnv({ path: path.join(process.cwd(), '.env') });
 }
 

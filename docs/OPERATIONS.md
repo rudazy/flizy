@@ -60,6 +60,11 @@ npm run dev
 Production: deploy `web/` to Vercel. Set `TELEGRAM_BOT_USERNAME` there too, or the Telegram
 deep-link button will not render on the dashboard.
 
+Locally the site reads `web/.env` and `web/.env.local`. It reads the repo root `.env`, which holds
+production values, only when `FLIZY_ALLOW_PROD_ENV=1` is set for that run
+(`web/lib/supabase.ts`, `web/lib/server.ts`). Put anything a local dev server or build needs in
+`web/.env.local`. On Vercel no `.env` file exists; the project settings supply the values.
+
 ### Database
 
 Migrations in `supabase/migrations/` are applied by hand, in timestamp order. Never run
@@ -338,9 +343,9 @@ Copy `.env.example` to `.env` and fill it. Never commit a real `.env`.
 | `OUTBOX_DRAIN_MS` | Notification outbox poll, default 5000. Worst case delay for a cross-channel notice |
 | `SITE_URL` | Public site URL. Production: `https://flizy.app` (also set `NEXT_PUBLIC_SITE_URL` on Vercel) |
 | `ADMIN_PHONES` / `ADMIN_SETUP_SECRET` | Retired. Admin is `accounts.is_admin`, set by hand in the SQL editor. The bots warn at startup if either is still set |
-| `ENFORCE_TRUSTED` | Approved-destination enforcement on transfers. Keep `true`; the bots report `false` to Sentry at startup in production |
+| `ENFORCE_TRUSTED` | Approved-destination enforcement on transfers. Keep `true`; in production the bots report `false` to Sentry and refuse to start (`scripts/check-security-settings.js` checks a file first) |
 | `ENFORCE_CREDIT` | Require internal credit before a send |
-| `REQUIRE_UNLOCK` | Chat moves money only after a PIN unlock. Keep `true`; the bots report `false` to Sentry at startup in production |
+| `REQUIRE_UNLOCK` | Chat moves money only after a PIN unlock. Keep `true`; in production the bots report `false` to Sentry and refuse to start. `ALLOW_WEAK_SECURITY_SETTINGS=1` starts them anyway, for an emergency only |
 | `SECURITY_MAIL_SECRET` | Same value on the VPS and on Vercel. Lets a bot ask the site to email the owner when a chat is linked or unlinked. Unset: no email, reported at startup in production |
 | `REQUIRE_FLIZY_PREFIX` | Retired. A recognised command works with or without a leading `flizy`. The bots warn at startup if it is still set |
 | `MAX_SEND_ETH` / `DEFAULT_DAILY_SEND_LIMIT_ETH` | Per-transaction and per-day caps |

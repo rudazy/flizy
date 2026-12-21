@@ -32,7 +32,10 @@
  * Refuses, before sending anything, when: the chain id does not match
  * --chain-id; any claim is 'processing' (a payout in flight from the old
  * escrow); ESCROW_PRIVATE_KEY is unset, shared with another role, or equal to
- * the derived key (lib/keyRoles.js); or the coverage check fails.
+ * the derived key (lib/keyRoles.js); the OLD escrow does not already cover the
+ * open claims in every asset (it prints the shortfall per asset: something is
+ * wrong before the sweep, and moving funds would hide it); or the coverage
+ * check on the new escrow fails.
  *
  * Prints addresses and amounts, never a key.
  */
@@ -101,6 +104,19 @@ function planSweep({ assets, nativeGasCost }) {
   }
   if (!rows.some((r) => r.send > 0n)) refusals.push('nothing to move');
   return { ok: refusals.length === 0, rows, refusals };
+}
+
+/**
+ * Assets the OLD escrow does not cover before the sweep: its balance is below
+ * what open claims owe in that asset. Pure.
+ *
+ * @param {Array<{ key: string, label: string, liability: bigint, source: bigint }>} assets
+ * @returns {Array<{ key: string, label: string, shortfall: bigint }>}
+ */
+function preSweepShortfalls(assets) {
+  return assets
+    .filter((a) => a.source < a.liability)
+    .map((a) => ({ key: a.key, label: a.label, shortfall: a.liability - a.source }));
 }
 
 /** Claims still in flight from the old escrow: their payout may be mid-send. */
@@ -205,8 +221,20 @@ async function main() {
   const nativeGasCost = (tokenGas + NATIVE_TRANSFER_GAS) * maxFee;
   assets.unshift({ key: 'native', label: chain.nativeSymbol || 'ETH', liability: liability.get('native') || 0n, source: srcNative, dest: dstNative });
 
-  const plan = planSweep({ assets, nativeGasCost });
   const fmt = (row, v) => (row.key === 'native' ? ethers.formatEther(v) : ethers.formatUnits(v, row.token.decimals));
+
+  // The old escrow must already cover what it owes. If it does not, the books
+  // and the chain disagree, and that has to be found before anything moves.
+  const shortfalls = preSweepShortfalls(assets);
+  if (shortfalls.length > 0) {
+    for (const s of shortfalls) {
+      const row = assets.find((a) => a.key === s.key);
+      console.error(`Refused: old escrow is short ${fmt(row, s.shortfall)} ${s.label} against open claims (owed ${fmt(row, row.liability)}, held ${fmt(row, row.source)}).`);
+    }
+    process.exit(1);
+  }
+
+  const plan = planSweep({ assets, nativeGasCost });
   console.log(`Open claims:  ${claims.length}`);
   console.log(`Gas reserved: ${ethers.formatEther(nativeGasCost)} (fee quote x${Number(GAS_HEADROOM_PCT) / 100})`);
   for (const r of plan.rows) {
@@ -266,4 +294,4 @@ if (isMain) {
   });
 }
 
-module.exports = { parseArgs, planSweep, processingCount, liabilityByAsset };
+module.exports = { parseArgs, planSweep, preSweepShortfalls, processingCount, liabilityByAsset };

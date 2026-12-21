@@ -539,7 +539,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  if (err && err.schemaGuard) {
+  if (err && (err.schemaGuard || err.securityConfig)) {
     // Operator instruction, not a crash. A stack trace would bury it.
     console.error(`\n${err.message}\n`);
   } else {
