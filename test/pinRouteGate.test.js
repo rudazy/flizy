@@ -32,9 +32,9 @@ before(async () => {
 describe('/api/pin needs the account password', () => {
   let fake;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fake = createFakeSupabase({
-      accounts: [{ id: ACCOUNT, password_hash: webCrypto.hashPassword(PASSWORD) }],
+      accounts: [{ id: ACCOUNT, password_hash: await webCrypto.hashPassword(PASSWORD) }],
       sessions: [],
     });
   });
@@ -90,11 +90,11 @@ describe('a password-authenticated PIN change is the way out of a PIN pause', ()
     pins = await import('../web/lib/pinGate.ts');
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fake = createFakeSupabase({
       accounts: [
-        { id: ACCOUNT, password_hash: webCrypto.hashPassword(PASSWORD), unlock_pin_hash: webCrypto.hashPin(PIN) },
-        { id: 'acc-other', unlock_pin_hash: webCrypto.hashPin(PIN) },
+        { id: ACCOUNT, password_hash: await webCrypto.hashPassword(PASSWORD), unlock_pin_hash: await webCrypto.hashPin(PIN) },
+        { id: 'acc-other', unlock_pin_hash: await webCrypto.hashPin(PIN) },
       ],
       sessions: [{ id: 'sess-1', account_id: ACCOUNT, channel: 'whatsapp', external_id: '2348012345678', is_locked: true }],
       login_attempts: [],

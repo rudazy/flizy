@@ -63,11 +63,11 @@ describe('checkPin', () => {
     webCrypto = await import('../web/lib/cryptoPin.ts');
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fake = createFakeSupabase({
       accounts: [
-        { id: 'acc-1', unlock_pin_hash: webCrypto.hashPin(PIN) },
-        { id: 'acc-2', unlock_pin_hash: webCrypto.hashPin(PIN) },
+        { id: 'acc-1', unlock_pin_hash: await webCrypto.hashPin(PIN) },
+        { id: 'acc-2', unlock_pin_hash: await webCrypto.hashPin(PIN) },
         { id: 'acc-none', unlock_pin_hash: null },
       ],
       login_attempts: [],

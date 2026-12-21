@@ -13,7 +13,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 // Explicit extension: this module is also loaded straight by node --test,
 // which does not resolve an extensionless relative specifier.
-import { verifyPassword } from './cryptoPin.ts';
+import { hashPassword, passwordNeedsRehash, verifyPassword } from './cryptoPin.ts';
+import { upgradeStoredHash } from './hashUpgrade.ts';
 import {
   clearFailures,
   lockState,
@@ -64,7 +65,8 @@ export async function requirePassword(
       code: LOGIN_LOCKED,
     };
   }
-  if (!verifyPassword(password, data.password_hash)) {
+  const stored = String(data.password_hash);
+  if (!(await verifyPassword(password, stored))) {
     const recorded = await recordFailure(supabase, key);
     if (recorded.retryAfterText) {
       return {
@@ -77,5 +79,7 @@ export async function requirePassword(
     return { ok: false, status: 401, error: 'Incorrect password' };
   }
   await clearFailures(supabase, key);
+  // A correct password still in the old format is rewritten, best effort.
+  if (passwordNeedsRehash(stored)) await upgradeStoredHash(supabase, accountId, 'password_hash', stored, () => hashPassword(password));
   return { ok: true };
 }

@@ -186,13 +186,15 @@ describe('unlock is a link, whatever is typed', () => {
 
 describe('a PIN-length number on its own', () => {
   let hashPin;
+  let pinHash;
   before(async () => {
     ({ hashPin } = await import('../web/lib/cryptoPin.ts'));
+    pinHash = await hashPin(PIN);
   });
 
   /** The chat of the account with a PIN, its real hash set, and a removal counter. */
   function chat({ unlocked = false, expired = false } = {}) {
-    fake.db.tables.accounts.find((a) => a.id === 'acc-pin').unlock_pin_hash = hashPin(PIN);
+    fake.db.tables.accounts.find((a) => a.id === 'acc-pin').unlock_pin_hash = pinHash;
     if (unlocked || expired) {
       fake.db.tables.sessions.push({
         account_id: 'acc-pin',
@@ -283,7 +285,7 @@ describe('a PIN-length number on its own', () => {
 
   it('the bot checks a PIN with the same hash format the site writes', async () => {
     const { verifyPin } = require('../lib/cryptoPin');
-    const stored = hashPin('482915');
+    const stored = await hashPin('482915');
     assert.equal(await verifyPin('482915', stored), true);
     assert.equal(await verifyPin('482916', stored), false);
     assert.equal(await verifyPin('482915', 'not-a-hash'), false);

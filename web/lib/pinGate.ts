@@ -10,11 +10,17 @@
  *
  * A locked counter refuses before the PIN is compared, so a guess made while
  * locked tells the guesser nothing.
+ *
+ * PIN_PEPPER is checked first: in production an unusable one throws before any
+ * counter moves (web/lib/pinPepper.ts). A correct PIN still held in the old v1
+ * format is rewritten as v2 afterwards (web/lib/hashUpgrade.ts), best effort.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 // Explicit extensions: this module is also loaded straight by node --test.
-import { verifyPin } from './cryptoPin.ts';
+import { hashPin, pinNeedsRehash, verifyPin } from './cryptoPin.ts';
+import { pinPepper } from './pinPepper.ts';
+import { upgradeStoredHash } from './hashUpgrade.ts';
 import { clearFailures, lockState, pinKey, recordFailure } from './loginAttempts.ts';
 
 /** Misses allowed before the first pause (the ladder's FREE_ATTEMPTS). */
@@ -32,6 +38,7 @@ function lockedMessage(retryAfterText: string): string {
 }
 
 export async function checkPin(supabase: SupabaseClient, accountId: string, pin: string): Promise<PinCheck> {
+  pinPepper();
   const key = pinKey(accountId);
   const lock = await lockState(supabase, key);
   if (lock.locked && lock.retryAfterText) {
@@ -48,7 +55,8 @@ export async function checkPin(supabase: SupabaseClient, accountId: string, pin:
     return { ok: false, reason: 'no_pin', status: 400, error: 'This account has no PIN yet. Set one on the site under Account.' };
   }
 
-  if (!verifyPin(pin, String(data.unlock_pin_hash))) {
+  const stored = String(data.unlock_pin_hash);
+  if (!(await verifyPin(pin, stored))) {
     const recorded = await recordFailure(supabase, key);
     if (recorded.retryAfterText) {
       return { ok: false, reason: 'locked', status: 429, error: lockedMessage(recorded.retryAfterText), retryAfterText: recorded.retryAfterText };
@@ -64,6 +72,7 @@ export async function checkPin(supabase: SupabaseClient, accountId: string, pin:
   }
 
   await clearFailures(supabase, key);
+  if (pinNeedsRehash(stored)) await upgradeStoredHash(supabase, accountId, 'unlock_pin_hash', stored, () => hashPin(pin));
   return { ok: true };
 }
 

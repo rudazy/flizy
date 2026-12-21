@@ -3,12 +3,14 @@
  *
  * In production (NODE_ENV=production, which every systemd unit sets) the bots
  * refuse to start while REQUIRE_UNLOCK or ENFORCE_TRUSTED is off, unless
- * ALLOW_WEAK_SECURITY_SETTINGS=1 (lib/securityConfig.js). Run this after
- * pulling and before restarting the bots.
+ * ALLOW_WEAK_SECURITY_SETTINGS=1 (lib/securityConfig.js), and while PIN_PEPPER
+ * is missing, shorter than 32 characters or the same as another secret
+ * (lib/pinPepper.js). Run this after pulling and before restarting the bots.
  *
  * Read only. It parses one env file, reads the two switches the same way the
- * bots do, and prints each switch as on or off. It never prints a value and
- * makes no network call.
+ * bots do, prints each switch as on or off, and says whether PIN_PEPPER is
+ * set, long enough and distinct. It never prints a value and makes no network
+ * call.
  *
  * VPS:
  *   cd /opt/flizy && FLIZY_ALLOW_PROD_ENV=1 node scripts/check-security-settings.js
@@ -25,6 +27,7 @@ const dotenv = require('dotenv');
 
 const { ROOT_ENV, assertEnvFileAllowed } = require('../lib/prodEnvGuard');
 const { WEAK_SETTINGS_OVERRIDE, switchesFromEnv, switchesOff, weakSettingsAllowed } = require('../lib/securityConfig');
+const { pinPepperProblems } = require('../lib/pinPepper');
 
 function envFileArg(argv) {
   const i = argv.indexOf('--env-file');
@@ -61,6 +64,18 @@ function report(env) {
   return { lines, ok: false };
 }
 
+/**
+ * PIN_PEPPER as production would read it: set, long enough, and not the value
+ * of another secret. Names only. Pure.
+ * @param {Record<string, string>} env
+ * @returns {{ lines: string[], ok: boolean }}
+ */
+function pepperReport(env) {
+  const problems = pinPepperProblems(env);
+  if (problems.length === 0) return { lines: ['PIN_PEPPER: set, long enough, distinct'], ok: true };
+  return { lines: problems.map((p) => `FAIL: ${p}`), ok: false };
+}
+
 function main() {
   let file;
   let parsed;
@@ -74,8 +89,12 @@ function main() {
     process.exit(2);
   }
   console.log(`Checked: ${path.basename(file)} (as production)`);
-  const { lines, ok } = report(parsed);
-  for (const line of lines) console.log(line);
+  const switches = report(parsed);
+  const pepper = pepperReport(parsed);
+  for (const line of [...switches.lines, ...pepper.lines]) console.log(line);
+  const ok = switches.ok && pepper.ok;
+  // One verdict over both checks: the switch line above covers the switches only.
+  console.log(ok ? 'OVERALL: PASS, the bots would start in production.' : 'OVERALL: FAIL, the bots would refuse to start in production. Fix the lines marked FAIL first.');
   process.exit(ok ? 0 : 1);
 }
 
@@ -83,4 +102,4 @@ function main() {
 const isMain = path.resolve(process.argv[1] || '') === __filename;
 if (isMain) main();
 
-module.exports = { report, envFileArg };
+module.exports = { report, pepperReport, envFileArg };

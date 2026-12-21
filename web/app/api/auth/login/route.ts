@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { rejectIfCrossOrigin } from '../../../../lib/requestOrigin.ts';
 import { getSupabase } from '../../../../lib/supabase';
-import { hashPassword, verifyPassword } from '../../../../lib/cryptoPin';
+import { hashPassword, passwordNeedsRehash, verifyPassword } from '../../../../lib/cryptoPin';
+import { upgradeStoredHash } from '../../../../lib/hashUpgrade';
 import { createSession, hasTrustedLoginDevice, revokeAllSessions } from '../../../../lib/cookies';
 import { toPublicAccount } from '../../../../lib/publicAccount';
 import { apiErrorBody } from '../../../../lib/apiError';
@@ -21,9 +22,9 @@ import { clientIpKey } from '../../../../lib/clientIp.ts';
 
 const ROUTE = 'POST /api/auth/login';
 
-/** Same cost as a real check so an unknown email is not the fast 401. */
-let dummyHash: string | null = null;
-function dummyPasswordHash(): string {
+/** Same cost as a real (v2) check so an unknown email is not the fast 401. */
+let dummyHash: Promise<string> | null = null;
+function dummyPasswordHash(): Promise<string> {
   if (!dummyHash) dummyHash = hashPassword('flizy-login-timing-dummy');
   return dummyHash;
 }
@@ -80,8 +81,8 @@ export async function POST(req: Request) {
     // Deliberately identical whether the email is unknown or the password is
     // wrong: this one stays as written. Unknown addresses still pay scrypt so
     // the 401 is not the cheap path, then they climb the same lockout ladder.
-    const stored = data?.password_hash || dummyPasswordHash();
-    const matches = verifyPassword(password, stored);
+    const stored = data?.password_hash || (await dummyPasswordHash());
+    const matches = await verifyPassword(password, stored);
     if (!data?.password_hash || !matches) {
       if (email) {
         const recorded = await recordFailedLogin(supabase, email, ipKey);
@@ -90,6 +91,10 @@ export async function POST(req: Request) {
         }
       }
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
+    // The password is right. One still in the old format is rewritten, best effort.
+    if (passwordNeedsRehash(stored)) {
+      await upgradeStoredHash(supabase, data.id, 'password_hash', stored, () => hashPassword(password));
     }
 
     /*

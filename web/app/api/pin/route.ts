@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
     }
 
-    const unlock_pin_hash = hashPin(pin);
+    const unlock_pin_hash = await hashPin(pin);
     const { error } = await supabase
       .from('accounts')
       .update({ unlock_pin_hash })

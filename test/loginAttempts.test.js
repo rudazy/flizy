@@ -26,11 +26,13 @@ const THERE = 'ip-key-owner';
 let attempts;
 let gate;
 let webCrypto;
+let passwordHash;
 
 before(async () => {
   attempts = await import('../web/lib/loginAttempts.ts');
   gate = await import('../web/lib/passwordGate.ts');
   webCrypto = await import('../web/lib/cryptoPin.ts');
+  passwordHash = await webCrypto.hashPassword(PASSWORD);
 });
 
 const empty = () => createFakeSupabase({ login_attempts: [] });
@@ -122,7 +124,7 @@ describe('login', () => {
 describe('requirePassword', () => {
   function seeded() {
     return createFakeSupabase({
-      accounts: [{ id: ACCOUNT, email: EMAIL, password_hash: webCrypto.hashPassword(PASSWORD) }],
+      accounts: [{ id: ACCOUNT, email: EMAIL, password_hash: passwordHash }],
       login_attempts: [],
     });
   }

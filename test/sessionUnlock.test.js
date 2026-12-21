@@ -18,24 +18,24 @@ describe('cryptoPin (web/lib/cryptoPin.ts, where PINs and passwords are checked)
     ({ hashPassword, hashPin, verifyPassword, verifyPin } = await import('../web/lib/cryptoPin.ts'));
   });
 
-  it('password round-trip', () => {
-    const h = hashPassword('Secret1!');
-    assert.equal(verifyPassword('Secret1!', h), true);
-    assert.equal(verifyPassword('Secret1', h), false);
-    assert.equal(verifyPassword('wrongpass1!', h), false);
+  it('password round-trip', async () => {
+    const h = await hashPassword('Secret1!');
+    assert.equal(await verifyPassword('Secret1!', h), true);
+    assert.equal(await verifyPassword('Secret1', h), false);
+    assert.equal(await verifyPassword('wrongpass1!', h), false);
   });
 
-  it('pin round-trip', () => {
-    const h = hashPin('48291');
-    assert.equal(verifyPin('48291', h), true);
-    assert.equal(verifyPin('00000', h), false);
+  it('pin round-trip', async () => {
+    const h = await hashPin('48291');
+    assert.equal(await verifyPin('48291', h), true);
+    assert.equal(await verifyPin('00000', h), false);
   });
 
-  it('never throws on garbage stored hash', () => {
-    assert.equal(verifyPassword('Secret1!', null), false);
-    assert.equal(verifyPassword('Secret1!', 'not-a-hash'), false);
-    assert.equal(verifyPassword('Secret1!', 'ab:zz'), false);
-    assert.equal(verifyPassword('Secret1!', ''), false);
+  it('never throws on garbage stored hash', async () => {
+    assert.equal(await verifyPassword('Secret1!', null), false);
+    assert.equal(await verifyPassword('Secret1!', 'not-a-hash'), false);
+    assert.equal(await verifyPassword('Secret1!', 'ab:zz'), false);
+    assert.equal(await verifyPassword('Secret1!', ''), false);
   });
 });
 

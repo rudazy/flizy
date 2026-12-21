@@ -929,6 +929,29 @@ The derivation is implemented twice, in `lib/agentWallet.js` (bot) and `web/lib/
 `test/webAgentWallet.test.js` pin the same vector on both sides, so drift fails the suite.
 Do not edit one without the other.
 
+### `PIN_PEPPER` and password hashing
+
+Unlock PINs are hashed as `scrypt(HMAC-SHA256(PIN_PEPPER, pin))` and passwords as
+`scrypt(password)` at a higher cost (N 2^15). The pepper is never in the database, so a copy of
+the database alone cannot be searched for 4 to 12 digit PINs.
+
+1. **Same value everywhere, like the derivation secret.** The bots (`/opt/flizy/.env`) and the
+   site (Vercel, Production and Preview) hold the identical string, at least 32 characters, and
+   it must not equal any other secret or signing key. In production the bots refuse to start
+   and the site's PIN routes refuse without a usable value.
+   `FLIZY_ALLOW_PROD_ENV=1 node scripts/check-security-settings.js` checks a file by name only.
+2. **Back it up with `WALLET_DERIVATION_SECRET`.** Losing or changing it stops every upgraded
+   PIN verifying. It is recoverable: each owner sets a new PIN on the site with their password.
+3. **Stored formats are versioned** (`web/lib/cryptoPin.ts`). Old hashes (`<salt>:<hash>`) still
+   verify and are rewritten in the new `v2$...` format the next time the PIN or password is
+   checked correctly, with a compare-and-set write that never fails the check.
+4. **Do not roll the site back past this change.** Code from before it cannot read the new
+   format, so a rollback would fail every login and PIN already upgraded. If something is wrong,
+   fix forward.
+
+The bot copy (`lib/cryptoPin.js`, `lib/pinPepper.js`) only verifies; `test/pinHashDrift.test.js`
+holds both copies to fixed vectors.
+
 ### Signing keys: one per role
 
 Six keys can move money on their own: `PRIVATE_KEY` (ops), `ESCROW_PRIVATE_KEY` (claim

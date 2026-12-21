@@ -57,9 +57,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
     }
 
+    const password_hash = await hashPassword(next);
     const { error } = await supabase
       .from('accounts')
-      .update({ password_hash: hashPassword(next) })
+      .update({ password_hash })
       .eq('id', accountId);
     if (error) return NextResponse.json(apiErrorBody(ROUTE, error, { accountId }), { status: 500 });
 

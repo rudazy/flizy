@@ -154,7 +154,7 @@ export async function POST(req: Request) {
 
     // Every branch pays for one hash, so the time taken does not say which
     // branch ran.
-    const password_hash = hashPassword(password);
+    const password_hash = await hashPassword(password);
 
     const { data: existing, error: readError } = await supabase
       .from('accounts')
