@@ -70,7 +70,7 @@ describe('route wiring', () => {
   });
 
   it('finds the owner by the wallet that holds the NFT, and never tells the offerer about their own offer', () => {
-    assert.match(ROUTE, /\.ilike\('agent_wallet_address', offer\.owner\.toLowerCase\(\)\)/);
+    assert.match(ROUTE, /const ownerKey = walletKey\(offer\.owner\);\s+if \(!ownerKey\) return;[\s\S]{0,200}\.eq\('agent_wallet_lc', ownerKey\)/);
     assert.match(ROUTE, /if \(!owner\?\.id \|\| owner\.id === offererId\) return;/);
   });
 

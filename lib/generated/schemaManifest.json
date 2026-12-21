@@ -40,6 +40,12 @@
     },
     {
       "kind": "check",
+      "name": "accounts.accounts_agent_wallet_lc_check",
+      "providedBy": "20261221120000_wallet_lookup_columns.sql",
+      "requiredBy": "check on accounts"
+    },
+    {
+      "kind": "check",
       "name": "accounts.accounts_business_category_check",
       "providedBy": "20261211130000_business_profile.sql",
       "requiredBy": "check on accounts"
@@ -1110,6 +1116,12 @@
       "kind": "check",
       "name": "transfers.transfers_receipt_token_format",
       "providedBy": "20261021140000_transfer_receipts.sql",
+      "requiredBy": "check on transfers"
+    },
+    {
+      "kind": "check",
+      "name": "transfers.transfers_to_address_lc_check",
+      "providedBy": "20261221120000_wallet_lookup_columns.sql",
       "requiredBy": "check on transfers"
     },
     {

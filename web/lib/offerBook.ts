@@ -21,6 +21,7 @@ import { getSupabase } from './supabase';
 import { MARKET_ABI, closedBids, listingKey, type ClosedBid, type MarketEvent, type OpenOffer } from './nftMarket.ts';
 import { marketView, type NftContext } from './nftApi.ts';
 import { verifiedCollection } from './listedNfts';
+import { walletKey } from './walletKey.ts';
 
 export type BookOffer = {
   offerId: string;
@@ -88,10 +89,12 @@ async function makerLabels(makers: string[]): Promise<Map<string, string>> {
   const supabase = getSupabase();
   await Promise.all(
     [...new Set(makers)].slice(0, 25).map(async (maker) => {
+      const makerKey = walletKey(maker);
+      if (!makerKey) return;
       const { data } = await supabase
         .from('accounts')
         .select('username, scan_show_username')
-        .ilike('agent_wallet_address', maker.toLowerCase())
+        .eq('agent_wallet_lc', makerKey)
         .maybeSingle();
       if (data?.username && data.scan_show_username === true) out.set(maker, `@${data.username}`);
     })

@@ -34,6 +34,46 @@ function compare(left, right) {
   return sa === sb ? 0 : sa < sb ? -1 : 1;
 }
 
+/**
+ * Generated columns, as the migrations define them
+ * (20261221120000_wallet_lookup_columns.sql): the database computes them from
+ * the row and refuses a write that sets one. Here they are getters on each row,
+ * so they follow any change to the source column, including direct edits a
+ * test makes to db.tables, and they are not enumerable, so whole-row
+ * comparisons in tests see the same keys as before.
+ */
+const GENERATED = {
+  accounts: { agent_wallet_lc: (r) => (r.agent_wallet_address == null ? null : String(r.agent_wallet_address).toLowerCase()) },
+  transfers: { to_address_lc: (r) => (r.to_address == null ? null : String(r.to_address).toLowerCase()) },
+};
+
+function attachGenerated(table, rows) {
+  const cols = GENERATED[table];
+  if (!cols) return;
+  for (const row of rows) {
+    for (const [col, fn] of Object.entries(cols)) {
+      const own = Object.getOwnPropertyDescriptor(row, col);
+      if (own && own.get) continue;
+      Object.defineProperty(row, col, { get: () => fn(row), enumerable: false, configurable: true });
+    }
+  }
+}
+
+/** The error Postgres returns for a write that sets a generated column, or null. */
+function generatedWriteError(table, payload) {
+  const cols = GENERATED[table];
+  if (!cols) return null;
+  const rows = Array.isArray(payload) ? payload : [payload];
+  for (const row of rows) {
+    for (const col of Object.keys(cols)) {
+      if (row && Object.prototype.hasOwnProperty.call(row, col)) {
+        return { message: `cannot insert a non-DEFAULT value into column "${col}"`, code: '428C9' };
+      }
+    }
+  }
+  return null;
+}
+
 class Query {
   constructor(db, table) {
     this.db = db;
@@ -48,6 +88,7 @@ class Query {
 
   get rows() {
     if (!this.db.tables[this.table]) this.db.tables[this.table] = [];
+    attachGenerated(this.table, this.db.tables[this.table]);
     return this.db.tables[this.table];
   }
 
@@ -220,6 +261,10 @@ class Query {
   }
 
   run() {
+    if (this.op === 'insert' || this.op === 'upsert' || this.op === 'update') {
+      const refused = generatedWriteError(this.table, this.payload);
+      if (refused) return { data: null, error: refused };
+    }
     if (this.op === 'insert') {
       const rows = Array.isArray(this.payload) ? this.payload : [this.payload];
       const created = rows.map((row) => {

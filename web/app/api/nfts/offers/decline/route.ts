@@ -11,6 +11,7 @@ import { ethFromWei } from '../../../../../lib/nftFormat.ts';
 import { notifyAllChannels } from '../../../../../lib/notifyChannels';
 import { formatOfferDeclined } from '../../../../../lib/offerNotice.ts';
 import { siteOrigin } from '../../../../../lib/siteOrigin';
+import { walletKey } from '../../../../../lib/walletKey.ts';
 
 const ROUTE = 'POST /api/nfts/offers/decline';
 const NFT_ABI = [
@@ -65,11 +66,10 @@ export async function POST(req: Request) {
 
     // The decline is saved; a notice that fails to queue is logged, not reported.
     try {
-      const { data: makerAccount } = await supabase
-        .from('accounts')
-        .select('id')
-        .ilike('agent_wallet_address', maker.toLowerCase())
-        .maybeSingle();
+      const makerKey = walletKey(maker);
+      const { data: makerAccount } = makerKey
+        ? await supabase.from('accounts').select('id').eq('agent_wallet_lc', makerKey).maybeSingle()
+        : { data: null };
       if (makerAccount?.id && makerAccount.id !== accountId) {
         const name = await nft.name().catch(() => null);
         const label = typeof name === 'string' && name.trim() ? name.trim().slice(0, 40) : 'NFT';

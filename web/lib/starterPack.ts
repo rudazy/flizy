@@ -1,5 +1,6 @@
 import { getSupabase } from './supabase.ts';
 import { STARTER_AMOUNT_ETH, STARTER_HOST } from './starterHost.ts';
+import { walletKey } from './walletKey.ts';
 
 /**
  * The starter pack on Home: link a chat, take free test ETH, send a small
@@ -44,7 +45,8 @@ export async function starterProgress(accountId: string, client?: Db): Promise<S
 
   // No one to pay (the host is this account, or has no wallet): the step is
   // not asked of anyone rather than left open forever.
-  let paidHost = !h || h.id === accountId || !ADDRESS_RE.test(wallet);
+  const hostKey = walletKey(wallet);
+  let paidHost = !h || h.id === accountId || !ADDRESS_RE.test(wallet) || !hostKey;
   if (!paidHost) {
     const { data: sends, error: sendErr } = await supabase
       .from('transfers')
@@ -52,7 +54,7 @@ export async function starterProgress(accountId: string, client?: Db): Promise<S
       .eq('account_id', accountId)
       .eq('status', 'confirmed')
       .eq('kind', 'transfer')
-      .ilike('to_address', wallet)
+      .eq('to_address_lc', hostKey)
       .limit(50);
     if (sendErr) throw new Error(sendErr.message);
     paidHost = ((sends || []) as { amount_eth: string | number | null; asset: string | null; token_address: string | null }[]).some(

@@ -4,6 +4,7 @@ import { ClientError } from './apiError.ts';
 import { assetSymbol } from './historyRow.ts';
 import { displaySafeLabel } from './sanitize.ts';
 import { ANON_PARTY } from './receiptView.ts';
+import { walletKey } from './walletKey.ts';
 
 /**
  * Shared payment receipts: /r/{token}.
@@ -152,8 +153,9 @@ export async function loadReceipt(token: string, network: string, client?: Db): 
   const sender = t.account_id
     ? ((await supabase.from('accounts').select(partyCols).eq('id', t.account_id).maybeSingle()).data as Party | null)
     : null;
-  const payee = t.to_address
-    ? ((await supabase.from('accounts').select(partyCols).ilike('agent_wallet_address', t.to_address).maybeSingle()).data as Party | null)
+  const payeeKey = walletKey(t.to_address);
+  const payee = payeeKey
+    ? ((await supabase.from('accounts').select(partyCols).eq('agent_wallet_lc', payeeKey).maybeSingle()).data as Party | null)
     : null;
 
   return {

@@ -5,6 +5,7 @@ import { listedByAddress, listedBySymbol } from './listedTokens.ts';
 import { displaySafeLabel } from './sanitize.ts';
 import { buildPayLink } from './payLink.ts';
 import type { PayAsset } from './payAsset.ts';
+import { walletKey } from './walletKey.ts';
 
 /**
  * Getting paid, seen from the payee's side: every confirmed payment into this
@@ -70,12 +71,13 @@ export async function loadReceived(
   now = Date.now()
 ): Promise<{ payments: ReceivedPayment[]; truncated: boolean }> {
   const supabase = client ?? getSupabase();
-  if (!ethers.isAddress(walletAddress)) return { payments: [], truncated: false };
+  const destKey = walletKey(walletAddress);
+  if (!destKey || !ethers.isAddress(walletAddress)) return { payments: [], truncated: false };
   const since = new Date(now - windowDays * 86400e3).toISOString();
   const { data, error } = await supabase
     .from('transfers')
     .select('id, account_id, amount_eth, asset, token_address, tx_hash, created_at, note, phone, counterparty_label')
-    .ilike('to_address', walletAddress)
+    .eq('to_address_lc', destKey)
     .eq('status', 'confirmed')
     .eq('kind', 'transfer')
     .gte('created_at', since)

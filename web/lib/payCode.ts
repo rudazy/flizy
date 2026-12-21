@@ -6,6 +6,7 @@
 import { randomInt } from 'crypto';
 import { normalizeUsername } from './username.ts';
 import { closureOf, isMissingClosureColumn } from './accountClosure.ts';
+import { walletKey } from './walletKey.ts';
 
 export const PAY_CODE_ALPHABET = '0123456789';
 export const PAY_CODE_LENGTH = 9;
@@ -142,14 +143,14 @@ export async function hasPaidMerchantBefore(
   payerAccountId: string,
   toAddress: string
 ): Promise<boolean> {
-  if (!payerAccountId || !toAddress) return false;
-  const addr = String(toAddress).toLowerCase();
+  const toKey = walletKey(toAddress);
+  if (!payerAccountId || !toKey) return false;
   const { data, error } = await supabase
     .from('transfers')
     .select('id')
     .eq('account_id', payerAccountId)
     .eq('status', 'confirmed')
-    .ilike('to_address', addr)
+    .eq('to_address_lc', toKey)
     .limit(1);
   if (error) {
     if (isMissingRelation(error)) return false;

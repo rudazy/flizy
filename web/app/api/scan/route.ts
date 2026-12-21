@@ -4,6 +4,7 @@ import { getAccountIdFromCookie } from '../../../lib/cookies';
 import { getSupabase } from '../../../lib/supabase';
 import { apiErrorBody } from '../../../lib/apiError';
 import { ethUsd } from '../../../lib/ethUsd.ts';
+import { walletKey } from '../../../lib/walletKey.ts';
 import {
   FEED_LIMIT,
   mergeFeed,
@@ -162,10 +163,11 @@ async function loadUsername(supabase: ReturnType<typeof getSupabase>, username: 
   if (!account.data?.id || account.data.scan_show_username !== true) return { activity: [], found: false as boolean | null };
   const focusAccountId = String(account.data.id);
   const wallet = storedAddress(account.data.agent_wallet_address);
+  const walletLc = walletKey(wallet);
   const [sent, received, claimsOut, claimsIn, labelled] = await Promise.all([
     supabase.from('transfers').select(TRANSFER_COLUMNS).eq('account_id', focusAccountId).order('created_at', { ascending: false }).limit(FEED_LIMIT),
-    wallet
-      ? supabase.from('transfers').select(TRANSFER_COLUMNS).ilike('to_address', wallet).order('created_at', { ascending: false }).limit(FEED_LIMIT)
+    walletLc
+      ? supabase.from('transfers').select(TRANSFER_COLUMNS).eq('to_address_lc', walletLc).order('created_at', { ascending: false }).limit(FEED_LIMIT)
       : Promise.resolve({ data: [], error: null } as QueryResult<TransferScanRow>),
     supabase.from('claims').select(CLAIM_FOCUS_COLUMNS).eq('from_account_id', focusAccountId).order('created_at', { ascending: false }).limit(FEED_LIMIT),
     supabase.from('claims').select(CLAIM_FOCUS_COLUMNS).eq('to_account_id', focusAccountId).order('created_at', { ascending: false }).limit(FEED_LIMIT),
@@ -194,12 +196,13 @@ async function loadUsername(supabase: ReturnType<typeof getSupabase>, username: 
 
 async function loadAddress(supabase: ReturnType<typeof getSupabase>, address: string) {
   const exact = storedAddress(address);
-  if (!exact) return { activity: [], found: true as boolean | null };
+  const exactKey = walletKey(exact);
+  if (!exact || !exactKey) return { activity: [], found: true as boolean | null };
   // One wallet belongs to one account. The limit only bounds a bad row.
   const owners = await supabase
     .from('accounts')
     .select('id, username, scan_show_username')
-    .ilike('agent_wallet_address', exact)
+    .eq('agent_wallet_lc', exactKey)
     .limit(8);
   if (owners.error) return { error: owners.error };
   const ownerRows = owners.data || [];
@@ -209,7 +212,7 @@ async function loadAddress(supabase: ReturnType<typeof getSupabase>, address: st
     )
   );
   const [received, labelled] = await Promise.all([
-    supabase.from('transfers').select(TRANSFER_COLUMNS).ilike('to_address', exact).order('created_at', { ascending: false }).limit(FEED_LIMIT),
+    supabase.from('transfers').select(TRANSFER_COLUMNS).eq('to_address_lc', exactKey).order('created_at', { ascending: false }).limit(FEED_LIMIT),
     supabase.from('transfers').select(TRANSFER_COLUMNS).ilike('counterparty_label', exact).order('created_at', { ascending: false }).limit(FEED_LIMIT),
   ]);
   const failed = sentGroups.find((group) => group.error)?.error || received.error || labelled.error;

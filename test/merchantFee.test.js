@@ -197,7 +197,7 @@ describe('a chat send to a business', () => {
 
   it('a business that cannot be looked up: refused, nothing planned', async () => {
     const realFrom = fake.client.from.bind(fake.client);
-    const broken = { ...fake.client, from: (t) => (t === 'accounts' ? { select: () => ({ ilike: () => ({ maybeSingle: async () => ({ data: null, error: { message: 'down' } }) }) }) } : realFrom(t)) };
+    const broken = { ...fake.client, from: (t) => (t === 'accounts' ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: 'down' } }) }) }) } : realFrom(t)) };
     const p = plan();
     const out = await SF.attachSendFee({ plan: p, supabase: broken, provider, chainKey: 'giwa_sepolia', accountId: ACCOUNT, ethBalanceWei: 10n ** 18n, gasBufferWei: 0n, env: ON, log: quiet });
     assert.equal(out.ok, false);

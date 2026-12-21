@@ -25,6 +25,7 @@ import { ethFromWei } from '../../../../lib/nftFormat.ts';
 import { claimNotice } from '../../../../lib/walletMarket.ts';
 import { CALLER_LIMITED, takeCallerAttempt } from '../../../../lib/callerLimit.ts';
 import { featureOn, pausedBody } from '../../../../lib/features.ts';
+import { walletKey } from '../../../../lib/walletKey.ts';
 
 const ACTIONS = ['list', 'cancel', 'buy', 'offer', 'offer-cancel', 'offer-accept', 'royalty', 'withdraw'] as const;
 type Action = (typeof ACTIONS)[number];
@@ -298,10 +299,12 @@ async function noticeOffer(
   offer: NonNullable<Plan['offerTo']>
 ) {
   try {
+    const ownerKey = walletKey(offer.owner);
+    if (!ownerKey) return;
     const { data: owner } = await supabase
       .from('accounts')
       .select('id')
-      .ilike('agent_wallet_address', offer.owner.toLowerCase())
+      .eq('agent_wallet_lc', ownerKey)
       .maybeSingle();
     if (!owner?.id || owner.id === offererId) return;
     const { data: offerer } = await supabase

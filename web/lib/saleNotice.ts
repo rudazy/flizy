@@ -9,6 +9,7 @@ import { getSupabase } from './supabase';
 import { notifyAllChannels } from './notifyChannels';
 import { saveIncomingPayment } from './incomingNotice.ts';
 import { formatSaleNotices, soldEvents } from './saleNoticeFormat.ts';
+import { walletKey } from './walletKey.ts';
 
 const NAME_ABI = ['function name() view returns (string)'];
 
@@ -29,10 +30,12 @@ export async function noticeSales(args: {
     const receipt = await args.provider.getTransactionReceipt(args.txHash);
     const supabase = getSupabase();
     const lookup = async (address: string) => {
+      const key = walletKey(address);
+      if (!key) return null;
       const { data } = await supabase
         .from('accounts')
         .select('id, username')
-        .ilike('agent_wallet_address', address.toLowerCase())
+        .eq('agent_wallet_lc', key)
         .maybeSingle();
       return (data as { id: string; username: string | null } | null) ?? null;
     };

@@ -7,6 +7,7 @@ import { requestByToken } from './merchantRequests.ts';
 import { publicBusiness } from './businessProfile.ts';
 import { PAYMENT_RECEIVER_CHAIN } from './paymentReceiver.ts';
 import type { ReceiptCardProps } from '../components/ReceiptCard';
+import { walletKey } from './walletKey.ts';
 
 /**
  * The receipt of a paid merchant request (Merchant Mode slice 6), shown on
@@ -89,8 +90,9 @@ async function settlingPayer(db: Db, checkoutId: string, txHash: string | null):
   if (!txHash) return outside;
   const { data: receipts } = await db.from('api_payment_receipts').select('payer').eq('transaction_id', checkoutId).eq('tx_hash', txHash.toLowerCase()).limit(1);
   const address = String(((receipts || [])[0] as { payer?: string } | undefined)?.payer || '');
-  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) return outside;
-  const { data } = await db.from('accounts').select('username, scan_show_username').ilike('agent_wallet_address', address).limit(1);
+  const payerWallet = walletKey(address);
+  if (!payerWallet) return outside;
+  const { data } = await db.from('accounts').select('username, scan_show_username').eq('agent_wallet_lc', payerWallet).limit(1);
   const acct = (data || [])[0] as { username?: string | null; scan_show_username?: boolean | null } | undefined;
   if (!acct) return outside;
   if (!acct.username) return { label: ANON_PARTY, kind: 'flizy' };

@@ -4,6 +4,7 @@ import { displaySafeLabel } from './sanitize.ts';
 import { notifyAllChannels } from './notifyChannels.ts';
 import { siteOrigin } from './siteOrigin';
 import { PAYMENT_RECEIVER_CHAIN } from './paymentReceiver.ts';
+import { walletKey } from './walletKey.ts';
 
 /**
  * The verified-payment notices of a merchant request (Merchant Mode slice 5),
@@ -80,8 +81,9 @@ export async function sendMerchantPaidNotices(db: Db, transactionId: string, pay
     if (!merchantId) return;
     const { data: merchant } = await db.from('accounts').select('business_name').eq('id', merchantId).maybeSingle();
     let payer: { id: string; username: string | null } | null = null;
-    if (payerAddress && /^0x[0-9a-fA-F]{40}$/.test(payerAddress)) {
-      const { data } = await db.from('accounts').select('id, username').ilike('agent_wallet_address', payerAddress).limit(1);
+    const payerWallet = walletKey(payerAddress);
+    if (payerWallet) {
+      const { data } = await db.from('accounts').select('id, username').eq('agent_wallet_lc', payerWallet).limit(1);
       const found = (data || [])[0] as { id: string; username: string | null } | undefined;
       if (found && found.id !== merchantId) payer = found;
     }

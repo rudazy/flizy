@@ -5,6 +5,7 @@ import { MARKET_ABI } from './nftMarket.ts';
 import { noticeSales } from './saleNotice';
 import { formatOfferReceived } from './offerNotice.ts';
 import { ethFromWei } from './nftFormat.ts';
+import { walletKey } from './walletKey.ts';
 
 /**
  * Notices for marketplace trades, announced once per transaction.
@@ -96,11 +97,12 @@ export async function noticeWalletTrade(args: {
     try {
       const nft = new ethers.Contract(offer.collection, NFT_ABI, args.provider);
       const owner = await nft.ownerOf(offer.tokenId).catch(() => null);
-      if (!owner) continue;
+      const ownerKey = walletKey(owner);
+      if (!owner || !ownerKey) continue;
       const { data: account } = await supabase
         .from('accounts')
         .select('id')
-        .ilike('agent_wallet_address', String(owner).toLowerCase())
+        .eq('agent_wallet_lc', ownerKey)
         .maybeSingle();
       if (!account?.id) continue;
       const name = await nft.name().catch(() => null);
