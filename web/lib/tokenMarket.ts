@@ -100,10 +100,10 @@ export function rangeSeconds(range: ChartRange): number {
 }
 
 /**
- * Candle sizes the chart offers. Each is drawn over as much of the 24 hours
- * Flizy reads as stays readable on a phone: 1m over the last 2 hours, 5m over
- * 12, and the longer sizes over the whole day. A 1d candle is the whole day as
- * one candle; there is no older history to draw more.
+ * Candle sizes the chart offers. Every size is drawn over the whole 24 hours
+ * Flizy reads (1m is 1,441 candles; the chart opens on the newest and pans
+ * back). A 1d candle is a UTC day, so the window shows today and the part of
+ * yesterday it covers; there is no older history to draw more.
  */
 export type ChartInterval = '1m' | '5m' | '15m' | '1h' | '4h' | '1d';
 export const CHART_INTERVALS: ChartInterval[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
@@ -117,9 +117,9 @@ export function intervalSpec(interval: ChartInterval): { bucketSec: number; wind
   const DAY = 24 * 60 * 60;
   switch (interval) {
     case '1m':
-      return { bucketSec: 60, windowSec: 2 * 60 * 60 };
+      return { bucketSec: 60, windowSec: DAY };
     case '5m':
-      return { bucketSec: 300, windowSec: 12 * 60 * 60 };
+      return { bucketSec: 300, windowSec: DAY };
     case '15m':
       return { bucketSec: 900, windowSec: DAY };
     case '1h':
@@ -181,7 +181,7 @@ export function fillCandles(candles: Candle[], bucketSec: number, windowStart: n
   if (!Number.isInteger(bucketSec) || bucketSec < 1) throw new Error('bucket');
   const first = Math.floor(windowStart / bucketSec) * bucketSec;
   const last = Math.floor(windowEnd / bucketSec) * bucketSec;
-  // A guard, not a limit the page reaches: the widest window is 144 buckets.
+  // A guard, not a limit the page reaches: the widest window (1m over a day) is 1,441 buckets.
   if ((last - first) / bucketSec > 2000) throw new Error('too many buckets');
   const byTime = new Map(candles.map((c) => [c.time, c]));
   const out: Candle[] = [];

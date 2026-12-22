@@ -13,15 +13,24 @@ import { useLocale } from './LocaleProvider';
  * price (or market cap, or ETH liquidity) after every change of its reserves.
  * The dashed gold line is the value now, which the last candle ends on.
  *
- * The library's own logo is off: it injects a style element and links to
- * TradingView with this page's address in the query string. The credit the
- * library asks for is the plain link under the chart instead.
+ * The TradingView mark at the bottom left is the library's own attribution,
+ * which its licence asks for. It is a link; the library adds this site's
+ * address to it as a referral tag, which leaves the page only if it is clicked.
  */
 
 const UP = '#2fd27a';
 const DOWN = '#f05252';
+/** Volume bars are grey, under the candles, as the design draws them. */
+const VOLUME_BAR = '#3a3a3a';
+/** Past this many candles the chart opens on the newest and pans back for more. */
+const OPEN_BARS = 300;
+const OPEN_VIEW = 240;
 const GRID = '#1f1f1f';
-const AXIS_TEXT = '#8f8f8f';
+/**
+ * Axis text. Light enough that the library also picks the light TradingView
+ * mark for a dark chart (it switches above a brightness of 160).
+ */
+const AXIS_TEXT = '#b0b0b0';
 /** The site's gold (tailwind sun): the line and tag marking the value now. */
 const SUN = '#f7d047';
 const SUN_INK = '#1a1405';
@@ -71,6 +80,8 @@ export function TokenChart({
   const bars = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const volume = useRef<ISeriesApi<'Histogram'> | null>(null);
   const nowLine = useRef<IPriceLine | null>(null);
+  /** Day candles label their ticks with dates; every other size with times, as the design does. */
+  const daily = useRef(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<Hover>(null);
@@ -91,7 +102,7 @@ export function TokenChart({
             textColor: AXIS_TEXT,
             fontFamily: FONT,
             fontSize: 12,
-            attributionLogo: false,
+            attributionLogo: true,
           },
           grid: {
             vertLines: { color: GRID, style: lw.LineStyle.Dashed },
@@ -105,7 +116,7 @@ export function TokenChart({
             secondsVisible: false,
             fixLeftEdge: true,
             fixRightEdge: true,
-            tickMarkFormatter: (time: Time, type: number) => (type < 3 ? localDay(time, locale) : localTime(time)),
+            tickMarkFormatter: (time: Time) => (daily.current ? localDay(time, locale) : localTime(time)),
           },
           localization: {
             locale,
@@ -155,17 +166,14 @@ export function TokenChart({
 
   useEffect(() => {
     if (!ready || !bars.current || !volume.current || !chart.current) return;
+    daily.current = candles.length > 1 && candles[1].time - candles[0].time >= 86400;
     bars.current.setData(
       candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close }))
     );
     const anyVolume = candles.some((c) => c.volumeEth > 0);
     volume.current.setData(
       anyVolume
-        ? candles.map((c) => ({
-            time: c.time as UTCTimestamp,
-            value: c.volumeEth,
-            color: `${c.close >= c.open ? UP : DOWN}47`,
-          }))
+        ? candles.map((c) => ({ time: c.time as UTCTimestamp, value: c.volumeEth, color: VOLUME_BAR }))
         : []
     );
     if (nowLine.current) {
@@ -183,7 +191,11 @@ export function TokenChart({
         axisLabelTextColor: SUN_INK,
       });
     }
-    chart.current.timeScale().fitContent();
+    if (candles.length > OPEN_BARS) {
+      chart.current.timeScale().setVisibleLogicalRange({ from: candles.length - OPEN_VIEW, to: candles.length - 1 });
+    } else {
+      chart.current.timeScale().fitContent();
+    }
   }, [ready, candles, currentValue]);
 
   const unreadable = failed || (!candles.length && currentValue == null);
@@ -215,14 +227,6 @@ export function TokenChart({
       {!unreadable && !candles.length ? (
         <p className="pointer-events-none absolute left-3 top-2 m-0 text-xs text-muted">{t('chart.noTrades')}</p>
       ) : null}
-      <a
-        href="https://www.tradingview.com/"
-        target="_blank"
-        rel="noreferrer noopener"
-        className="mt-1 inline-block font-mono text-[10px] text-[#6f6f6f] no-underline hover:text-[#a9a9a9]"
-      >
-        {t('token.chartCredit')}
-      </a>
     </div>
   );
 }

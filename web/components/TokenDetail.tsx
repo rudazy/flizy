@@ -729,23 +729,23 @@ export function TokenDetail({ symbol }: { symbol: string }) {
 
         {/* Chart */}
         <section className={`${CARD} p-3 min-[640px]:p-4`}>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <ChartControls metric={metric} onMetric={setMetric} interval={interval} onInterval={setChartInterval} />
-            <button
-              type="button"
-              onClick={() => setFullscreen(true)}
-              className="hit-y-44 flex h-9 w-10 items-center justify-center rounded-[8px] border border-[#2e2e2e] text-[#e6e6e6] sm:h-10 sm:w-11 sm:rounded-[9px]"
-              aria-label={t('token.fullScreen')}
-            >
-              <ExpandIcon size={17} />
-            </button>
-          </div>
+          <ChartControls
+            metric={metric}
+            onMetric={setMetric}
+            interval={interval}
+            onInterval={setChartInterval}
+            trailing={
+              <button
+                type="button"
+                onClick={() => setFullscreen(true)}
+                className="hit-y-44 flex h-9 w-9 items-center justify-center rounded-[9px] border border-[#2e2e2e] bg-[#141414] text-[#e6e6e6] sm:h-10 sm:w-10"
+                aria-label={t('token.fullScreen')}
+              >
+                <ExpandIcon size={17} />
+              </button>
+            }
+          />
           {chart}
-          <p className="m-0 mt-2 text-[11px] text-muted">
-            {ammora
-              ? t('token.ammoraNote')
-              : t('token.poolNote')}
-          </p>
         </section>
 
         {/* Trade */}
@@ -897,9 +897,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
 
       {fullscreen ? (
         <Sheet title={t(METRIC_LABEL[metric])} onClose={() => setFullscreen(false)} wide>
-          <div className="mb-3">
-            <ChartControls metric={metric} onMetric={setMetric} interval={interval} onInterval={setChartInterval} />
-          </div>
+          <ChartControls metric={metric} onMetric={setMetric} interval={interval} onInterval={setChartInterval} />
           {chart}
         </Sheet>
       ) : null}
@@ -956,24 +954,29 @@ function MenuButton({ children, onClick }: { children: ReactNode; onClick: () =>
 }
 
 /**
- * The chart's view tabs (Price, Market Cap, Liquidity) and its candle sizes.
- * Shared by the card and the full-screen sheet so the two cannot drift.
+ * The chart's view tabs (Price, Market Cap, Liquidity), its candle sizes and,
+ * on the card, the full-screen button: one row from 640px, as the design
+ * draws it. A phone is too narrow for one row, so there the tabs and the
+ * button share the first and the candle sizes fill the second. Shared by the
+ * card and the full-screen sheet so the two cannot drift.
  */
 function ChartControls({
   metric,
   onMetric,
   interval,
   onInterval,
+  trailing,
 }: {
   metric: ChartMetric;
   onMetric: (m: ChartMetric) => void;
   interval: ChartInterval;
   onInterval: (i: ChartInterval) => void;
+  trailing?: ReactNode;
 }) {
   const { t } = useLocale();
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
-      <div className="flex gap-1 rounded-[10px] border border-[#232323] bg-[#141414] p-0.5" role="tablist" aria-label={t('token.chartView')}>
+    <div className="mb-3 flex flex-wrap items-center gap-2 sm:flex-nowrap">
+      <div className="order-1 flex gap-1" role="tablist" aria-label={t('token.chartView')}>
         {METRICS.map(([id, label]) => (
           <button
             key={id}
@@ -981,15 +984,20 @@ function ChartControls({
             role="tab"
             aria-selected={metric === id}
             onClick={() => onMetric(id)}
-            className={`hit-y-44 h-8 rounded-[8px] px-2.5 font-sans text-[12px] transition-colors sm:h-9 sm:px-3.5 sm:text-[13px] ${
-              metric === id ? 'bg-sun font-semibold text-sun-ink' : 'text-[#d6d6d6] hover:text-white'
+            className={`hit-y-44 h-9 rounded-[9px] border px-3 font-sans text-[12px] transition-colors sm:h-10 sm:px-3.5 sm:text-[13px] ${
+              metric === id ? 'border-sun bg-sun font-semibold text-sun-ink' : 'border-[#2a2a2a] bg-[#141414] text-[#e6e6e6] hover:text-white'
             }`}
           >
             {t(label)}
           </button>
         ))}
       </div>
-      <div className="flex gap-0.5 rounded-[10px] border border-[#232323] bg-[#141414] p-0.5" role="tablist" aria-label={t('token.candleSize')}>
+      {trailing ? <div className="order-2 ml-auto sm:order-3 sm:ml-0">{trailing}</div> : null}
+      <div
+        className="order-3 flex w-full gap-0.5 rounded-[10px] border border-[#2a2a2a] bg-[#141414] p-0.5 sm:order-2 sm:ml-auto sm:w-auto"
+        role="tablist"
+        aria-label={t('token.candleSize')}
+      >
         {CHART_INTERVALS.map((id) => (
           <button
             key={id}
@@ -997,7 +1005,7 @@ function ChartControls({
             role="tab"
             aria-selected={interval === id}
             onClick={() => onInterval(id)}
-            className={`hit-y-44 h-8 min-w-[34px] rounded-[8px] px-1.5 font-mono text-[12px] transition-colors sm:h-9 sm:min-w-[40px] sm:px-2 sm:text-[13px] ${
+            className={`hit-y-44 h-8 flex-1 rounded-[8px] px-1.5 font-mono text-[12px] transition-colors sm:h-9 sm:min-w-[40px] sm:flex-none sm:px-2 sm:text-[13px] ${
               interval === id ? 'bg-sun-wash text-sun' : 'text-[#bdbdbd] hover:text-white'
             }`}
           >

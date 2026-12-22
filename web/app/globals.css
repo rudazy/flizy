@@ -720,6 +720,16 @@ html[data-flizy-preset='white'] .btn-primary {
   }
 }
 
+/*
+ * The TradingView mark Lightweight Charts draws on token charts (its licence
+ * attribution). Its dark-chart variant has a navy outline; this keeps the same
+ * mark in the site's neutral greys.
+ */
+a#tv-attr-logo {
+  --fill: #d1d1d1 !important;
+  --stroke: #101010 !important;
+}
+
 /* Korean breaks between words, not inside them, wherever a translated area says lang="ko". */
 :lang(ko) {
   word-break: keep-all;

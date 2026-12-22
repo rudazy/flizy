@@ -8,9 +8,10 @@
  * the price now, and high and low cover the opening, every price in the day
  * and now; candles fill every bucket of the window so the last one ends on
  * the price now; market cap is price candles times the supply; the six candle
- * sizes; the route only passes a known interval; the pool read asks for the
- * four events in one request per chunk; the chart uses Lightweight Charts
- * with its own logo off and a plain credit link; the page keeps Buy and Sell
+ * sizes, each over the whole day; the route only passes a known interval; the
+ * pool read asks for the four events in one request per chunk; the chart uses
+ * Lightweight Charts with grey volume and its TradingView mark in neutral
+ * greys; the page keeps Buy and Sell
  * straight after the chart, with the figures above it.
  *
  * Run: node --test test/tokenChartViews.test.js
@@ -231,13 +232,15 @@ describe('candle sizes', () => {
     assert.equal(market.isChartInterval(''), false);
   });
 
-  it('draws each size over a window the 24-hour read covers', () => {
-    const spec = Object.fromEntries(market.CHART_INTERVALS.map((i) => [i, market.intervalSpec(i)]));
-    assert.deepEqual(spec['1m'], { bucketSec: 60, windowSec: 7200 });
-    assert.deepEqual(spec['5m'], { bucketSec: 300, windowSec: 43200 });
-    for (const i of ['15m', '1h', '4h', '1d']) assert.equal(spec[i].windowSec, 86400);
-    assert.equal(spec['1d'].bucketSec, 86400);
-    for (const s of Object.values(spec)) assert.ok(s.windowSec <= 86400 && s.windowSec / s.bucketSec <= 150);
+  it('draws every size over the whole 24-hour read, as the design does', () => {
+    const spec = market.CHART_INTERVALS.map((i) => market.intervalSpec(i));
+    assert.deepEqual(
+      spec.map((s) => s.bucketSec),
+      [60, 300, 900, 3600, 14400, 86400]
+    );
+    for (const s of spec) assert.equal(s.windowSec, 86400);
+    // The widest (1m) stays inside fillCandles' guard.
+    assert.ok(86400 / 60 + 1 <= 2000);
   });
 
   it('level candles open where the last level closed, and leave quiet buckets to the fill', () => {
@@ -333,12 +336,17 @@ describe('snapshotFor', () => {
   });
 
   it('a short window opens at the last pool price before it', () => {
-    const snap = server.snapshotFor(day(), '1d', '1m');
+    const snap = server.snapshotFor(day(), '1h');
     assert.equal(snap.startPriceEth, 0.015);
     assert.equal(snap.candles[0].open, 0.015);
-    assert.equal(snap.trades, 3, 'the trade and volume figures are the range, not the drawn window');
-    assert.equal(snap.volumeEth, '6');
     assert.equal(snap.candles.reduce((t, c) => t + c.volumeEth, 0), 3, 'only the window\'s swap is in its bars');
+  });
+
+  it('the trade and volume figures follow the range, not the candle size', () => {
+    const snap = server.snapshotFor(day(), '1d', '1m');
+    assert.equal(snap.trades, 3);
+    assert.equal(snap.volumeEth, '6');
+    assert.equal(snap.candles.length, 1441);
   });
 
   it('a window that starts with the day opens at the day\'s opening', () => {
@@ -384,14 +392,15 @@ describe('wiring', () => {
     assert.match(src, /const read = poolDayFromLogs\(logs, \{/);
   });
 
-  it('the chart is Lightweight Charts, pinned, with its logo off and a plain credit', () => {
+  it('the chart is Lightweight Charts, pinned, with grey volume and the TradingView mark in greys', () => {
     const pkg = JSON.parse(read('web/package.json'));
     assert.equal(pkg.dependencies['lightweight-charts'], '5.4.0');
     const chart = read('web/components/TokenChart.tsx');
-    assert.match(chart, /attributionLogo: false,/);
+    assert.match(chart, /attributionLogo: true,/);
     assert.match(chart, /import\('lightweight-charts'\)/, 'loaded in the browser only');
-    assert.match(chart, /href="https:\/\/www\.tradingview\.com\/"/);
-    assert.match(chart, /rel="noreferrer noopener"/);
+    assert.match(chart, /const VOLUME_BAR = '#3a3a3a';/);
+    const css = read('web/app/globals.css');
+    assert.match(css, /a#tv-attr-logo \{\r?\n  --fill: #d1d1d1 !important;\r?\n  --stroke: #101010 !important;\r?\n\}/);
   });
 
   it('the page keeps Buy and Sell straight after the chart, with the figures above it', () => {
