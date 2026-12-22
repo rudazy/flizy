@@ -1,236 +1,228 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { CandlestickData, IChartApi, IPriceLine, ISeriesApi, Time, UTCTimestamp } from 'lightweight-charts';
 import type { Candle } from '../lib/tokenMarket';
 import { useLocale } from './LocaleProvider';
 
 /**
- * The price chart on a token page, drawn as SVG.
+ * The chart on a token page, drawn with TradingView Lightweight Charts.
  *
- * A pool's price only changes when somebody trades, so the line is a step:
- * flat at the price the window opened at, moving at each trade, and running
- * to the right edge at the pool price now. A quiet range is a flat line, not
- * an empty box, because a flat line is what the price did.
+ * The candles arrive complete from the server: one per bucket across the
+ * window, a quiet bucket holding the previous close, built from the pool's own
+ * price (or market cap, or ETH liquidity) after every change of its reserves.
+ * The dashed gold line is the value now, which the last candle ends on.
  *
- * The same drawing serves the Market Cap and Liquidity views: they pass their
- * own candles, start and current value, and a label for screen readers.
+ * The library's own logo is off: it injects a style element and links to
+ * TradingView with this page's address in the query string. The credit the
+ * library asks for is the plain link under the chart instead.
  */
 
 const UP = '#2fd27a';
 const DOWN = '#f05252';
 const GRID = '#1f1f1f';
 const AXIS_TEXT = '#8f8f8f';
-const RIGHT_AXIS = 64;
-const BOTTOM_AXIS = 22;
-const TOP_PAD = 10;
-/** Share of the plot the volume bars may use, at the bottom. */
-const VOLUME_SHARE = 0.18;
 /** The site's gold (tailwind sun): the line and tag marking the value now. */
 const SUN = '#f7d047';
 const SUN_INK = '#1a1405';
+/** Share of the height the volume bars may use, at the bottom. */
+const VOLUME_SHARE = 0.18;
+const FONT = 'var(--font-geist-mono), ui-monospace, monospace';
 
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => setWidth(el.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width];
-}
-
-/** Two or three significant figures, the way the price axis reads. */
-export function axisPrice(v: number): string {
+/** Five significant figures, trailing zeros dropped: 0.012605, 1260.5, 42.51. */
+export function chartValue(v: number): string {
   if (!Number.isFinite(v)) return '';
   if (v === 0) return '0';
-  return Number(v.toPrecision(v < 1 ? 2 : 4)).toString();
+  return Number(v.toPrecision(5)).toString();
 }
 
-function clock(seconds: number): string {
-  const d = new Date(seconds * 1000);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
 }
+
+/** The reader's local time; the library works in UTC seconds. */
+function localTime(time: Time): string {
+  const d = new Date(Number(time) * 1000);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function localDay(time: Time, locale: string): string {
+  return new Date(Number(time) * 1000).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+}
+
+type Hover = { open: number; high: number; low: number; close: number } | null;
 
 export function TokenChart({
   candles,
-  startPriceEth,
-  currentPriceEth,
-  windowStart,
-  windowEnd,
-  mode,
+  currentValue,
   height = 300,
   label,
 }: {
   candles: Candle[];
-  startPriceEth: number | null;
-  currentPriceEth: number | null;
-  windowStart: number;
-  windowEnd: number;
-  mode: 'line' | 'candle';
+  /** The value now; marked with the dashed line. */
+  currentValue: number | null;
   height?: number;
   /** What the chart shows, for screen readers. Defaults to the price chart. */
   label?: string;
 }) {
-  const [ref, width] = useWidth<HTMLDivElement>();
-  const { t } = useLocale();
-  const start = startPriceEth ?? candles[0]?.open ?? currentPriceEth;
-  const end = currentPriceEth ?? candles[candles.length - 1]?.close ?? start;
+  const { t, locale } = useLocale();
+  const box = useRef<HTMLDivElement>(null);
+  const chart = useRef<IChartApi | null>(null);
+  const bars = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const volume = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const nowLine = useRef<IPriceLine | null>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [hover, setHover] = useState<Hover>(null);
 
-  if (start == null || end == null || windowEnd <= windowStart) {
-    return (
-      <div ref={ref} className="flex items-center justify-center text-sm text-muted" style={{ height }}>
-        {t('chart.unreadable')}
-      </div>
+  // One chart per mount. The library is loaded here, in the browser only, and
+  // never in the first page bundle.
+  useEffect(() => {
+    let disposed = false;
+    let made: IChartApi | null = null;
+    import('lightweight-charts')
+      .then((lw) => {
+        const el = box.current;
+        if (disposed || !el) return;
+        made = lw.createChart(el, {
+          autoSize: true,
+          layout: {
+            background: { type: lw.ColorType.Solid, color: 'transparent' },
+            textColor: AXIS_TEXT,
+            fontFamily: FONT,
+            fontSize: 12,
+            attributionLogo: false,
+          },
+          grid: {
+            vertLines: { color: GRID, style: lw.LineStyle.Dashed },
+            horzLines: { color: GRID, style: lw.LineStyle.Dashed },
+          },
+          crosshair: { mode: lw.CrosshairMode.Normal },
+          rightPriceScale: { borderColor: GRID, scaleMargins: { top: 0.08, bottom: VOLUME_SHARE + 0.04 } },
+          timeScale: {
+            borderColor: GRID,
+            timeVisible: true,
+            secondsVisible: false,
+            fixLeftEdge: true,
+            fixRightEdge: true,
+            tickMarkFormatter: (time: Time, type: number) => (type < 3 ? localDay(time, locale) : localTime(time)),
+          },
+          localization: {
+            locale,
+            priceFormatter: chartValue,
+            timeFormatter: (time: Time) => `${localDay(time, locale)} ${localTime(time)}`,
+          },
+        });
+        bars.current = made.addSeries(lw.CandlestickSeries, {
+          upColor: UP,
+          downColor: DOWN,
+          borderUpColor: UP,
+          borderDownColor: DOWN,
+          wickUpColor: UP,
+          wickDownColor: DOWN,
+          // The gold line below marks now; the library's own last-value line would repeat it.
+          priceLineVisible: false,
+          lastValueVisible: false,
+          // Prices here are far below the default step of 0.01.
+          priceFormat: { type: 'custom', formatter: chartValue, minMove: 1e-12 },
+        });
+        volume.current = made.addSeries(lw.HistogramSeries, {
+          priceScaleId: 'volume',
+          priceLineVisible: false,
+          lastValueVisible: false,
+          priceFormat: { type: 'custom', formatter: chartValue, minMove: 1e-12 },
+        });
+        made.priceScale('volume').applyOptions({ scaleMargins: { top: 1 - VOLUME_SHARE, bottom: 0 }, visible: false });
+        made.subscribeCrosshairMove((param) => {
+          const bar = bars.current ? (param.seriesData.get(bars.current) as CandlestickData | undefined) : undefined;
+          setHover(bar && 'open' in bar ? { open: bar.open, high: bar.high, low: bar.low, close: bar.close } : null);
+        });
+        chart.current = made;
+        setReady(true);
+      })
+      .catch(() => {
+        if (!disposed) setFailed(true);
+      });
+    return () => {
+      disposed = true;
+      made?.remove();
+      chart.current = null;
+      bars.current = null;
+      volume.current = null;
+      nowLine.current = null;
+    };
+  }, [locale]);
+
+  useEffect(() => {
+    if (!ready || !bars.current || !volume.current || !chart.current) return;
+    bars.current.setData(
+      candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close }))
     );
-  }
+    const anyVolume = candles.some((c) => c.volumeEth > 0);
+    volume.current.setData(
+      anyVolume
+        ? candles.map((c) => ({
+            time: c.time as UTCTimestamp,
+            value: c.volumeEth,
+            color: `${c.close >= c.open ? UP : DOWN}47`,
+          }))
+        : []
+    );
+    if (nowLine.current) {
+      bars.current.removePriceLine(nowLine.current);
+      nowLine.current = null;
+    }
+    if (currentValue != null && Number.isFinite(currentValue)) {
+      nowLine.current = bars.current.createPriceLine({
+        price: currentValue,
+        color: SUN,
+        lineWidth: 1,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        axisLabelColor: SUN,
+        axisLabelTextColor: SUN_INK,
+      });
+    }
+    chart.current.timeScale().fitContent();
+  }, [ready, candles, currentValue]);
 
-  const plotW = Math.max(0, width - RIGHT_AXIS);
-  const plotH = height - BOTTOM_AXIS - TOP_PAD;
-  const values = [start, end, ...candles.flatMap((c) => [c.high, c.low])].filter((v) => Number.isFinite(v) && v > 0);
-  let min = Math.min(...values);
-  let max = Math.max(...values);
-  if (max - min < max * 1e-6) {
-    // A flat range: give it room so the line sits mid-chart, not on an edge.
-    min *= 0.95;
-    max *= 1.05;
-  }
-  const pad = (max - min) * 0.1;
-  min = Math.max(0, min - pad);
-  max += pad;
-  const priceH = plotH * (1 - VOLUME_SHARE);
-
-  const x = (t: number) => ((t - windowStart) / (windowEnd - windowStart)) * plotW;
-  const y = (p: number) => TOP_PAD + (1 - (p - min) / (max - min)) * priceH;
-
-  const up = end >= start;
-  const lineColor = up ? UP : DOWN;
-
-  // Step path: hold the last price until the next trade.
-  let path = `M0 ${y(start)}`;
-  for (const c of candles) {
-    path += ` H${x(c.time)} V${y(c.close)}`;
-  }
-  path += ` H${plotW} V${y(end)}`;
-  const fill = `${path} V${TOP_PAD + priceH} H0 Z`;
-
-  const ticksY = [0, 1, 2, 3].map((i) => max - ((max - min) * i) / 3);
-  // A narrow range can round two ticks to the same text; add digits until they differ.
-  let yLabels = ticksY.map(axisPrice);
-  for (let digits = 3; digits <= 6 && new Set(yLabels).size < yLabels.length; digits++) {
-    yLabels = ticksY.map((v) => (Number.isFinite(v) && v !== 0 ? Number(v.toPrecision(digits)).toString() : axisPrice(v)));
-  }
-  const ticksX = [0, 1, 2, 3, 4, 5, 6].map((i) => windowStart + ((windowEnd - windowStart) * i) / 6);
-  // A time label is about 40px wide; on a narrow plot skip ticks so none overlap.
-  const xEvery = Math.max(1, Math.ceil(48 / Math.max(1, plotW / 6)));
-  const maxVol = Math.max(0, ...candles.map((c) => c.volumeEth));
-  const bucket = candles.length > 1 ? candles[1].time - candles[0].time : (windowEnd - windowStart) / 30;
-  const barW = Math.max(2, (bucket / (windowEnd - windowStart)) * plotW * 0.7);
+  const unreadable = failed || (!candles.length && currentValue == null);
 
   return (
-    <div ref={ref} className="relative w-full" style={{ height }}>
-      {width > 0 ? (
-        <svg width={width} height={height} role="img" aria-label={label ?? t('token.priceChart')}>
-          <defs>
-            <linearGradient id="token-chart-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={lineColor} stopOpacity="0.32" />
-              <stop offset="100%" stopColor={lineColor} stopOpacity="0" />
-            </linearGradient>
-          </defs>
-
-          {ticksY.map((v, i) => (
-            <g key={`y${i}`}>
-              <line x1={0} x2={plotW} y1={y(v)} y2={y(v)} stroke={GRID} strokeDasharray="3 4" />
-              <text x={plotW + 8} y={y(v) + 4} fill={AXIS_TEXT} fontSize="12" fontFamily="var(--font-geist-mono), monospace">
-                {yLabels[i]}
-              </text>
-            </g>
-          ))}
-          {ticksX.map((t, i) => (
-            <g key={`x${i}`}>
-              <line x1={x(t)} x2={x(t)} y1={TOP_PAD} y2={TOP_PAD + plotH} stroke={GRID} strokeDasharray="3 4" />
-              {i % xEvery === 0 ? (
-                <text
-                  x={i === 0 ? 0 : i === ticksX.length - 1 ? plotW : x(t)}
-                  y={height - 5}
-                  fill={AXIS_TEXT}
-                  fontSize="12"
-                  textAnchor={i === 0 ? 'start' : i === ticksX.length - 1 ? 'end' : 'middle'}
-                  fontFamily="var(--font-geist-mono), monospace"
-                >
-                  {clock(t)}
-                </text>
-              ) : null}
-            </g>
-          ))}
-
-          {maxVol > 0
-            ? candles.map((c) => {
-                const h = (c.volumeEth / maxVol) * plotH * VOLUME_SHARE;
-                return (
-                  <rect
-                    key={`v${c.time}`}
-                    x={x(c.time)}
-                    y={TOP_PAD + plotH - h}
-                    width={barW}
-                    height={h}
-                    fill={c.close >= c.open ? UP : DOWN}
-                    opacity={0.28}
-                  />
-                );
-              })
-            : null}
-
-          {mode === 'line' ? (
-            <>
-              <path d={fill} fill="url(#token-chart-fill)" />
-              <path d={path} fill="none" stroke={lineColor} strokeWidth={2} strokeLinejoin="round" />
-            </>
-          ) : (
-            <>
-              <path d={path} fill="none" stroke={lineColor} strokeWidth={1} strokeOpacity={0.35} />
-              {candles.map((c) => {
-                const color = c.close >= c.open ? UP : DOWN;
-                const cx = x(c.time) + barW / 2;
-                const top = y(Math.max(c.open, c.close));
-                const bodyH = Math.max(1.5, Math.abs(y(c.open) - y(c.close)));
-                return (
-                  <g key={`c${c.time}`}>
-                    <line x1={cx} x2={cx} y1={y(c.high)} y2={y(c.low)} stroke={color} strokeWidth={1.2} />
-                    <rect x={cx - barW / 2} y={top} width={barW} height={bodyH} fill={color} rx={1} />
-                  </g>
-                );
-              })}
-            </>
-          )}
-
-          {/* The value now: a dashed line across the plot, tagged on the axis. */}
-          <g>
-            <line x1={0} x2={plotW} y1={y(end)} y2={y(end)} stroke={SUN} strokeOpacity={0.75} strokeDasharray="3 4" />
-            <rect x={plotW + 2} y={y(end) - 11} width={RIGHT_AXIS - 4} height={22} rx={5} fill={SUN} />
-            <text
-              x={plotW + RIGHT_AXIS / 2}
-              y={y(end) + 4}
-              fill={SUN_INK}
-              fontSize="12"
-              fontWeight="700"
-              textAnchor="middle"
-              fontFamily="var(--font-geist-mono), monospace"
-            >
-              {axisPrice(end)}
-            </text>
-          </g>
-        </svg>
+    <div className="relative w-full">
+      <div ref={box} role="img" aria-label={label ?? t('token.priceChart')} style={{ height }} className={unreadable ? 'hidden' : 'w-full'} />
+      {unreadable ? (
+        <div className="flex items-center justify-center text-sm text-muted" style={{ height }}>
+          {t('chart.unreadable')}
+        </div>
       ) : null}
-      {!candles.length ? (
-        <p className="pointer-events-none absolute left-3 top-2 m-0 text-xs text-muted">
-          {t('chart.noTrades')}
+      {!unreadable && hover ? (
+        <p className="pointer-events-none absolute left-2 top-1 z-10 m-0 flex gap-2.5 font-mono text-[11px] text-[#a9a9a9]">
+          {(
+            [
+              ['O', hover.open],
+              ['H', hover.high],
+              ['L', hover.low],
+              ['C', hover.close],
+            ] as const
+          ).map(([k, v]) => (
+            <span key={k}>
+              {k} <span className={hover.close >= hover.open ? 'text-[#2fd27a]' : 'text-[#f05252]'}>{chartValue(v)}</span>
+            </span>
+          ))}
         </p>
       ) : null}
+      {!unreadable && !candles.length ? (
+        <p className="pointer-events-none absolute left-3 top-2 m-0 text-xs text-muted">{t('chart.noTrades')}</p>
+      ) : null}
+      <a
+        href="https://www.tradingview.com/"
+        target="_blank"
+        rel="noreferrer noopener"
+        className="mt-1 inline-block font-mono text-[10px] text-[#6f6f6f] no-underline hover:text-[#a9a9a9]"
+      >
+        {t('token.chartCredit')}
+      </a>
     </div>
   );
 }

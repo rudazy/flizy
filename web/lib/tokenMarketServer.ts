@@ -16,16 +16,19 @@
 import { ethers } from 'ethers';
 import { getDexAddresses, getWebChain } from './dexServer';
 import {
+  addVolume,
   blockChunks,
-  buildCandles,
   buildLevelCandles,
   bucketForRange,
   changePct,
-  dayStats,
+  fillCandles,
   intervalSpec,
+  poolLevels,
   printFromSwap,
   rangeSeconds,
+  reservesBefore,
   scaleCandles,
+  spotDayStats,
   traderFromTransfers,
   type Candle,
   type ChartInterval,
@@ -33,12 +36,17 @@ import {
   type DayStats,
   type LevelPoint,
   type Print,
+  type ReserveChange,
+  type Reserves,
 } from './tokenMarket';
 
 const SWAP_ABI = [
   'event Swap(address indexed sender, uint amount0In, uint amount1In, uint amount0Out, uint amount1Out, address indexed to)',
-  // The pool's reserves after every change (trades, adds, removes): the liquidity series.
+  // The pool's reserves after every change (trades, adds, removes): its price and liquidity.
   'event Sync(uint112 reserve0, uint112 reserve1)',
+  // Read only for the day's first change, to know the reserves before it.
+  'event Mint(address indexed sender, uint amount0, uint amount1)',
+  'event Burn(address indexed sender, uint amount0, uint amount1, address indexed to)',
   'function token0() view returns (address)',
   'function getReserves() view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast)',
 ];
@@ -95,11 +103,9 @@ export type TokenSnapshot = {
   /** The same window as candles: market cap (price times the fixed supply) and the pool's ETH liquidity. */
   marketCapCandles: Candle[];
   liquidityCandles: Candle[];
-  startMarketCapEth: number | null;
-  startLiquidityEth: number | null;
   /**
-   * The chart's ends. A pool price only moves when somebody trades, so the line
-   * starts at the last price before the window and runs to now at the pool price.
+   * The chart's window, and the pool price it opened at: the last price before
+   * the window, or the day's opening price when the window starts with the day.
    */
   windowStart: number;
   windowEnd: number;
@@ -122,8 +128,6 @@ export type TokenDay = {
     | 'candles'
     | 'marketCapCandles'
     | 'liquidityCandles'
-    | 'startMarketCapEth'
-    | 'startLiquidityEth'
     | 'windowStart'
     | 'windowEnd'
     | 'startPriceEth'
@@ -132,8 +136,17 @@ export type TokenDay = {
     | 'chartError'
   >;
   prints: Print[];
+  /** The pool price (ETH per whole token) after each Sync in the day, oldest first. */
+  spot: LevelPoint[];
   /** The pool's ETH reserve after each Sync in the day, oldest first. */
   liquidity: LevelPoint[];
+  /**
+   * Price and liquidity when the day opened: the reserves before its first
+   * change, or the pool now when nothing changed. Null when they cannot be
+   * known (the first change was not a standard swap, add or remove).
+   */
+  openPriceEth: number | null;
+  openLiquidityEth: number | null;
   activity: ActivityRow[];
   now: number;
   chartError: boolean;
@@ -175,13 +188,13 @@ async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promis
 }
 
 /**
- * Swap and Sync logs over [from, to], in one request per chunk (the topics are
- * an OR), read in chunks GIWA accepts. A chunk refused twice is left out and
+ * Swap, Sync, Mint and Burn logs over [from, to], in one request per chunk
+ * (the topics are an OR), read in chunks GIWA accepts. A chunk refused twice is left out and
  * the others are kept, so one bad chunk cannot blank the chart; only when
  * every chunk fails does the read fail.
  */
 async function swapLogs(provider: ethers.JsonRpcProvider, pair: string, from: number, to: number) {
-  const topic = [iface.getEvent('Swap')!.topicHash, iface.getEvent('Sync')!.topicHash];
+  const topic = ['Swap', 'Sync', 'Mint', 'Burn'].map((name) => iface.getEvent(name)!.topicHash);
   const chunks = blockChunks(from, to, LOG_CHUNK);
   const parts = await inBatches(chunks, CHUNK_PARALLEL, async ([a, b]) => {
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -195,6 +208,99 @@ async function swapLogs(provider: ethers.JsonRpcProvider, pair: string, from: nu
   });
   if (chunks.length && parts.every((p) => p === null)) throw new Error('every log chunk failed');
   return { logs: parts.flatMap((p) => p ?? []), missed: parts.filter((p) => p === null).length };
+}
+
+/** A pair log as eth_getLogs returns it: enough to order, pair and parse it. */
+export type PoolLog = { blockNumber: number; index: number; transactionHash: string; topics: readonly string[]; data: string };
+
+/**
+ * A day of one pair's logs, read in chain order: the pool price and ETH
+ * liquidity after every Sync, the swaps as prints, and the price and
+ * liquidity when the day opened.
+ *
+ * The opening is exact: a V2 pair emits Sync and then, in the same
+ * transaction, the Swap, Mint or Burn that caused it, so the reserves before
+ * the day's first change are its Sync minus what that event moved. With no
+ * change in the day the pool held today's reserves all day. When the first
+ * Sync has no such partner (a bare sync() call) the opening is not known and
+ * is null rather than guessed.
+ */
+export function poolDayFromLogs<L extends PoolLog>(
+  logs: L[],
+  opts: { tokenIs0: boolean; decimals: number; timeOf: (blockNumber: number) => number; currentPriceEth: number | null; currentLiquidityEth: number | null }
+): {
+  spot: LevelPoint[];
+  liquidity: LevelPoint[];
+  withPrints: Array<{ log: L; print: Print }>;
+  openPriceEth: number | null;
+  openLiquidityEth: number | null;
+} {
+  const ordered = logs.slice().sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+  const parsedLogs = ordered.map((log) => {
+    try {
+      return { log, parsed: iface.parseLog({ topics: [...log.topics], data: log.data }) };
+    } catch {
+      return { log, parsed: null };
+    }
+  });
+  const spot: LevelPoint[] = [];
+  const liquidity: LevelPoint[] = [];
+  const withPrints: Array<{ log: L; print: Print }> = [];
+  let firstChange: { after: Reserves; change: ReserveChange | null } | null = null;
+  for (let i = 0; i < parsedLogs.length; i += 1) {
+    const { log, parsed } = parsedLogs[i];
+    if (parsed && parsed.name === 'Sync') {
+      const after = { r0: parsed.args.reserve0 as bigint, r1: parsed.args.reserve1 as bigint };
+      const levels = poolLevels(after, opts.tokenIs0, opts.decimals);
+      const time = opts.timeOf(log.blockNumber);
+      if (levels.priceEth != null) spot.push({ time, value: levels.priceEth });
+      if (Number.isFinite(levels.liquidityEth)) liquidity.push({ time, value: levels.liquidityEth });
+      if (!firstChange) {
+        const next = parsedLogs[i + 1];
+        const paired = next && next.log.transactionHash === log.transactionHash && next.log.index === log.index + 1 ? next.parsed : null;
+        let change: ReserveChange | null = null;
+        if (paired?.name === 'Swap') {
+          change = {
+            kind: 'swap',
+            amount0In: paired.args.amount0In as bigint,
+            amount1In: paired.args.amount1In as bigint,
+            amount0Out: paired.args.amount0Out as bigint,
+            amount1Out: paired.args.amount1Out as bigint,
+          };
+        } else if (paired?.name === 'Mint' || paired?.name === 'Burn') {
+          change = { kind: paired.name === 'Mint' ? 'mint' : 'burn', amount0: paired.args.amount0 as bigint, amount1: paired.args.amount1 as bigint };
+        }
+        firstChange = { after, change };
+      }
+      continue;
+    }
+    if (!parsed || parsed.name !== 'Swap') continue;
+    const print = printFromSwap({
+      flzIsToken0: opts.tokenIs0,
+      amount0In: parsed.args.amount0In as bigint,
+      amount1In: parsed.args.amount1In as bigint,
+      amount0Out: parsed.args.amount0Out as bigint,
+      amount1Out: parsed.args.amount1Out as bigint,
+      time: opts.timeOf(log.blockNumber),
+      tokenDecimals: opts.decimals,
+    });
+    if (print) withPrints.push({ log, print });
+  }
+
+  let openPriceEth: number | null = null;
+  let openLiquidityEth: number | null = null;
+  if (!firstChange) {
+    openPriceEth = opts.currentPriceEth;
+    openLiquidityEth = opts.currentLiquidityEth;
+  } else {
+    const before = firstChange.change ? reservesBefore(firstChange.after, firstChange.change) : null;
+    if (before) {
+      const levels = poolLevels(before, opts.tokenIs0, opts.decimals);
+      openPriceEth = levels.priceEth;
+      openLiquidityEth = levels.liquidityEth;
+    }
+  }
+  return { spot, liquidity, withPrints, openPriceEth, openLiquidityEth };
 }
 
 export async function loadFlzDay(): Promise<FlzDay> {
@@ -224,7 +330,10 @@ export async function loadTokenDay(target: TokenPool): Promise<TokenDay> {
       liquidityEth: null,
     },
     prints: [],
+    spot: [],
     liquidity: [],
+    openPriceEth: null,
+    openLiquidityEth: null,
     activity: [],
     now: Math.floor(Date.now() / 1000),
     chartError: false,
@@ -274,33 +383,19 @@ export async function loadTokenDay(target: TokenPool): Promise<TokenDay> {
 
     const { logs, missed } = await swapLogs(provider, target.pair, fromNumber, headNumber);
     day.partial = missed > 0;
-    const withPrints: Array<{ log: ethers.Log; print: Print }> = [];
-    for (const log of logs) {
-      let parsed: ethers.LogDescription | null = null;
-      try {
-        parsed = iface.parseLog(log);
-      } catch {
-        parsed = null;
-      }
-      if (parsed && parsed.name === 'Sync') {
-        const reserveEth = (flzIs0 ? parsed.args.reserve1 : parsed.args.reserve0) as bigint;
-        const value = Number(ethers.formatEther(reserveEth));
-        if (Number.isFinite(value)) day.liquidity.push({ time: timeOf(log.blockNumber), value });
-        continue;
-      }
-      if (!parsed || parsed.name !== 'Swap') continue;
-      const print = printFromSwap({
-        flzIsToken0: flzIs0,
-        amount0In: parsed.args.amount0In as bigint,
-        amount1In: parsed.args.amount1In as bigint,
-        amount0Out: parsed.args.amount0Out as bigint,
-        amount1Out: parsed.args.amount1Out as bigint,
-        time: timeOf(log.blockNumber),
-        tokenDecimals: target.decimals,
-      });
-      if (print) withPrints.push({ log, print });
-    }
+    const read = poolDayFromLogs(logs, {
+      tokenIs0: flzIs0,
+      decimals: target.decimals,
+      timeOf,
+      currentPriceEth: day.pool.priceEth == null ? null : Number(day.pool.priceEth),
+      currentLiquidityEth: day.pool.liquidityEth == null ? null : Number(day.pool.liquidityEth),
+    });
+    const withPrints = read.withPrints;
     day.prints = withPrints.map((w) => w.print);
+    day.spot = read.spot;
+    day.liquidity = read.liquidity;
+    day.openPriceEth = read.openPriceEth;
+    day.openLiquidityEth = read.openLiquidityEth;
 
     // Who traded, for the newest trades only: one receipt each.
     const plumbing = [target.pair, dex.dexRouter, dex.feeRouter, dex.wrappedNative];
@@ -345,35 +440,34 @@ export function snapshotFor(day: FlzDay, range: ChartRange, interval: ChartInter
   const spec = interval ? intervalSpec(interval) : { bucketSec: bucketForRange(range), windowSec: rangeSeconds(range) };
   const windowStart = day.now - spec.windowSec;
   const windowPrints = since(spec.windowSec);
-  const before = day.prints.filter((p) => p.time < windowStart);
+  const spot = day.spot ?? [];
+  const liquidity = day.liquidity ?? [];
   const poolPrice = day.pool.priceEth == null ? null : Number(day.pool.priceEth);
-  // The last trade before the window set the price the window opened at. With
-  // none in the day, the first trade inside it is the best known opening; with
-  // no trade at all the pool price has not moved.
-  const startPriceEth = before.length
-    ? before[before.length - 1].priceEth
-    : windowPrints.length
-      ? windowPrints[0].priceEth
-      : poolPrice;
+
+  // A window opens at the last level before it, or at the day's opening when
+  // it starts with the day.
+  const opening = (points: LevelPoint[], dayOpen: number | null) => {
+    const before = points.filter((p) => p.time < windowStart);
+    return before.length ? before[before.length - 1].value : dayOpen;
+  };
+  const series = (points: LevelPoint[], start: number | null) =>
+    fillCandles(
+      buildLevelCandles(points.filter((p) => p.time >= windowStart), spec.bucketSec, start),
+      spec.bucketSec,
+      windowStart,
+      day.now,
+      start
+    );
+  const startPriceEth = opening(spot, day.openPriceEth ?? null);
+  const candles = addVolume(series(spot, startPriceEth), windowPrints, spec.bucketSec);
   const volume = rangePrints.reduce((total, p) => total + (Number.isFinite(p.volumeEth) && p.volumeEth > 0 ? p.volumeEth : 0), 0);
-  const candles = buildCandles(windowPrints, spec.bucketSec);
 
   // Market cap is price times the fixed supply; the supply is the ratio of the
   // two figures already read from the pool, so no further read is needed.
   const cap = day.pool.marketCapEth == null ? NaN : Number(day.pool.marketCapEth);
   const supply = poolPrice && poolPrice > 0 && Number.isFinite(cap) ? cap / poolPrice : NaN;
-  const marketCapCandles = Number.isFinite(supply) && supply > 0 ? scaleCandles(candles, supply) : [];
+  const hasSupply = Number.isFinite(supply) && supply > 0;
 
-  // Liquidity opens at the last level before the window; with no Sync in the
-  // whole day the pool has not changed and today's level holds throughout.
-  const levelBefore = day.liquidity.filter((p) => p.time < windowStart);
-  const inWindow = day.liquidity.filter((p) => p.time >= windowStart);
-  const currentLiquidity = day.pool.liquidityEth == null ? null : Number(day.pool.liquidityEth);
-  const startLiquidityEth = levelBefore.length
-    ? levelBefore[levelBefore.length - 1].value
-    : inWindow.length
-      ? null
-      : currentLiquidity;
   // A partial read still draws the chart, but a count or a total from it would undercount.
   const unknown = day.chartError || Boolean(day.partial);
   return {
@@ -384,14 +478,14 @@ export function snapshotFor(day: FlzDay, range: ChartRange, interval: ChartInter
     range,
     interval,
     candles,
-    marketCapCandles,
-    liquidityCandles: buildLevelCandles(inWindow, spec.bucketSec, startLiquidityEth),
-    startMarketCapEth: startPriceEth != null && Number.isFinite(supply) && supply > 0 ? startPriceEth * supply : null,
-    startLiquidityEth,
+    marketCapCandles: hasSupply ? scaleCandles(candles, supply) : [],
+    liquidityCandles: series(liquidity, opening(liquidity, day.openLiquidityEth ?? null)),
     windowStart,
     windowEnd: day.now,
     startPriceEth,
-    day: unknown ? null : dayStats(since(DAY_SECONDS)),
+    day: unknown
+      ? null
+      : spotDayStats({ open: day.openPriceEth ?? null, points: spot, current: poolPrice, prints: since(DAY_SECONDS) }),
     activity: day.activity,
     chartError: day.chartError,
   };

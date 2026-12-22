@@ -1,5 +1,7 @@
 /**
- * Pool prints become candles only when a swap actually happened.
+ * Pool prints: a swap's price, side and size, only when a swap actually
+ * happened. The chart and the 24-hour figures are pinned in
+ * test/tokenChartViews.test.js.
  *
  * Run: node --test test/tokenMarket.test.js
  */
@@ -59,24 +61,6 @@ describe('token market prints', () => {
     );
   });
 
-  it('buckets two prints into one candle and keeps the later close', () => {
-    const candles = market.buildCandles(
-      [
-        { time: 100, priceEth: 1, volumeEth: 2 },
-        { time: 110, priceEth: 3, volumeEth: 4 },
-        { time: 400, priceEth: 2, volumeEth: 1 },
-      ],
-      60
-    );
-    assert.equal(candles.length, 2);
-    assert.equal(candles[0].open, 1);
-    assert.equal(candles[0].high, 3);
-    assert.equal(candles[0].low, 1);
-    assert.equal(candles[0].close, 3);
-    assert.equal(candles[0].volumeEth, 6);
-    assert.equal(candles[1].time, 360);
-  });
-
   it('refuses a change from a single print', () => {
     assert.equal(market.changePct([{ time: 1, priceEth: 2, volumeEth: 1 }]), null);
     const change = market.changePct([
@@ -121,22 +105,6 @@ describe('reading a day of the pool', () => {
     assert.equal(market.isChartRange('1d'), true);
     assert.equal(market.isChartRange('all'), false);
     assert.equal(market.rangeSeconds('1d'), 86400);
-  });
-
-  it('works out the 24-hour figures, and invents none for a quiet day', () => {
-    const stats = market.dayStats([
-      { time: 1, priceEth: 0.002, volumeEth: 0.1, side: 'buy' },
-      { time: 2, priceEth: 0.003, volumeEth: 0.2, side: 'buy' },
-      { time: 3, priceEth: 0.0025, volumeEth: 0.05, side: 'sell' },
-    ]);
-    assert.equal(stats.high, 0.003);
-    assert.equal(stats.low, 0.002);
-    assert.ok(Math.abs(stats.volumeEth - 0.35) < 1e-12);
-    assert.equal(stats.trades, 3);
-    assert.equal(stats.buys, 2);
-    assert.equal(stats.sells, 1);
-    assert.ok(Math.abs(stats.changePct - 25) < 1e-9);
-    assert.deepEqual(market.dayStats([]), { high: null, low: null, volumeEth: 0, trades: 0, buys: 0, sells: 0, changePct: null });
   });
 
   it('finds the trader in the FLZ transfers, not the address that sent the transaction', () => {

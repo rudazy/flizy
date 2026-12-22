@@ -1,9 +1,12 @@
 /**
- * Trade prints and candles for a listed pool.
+ * Trade prints, pool prices and candles for a token's ETH pool.
  *
- * A print is one swap: ETH paid or received, divided by FLZ moved. It is a
- * trade price, not a dollar mark and not a fabricated candle. One print is a
- * price. A change needs two.
+ * A print is one swap: ETH paid or received, divided by tokens moved. It gives
+ * the trade's volume, side and size. The price the chart, the 24-hour change,
+ * high and low use is the pool's own price after every change of its reserves
+ * (each Sync), the same price the page shows as "now", so the last candle
+ * always ends on it. A trade's average price differs from that by the trade's
+ * price impact, which on a thin pool is large.
  */
 
 import { ethers } from 'ethers';
@@ -69,38 +72,6 @@ export function printFromSwap(args: {
   return { time: args.time, priceEth, volumeEth, side, flzAmount: tokenAmount };
 }
 
-export function buildCandles(prints: Print[], bucketSec: number): Candle[] {
-  if (!Number.isInteger(bucketSec) || bucketSec < 1) {
-    throw new Error('bucket');
-  }
-  const sorted = prints
-    .filter((print) => Number.isFinite(print.time) && Number.isFinite(print.priceEth) && print.priceEth > 0)
-    .slice()
-    .sort((a, b) => a.time - b.time);
-  const buckets = new Map<number, Candle>();
-  for (const print of sorted) {
-    const time = Math.floor(print.time / bucketSec) * bucketSec;
-    const volume = Number.isFinite(print.volumeEth) && print.volumeEth > 0 ? print.volumeEth : 0;
-    const existing = buckets.get(time);
-    if (!existing) {
-      buckets.set(time, {
-        time,
-        open: print.priceEth,
-        high: print.priceEth,
-        low: print.priceEth,
-        close: print.priceEth,
-        volumeEth: volume,
-      });
-      continue;
-    }
-    existing.high = Math.max(existing.high, print.priceEth);
-    existing.low = Math.min(existing.low, print.priceEth);
-    existing.close = print.priceEth;
-    existing.volumeEth += volume;
-  }
-  return [...buckets.values()];
-}
-
 /** Percent move from the first print to the last. One print is not a move. */
 export function changePct(prints: Print[]): number | null {
   const sorted = prints
@@ -160,12 +131,12 @@ export function intervalSpec(interval: ChartInterval): { bucketSec: number; wind
   }
 }
 
-/** A level read from the pool at a moment, such as its ETH reserve after a Sync. */
+/** A level read from the pool at a moment: its price or its ETH reserve after a Sync. */
 export type LevelPoint = { time: number; value: number };
 
 /**
- * Candles for a level that only changes at events (the pool's ETH liquidity
- * after each Sync). Each candle opens at the level the previous one closed
+ * Candles for a level that only changes at events (the pool's price or its
+ * ETH liquidity after each Sync). Each candle opens at the level the previous one closed
  * at, or at `startValue` (the level before the window) for the first; a
  * bucket with no event is left out, as price candles leave out buckets with no
  * trade. Volume is not a property of a level, so it is zero.
@@ -198,6 +169,90 @@ export function buildLevelCandles(points: LevelPoint[], bucketSec: number, start
 export function scaleCandles(candles: Candle[], factor: number): Candle[] {
   if (!Number.isFinite(factor) || factor <= 0) return [];
   return candles.map((c) => ({ ...c, open: c.open * factor, high: c.high * factor, low: c.low * factor, close: c.close * factor }));
+}
+
+/**
+ * One candle per bucket from the window's first bucket to its last. A bucket
+ * with no event holds the previous close (a pool's price does not move
+ * without a trade), so the chart's time axis is real time and quiet stretches
+ * read as flat. Before the first known level nothing is drawn.
+ */
+export function fillCandles(candles: Candle[], bucketSec: number, windowStart: number, windowEnd: number, startValue: number | null): Candle[] {
+  if (!Number.isInteger(bucketSec) || bucketSec < 1) throw new Error('bucket');
+  const first = Math.floor(windowStart / bucketSec) * bucketSec;
+  const last = Math.floor(windowEnd / bucketSec) * bucketSec;
+  // A guard, not a limit the page reaches: the widest window is 144 buckets.
+  if ((last - first) / bucketSec > 2000) throw new Error('too many buckets');
+  const byTime = new Map(candles.map((c) => [c.time, c]));
+  const out: Candle[] = [];
+  let close = startValue != null && Number.isFinite(startValue) ? startValue : null;
+  for (let t = first; t <= last; t += bucketSec) {
+    const real = byTime.get(t);
+    if (real) {
+      out.push(real);
+      close = real.close;
+    } else if (close != null) {
+      out.push({ time: t, open: close, high: close, low: close, close, volumeEth: 0 });
+    }
+  }
+  return out;
+}
+
+/** Adds each swap's ETH to the candle of its bucket. */
+export function addVolume(candles: Candle[], prints: Print[], bucketSec: number): Candle[] {
+  const out = candles.map((c) => ({ ...c, volumeEth: 0 }));
+  const byTime = new Map(out.map((c) => [c.time, c]));
+  for (const p of prints) {
+    if (!Number.isFinite(p.time) || !Number.isFinite(p.volumeEth) || p.volumeEth <= 0) continue;
+    const c = byTime.get(Math.floor(p.time / bucketSec) * bucketSec);
+    if (c) c.volumeEth += p.volumeEth;
+  }
+  return out;
+}
+
+/** The pool's reserves, token0 then token1, as a pair holds them. */
+export type Reserves = { r0: bigint; r1: bigint };
+
+/** What a pair event did to the reserves; the Sync just before it gives the reserves after. */
+export type ReserveChange =
+  | { kind: 'swap'; amount0In: bigint; amount1In: bigint; amount0Out: bigint; amount1Out: bigint }
+  | { kind: 'mint'; amount0: bigint; amount1: bigint }
+  | { kind: 'burn'; amount0: bigint; amount1: bigint };
+
+/**
+ * The reserves before an event, from the reserves after it (its Sync) and the
+ * amounts it moved. A swap left the pool holding in minus out more; a mint
+ * added its amounts and a burn took its amounts away. This is how the price
+ * when the day opened is known exactly without reading old chain state. Null
+ * when the result would be negative (the pair is not a standard V2 pair).
+ */
+export function reservesBefore(after: Reserves, change: ReserveChange): Reserves | null {
+  let r0: bigint;
+  let r1: bigint;
+  if (change.kind === 'swap') {
+    r0 = after.r0 - change.amount0In + change.amount0Out;
+    r1 = after.r1 - change.amount1In + change.amount1Out;
+  } else if (change.kind === 'mint') {
+    r0 = after.r0 - change.amount0;
+    r1 = after.r1 - change.amount1;
+  } else {
+    r0 = after.r0 + change.amount0;
+    r1 = after.r1 + change.amount1;
+  }
+  return r0 < 0n || r1 < 0n ? null : { r0, r1 };
+}
+
+/**
+ * ETH per whole token, and the ETH side, from a pair's reserves. Null for an
+ * empty side, which has no price.
+ */
+export function poolLevels(reserves: Reserves, tokenIs0: boolean, tokenDecimals: number): { priceEth: number | null; liquidityEth: number } {
+  const token = tokenIs0 ? reserves.r0 : reserves.r1;
+  const eth = tokenIs0 ? reserves.r1 : reserves.r0;
+  const liquidityEth = Number(ethers.formatEther(eth));
+  if (token <= 0n || eth <= 0n) return { priceEth: null, liquidityEth };
+  const priceEth = Number(ethers.formatEther((eth * 10n ** BigInt(tokenDecimals)) / token));
+  return { priceEth: Number.isFinite(priceEth) && priceEth > 0 ? priceEth : null, liquidityEth };
 }
 
 export function sumVolume(prints: Print[]): number {
@@ -233,17 +288,26 @@ export type DayStats = {
   changePct: number | null;
 };
 
-/** The 24-hour figures from a day of prints. Nothing is invented for a quiet day. */
-export function dayStats(prints: Print[]): DayStats {
-  const valid = prints.filter((p) => Number.isFinite(p.priceEth) && p.priceEth > 0);
+/**
+ * The 24-hour figures. The change runs from the pool price when the day opened
+ * to the price now; high and low cover the opening, every price the pool held
+ * during the day and the price now. With no reserve change in the day there is
+ * no change to state (null), and high and low are the one price it held.
+ * Volume, trades and sides come from the swaps.
+ */
+export function spotDayStats(args: { open: number | null; points: LevelPoint[]; current: number | null; prints: Print[] }): DayStats {
+  const ok = (v: number | null | undefined): v is number => v != null && Number.isFinite(v) && v > 0;
+  const levels = [args.open, ...args.points.map((p) => p.value), args.current].filter(ok);
+  const valid = args.prints.filter((p) => Number.isFinite(p.priceEth) && p.priceEth > 0);
+  const moved = args.points.length > 0 && ok(args.open) && ok(args.current);
   return {
-    high: valid.length ? Math.max(...valid.map((p) => p.priceEth)) : null,
-    low: valid.length ? Math.min(...valid.map((p) => p.priceEth)) : null,
+    high: levels.length ? Math.max(...levels) : null,
+    low: levels.length ? Math.min(...levels) : null,
     volumeEth: sumVolume(valid),
     trades: valid.length,
     buys: valid.filter((p) => p.side === 'buy').length,
     sells: valid.filter((p) => p.side === 'sell').length,
-    changePct: changePct(valid),
+    changePct: moved ? (((args.current as number) - (args.open as number)) / (args.open as number)) * 100 : null,
   };
 }
 

@@ -494,18 +494,14 @@ export function TokenDetail({ symbol }: { symbol: string }) {
   const series = !market
     ? null
     : metric === 'cap'
-      ? { candles: market.marketCapCandles, start: market.startMarketCapEth, now: market.marketCapEth }
+      ? { candles: market.marketCapCandles, now: market.marketCapEth }
       : metric === 'liquidity'
-        ? { candles: market.liquidityCandles, start: market.startLiquidityEth, now: market.liquidityEth }
-        : { candles: market.candles, start: market.startPriceEth, now: market.priceEth };
+        ? { candles: market.liquidityCandles, now: market.liquidityEth }
+        : { candles: market.candles, now: market.priceEth };
   const chart = market && series ? (
     <TokenChart
       candles={series.candles}
-      startPriceEth={series.start}
-      currentPriceEth={series.now == null ? null : Number(series.now)}
-      windowStart={market.windowStart}
-      windowEnd={market.windowEnd}
-      mode="candle"
+      currentValue={series.now == null ? null : Number(series.now)}
       height={fullscreen ? 460 : phone ? 220 : 300}
       label={t(METRIC_LABEL[metric])}
     />
