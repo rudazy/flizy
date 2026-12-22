@@ -11,6 +11,9 @@ import { useLocale } from './LocaleProvider';
  * flat at the price the window opened at, moving at each trade, and running
  * to the right edge at the pool price now. A quiet range is a flat line, not
  * an empty box, because a flat line is what the price did.
+ *
+ * The same drawing serves the Market Cap and Liquidity views: they pass their
+ * own candles, start and current value, and a label for screen readers.
  */
 
 const UP = '#2fd27a';
@@ -22,6 +25,9 @@ const BOTTOM_AXIS = 22;
 const TOP_PAD = 10;
 /** Share of the plot the volume bars may use, at the bottom. */
 const VOLUME_SHARE = 0.18;
+/** The site's gold (tailwind sun): the line and tag marking the value now. */
+const SUN = '#f7d047';
+const SUN_INK = '#1a1405';
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
@@ -58,6 +64,7 @@ export function TokenChart({
   windowEnd,
   mode,
   height = 300,
+  label,
 }: {
   candles: Candle[];
   startPriceEth: number | null;
@@ -66,6 +73,8 @@ export function TokenChart({
   windowEnd: number;
   mode: 'line' | 'candle';
   height?: number;
+  /** What the chart shows, for screen readers. Defaults to the price chart. */
+  label?: string;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const { t } = useLocale();
@@ -125,7 +134,7 @@ export function TokenChart({
   return (
     <div ref={ref} className="relative w-full" style={{ height }}>
       {width > 0 ? (
-        <svg width={width} height={height} role="img" aria-label={t('token.priceChart')}>
+        <svg width={width} height={height} role="img" aria-label={label ?? t('token.priceChart')}>
           <defs>
             <linearGradient id="token-chart-fill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={lineColor} stopOpacity="0.32" />
@@ -199,13 +208,14 @@ export function TokenChart({
             </>
           )}
 
-          {/* The pool price now, tagged on the price axis. */}
+          {/* The value now: a dashed line across the plot, tagged on the axis. */}
           <g>
-            <rect x={plotW + 2} y={y(end) - 11} width={RIGHT_AXIS - 4} height={22} rx={5} fill={lineColor} />
+            <line x1={0} x2={plotW} y1={y(end)} y2={y(end)} stroke={SUN} strokeOpacity={0.75} strokeDasharray="3 4" />
+            <rect x={plotW + 2} y={y(end) - 11} width={RIGHT_AXIS - 4} height={22} rx={5} fill={SUN} />
             <text
               x={plotW + RIGHT_AXIS / 2}
               y={y(end) + 4}
-              fill="#0b0b0b"
+              fill={SUN_INK}
               fontSize="12"
               fontWeight="700"
               textAnchor="middle"

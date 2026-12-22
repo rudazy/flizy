@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAccountIdFromCookie } from '../../../../lib/cookies';
 import { ClientError, apiErrorBodyAllowingClientError } from '../../../../lib/apiError';
-import { isChartRange } from '../../../../lib/tokenMarket';
+import { isChartInterval, isChartRange, type ChartInterval } from '../../../../lib/tokenMarket';
 import { snapshotFor } from '../../../../lib/tokenMarketServer';
 import { cachedFlzDay, cachedTokenDay } from '../../../../lib/flzMarketCache';
 import { ethUsd } from '../../../../lib/ethUsd';
@@ -9,6 +9,12 @@ import { describeHeldToken, describeListedToken } from '../../../../lib/accountT
 import { anonymousReadLimit } from '../../../../lib/readLimit';
 
 const ROUTE = 'GET /api/tokens/[symbol]';
+
+/** The candle size asked for (?interval=), or null for the range's own candles. */
+function intervalOf(req: Request): ChartInterval | null {
+  const raw = new URL(req.url).searchParams.get('interval') || '';
+  return isChartInterval(raw) ? raw : null;
+}
 
 
 /**
@@ -42,7 +48,7 @@ export async function GET(req: Request, { params: paramsIn }: { params: Promise<
         cachedTokenDay(held.address, held.symbol, held.decimals).catch(() => null),
         ethUsd(),
       ]);
-      return NextResponse.json({ held, market: day ? snapshotFor(day, range) : null, usdPerEth });
+      return NextResponse.json({ held, market: day ? snapshotFor(day, range, intervalOf(req)) : null, usdPerEth });
     }
 
     const symbol = raw.toLowerCase();
@@ -54,7 +60,7 @@ export async function GET(req: Request, { params: paramsIn }: { params: Promise<
     const range = isChartRange(requested) ? requested : '1h';
     const [day, usdPerEth] = await Promise.all([cachedFlzDay(), ethUsd()]);
     // usdPerEth is for the ≈ dollar figures only; null when the price source is down.
-    return NextResponse.json({ market: snapshotFor(day, range), usdPerEth });
+    return NextResponse.json({ market: snapshotFor(day, range, intervalOf(req)), usdPerEth });
   } catch (err) {
     const status = err instanceof ClientError ? 400 : 500;
     return NextResponse.json(apiErrorBodyAllowingClientError(ROUTE, err), { status });

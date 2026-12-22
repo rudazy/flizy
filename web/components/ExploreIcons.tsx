@@ -755,18 +755,6 @@ export function ExpandIcon({ size, strokeWidth = 1.8, className }: IconProps) {
   );
 }
 
-export function CandlesIcon({ size, strokeWidth = 1.8, className }: IconProps) {
-  return (
-    <Svg size={size} className={className}>
-      <g strokeWidth={strokeWidth}>
-        <path d="M7 3v4M7 15v6M17 3v6M17 17v4" />
-        <rect x="5" y="7" width="4" height="8" rx="1" />
-        <rect x="15" y="9" width="4" height="8" rx="1" />
-      </g>
-    </Svg>
-  );
-}
-
 export function DropletIcon({ size, strokeWidth = 1.8, className }: IconProps) {
   return (
     <Svg size={size} className={className}>

@@ -18,7 +18,7 @@ import { useWalletMode } from './WalletModeBits';
 import { LINK_KINDS, LINK_LABEL } from './AccountProjects';
 import { shrinkProjectImage } from '../lib/projectImage';
 import type { HolderView } from '../lib/tokenHolders';
-import type { ChartRange } from '../lib/tokenMarket';
+import { CHART_INTERVALS, type ChartInterval } from '../lib/tokenMarket';
 import type { ActivityRow, TokenSnapshot } from '../lib/tokenMarketServer';
 import type { Thesis, ThesisComment, TokenProfile } from '../lib/tokenSocial';
 import { useFeatures } from './FeaturesProvider';
@@ -28,11 +28,10 @@ import {
   ArrowLeftIcon,
   BarChartIcon,
   BookOpenIcon,
-  CandlesIcon,
   CartIcon,
-  ChartLineIcon,
   ChatBubblesIcon,
   CheckIcon,
+  ClockIcon,
   CloseIcon,
   CoinsIcon,
   CommentIcon,
@@ -56,7 +55,7 @@ import {
 } from './ExploreIcons';
 
 /**
- * A token's page: price, chart, trade, the pool's figures, recent trades and
+ * A token's page: price, the pool's figures, chart, trade, recent trades and
  * holders. FLZ, the listed token, also has its profile, watchlist and theses.
  * Any other token opens the same page by its contract, read from its own ETH
  * pool and without the FLZ-only parts. Only FLZ and the listed tokens trade
@@ -87,11 +86,18 @@ const PRIMARY_BUTTON =
 const FIELD =
   'w-full rounded-[8px] border border-[#383838] bg-[#0d0d0d] px-3 font-sans text-sm text-[#f5f5f5] outline-none transition-colors placeholder:text-[#858585] focus:border-sun/70';
 
-const RANGES: Array<[ChartRange, string]> = [
-  ['1h', '1H'],
-  ['4h', '4H'],
-  ['1d', '1D'],
+/** What the chart draws: the price, the price times the supply, or the pool's ETH. */
+type ChartMetric = 'price' | 'cap' | 'liquidity';
+const METRICS: Array<[ChartMetric, MessageKey]> = [
+  ['price', 'token.chartPrice'],
+  ['cap', 'token.marketCap'],
+  ['liquidity', 'tokens.liquidity'],
 ];
+const METRIC_LABEL: Record<ChartMetric, MessageKey> = {
+  price: 'token.priceChart',
+  cap: 'token.marketCapChart',
+  liquidity: 'token.liquidityChart',
+};
 
 const SENTIMENT_LABEL: Record<string, MessageKey> = { bullish: 'token.bullish', neutral: 'token.neutral', bearish: 'token.bearish' };
 const SENTIMENT_TONE: Record<string, string> = {
@@ -178,10 +184,10 @@ export function TokenDetail({ symbol }: { symbol: string }) {
   const { tokenSocial } = useFeatures();
   const social = listed && walletMode == null && tokenSocial;
 
-  const [range, setRange] = useState<ChartRange>('1d');
-  const [chartMode, setChartMode] = useState<'line' | 'candle'>('line');
+  const [interval, setChartInterval] = useState<ChartInterval>('5m');
+  const [metric, setMetric] = useState<ChartMetric>('price');
   const [fullscreen, setFullscreen] = useState(false);
-  /** Phones get a shorter chart so the price, chart and trade buttons share one screen. */
+  /** Phones get a shorter chart so it and the trade buttons fit one screen. */
   const [phone, setPhone] = useState(false);
   const [market, setMarket] = useState<TokenSnapshot | null>(null);
   const [usdPerEth, setUsdPerEth] = useState<number | null>(null);
@@ -253,11 +259,13 @@ export function TokenDetail({ symbol }: { symbol: string }) {
   const marketToken = useRef(tokenRef);
   marketToken.current = tokenRef;
 
-  const loadMarket = useCallback(async (which: ChartRange) => {
+  const loadMarket = useCallback(async (which: ChartInterval) => {
     const mine = tokenRef;
     setMarketError('');
     try {
-      const res = await fetch(`/api/tokens/${tokenRef}?range=${which}`);
+      // The range is the day, so the trade and volume figures are 24-hour ones;
+      // the interval sets the candle size and how much of the day is drawn.
+      const res = await fetch(`/api/tokens/${tokenRef}?range=1d&interval=${which}`);
       const body = await res.json().catch(() => ({}));
       if (marketToken.current !== mine) return;
       if (body.listedSymbol === 'flz') {
@@ -353,8 +361,8 @@ export function TokenDetail({ symbol }: { symbol: string }) {
 
   useEffect(() => {
     if (!listed && !imported) return;
-    void loadMarket(range);
-  }, [listed, imported, range, loadMarket]);
+    void loadMarket(interval);
+  }, [listed, imported, interval, loadMarket]);
 
   useEffect(() => {
     const query = window.matchMedia('(max-width: 639px)');
@@ -483,15 +491,23 @@ export function TokenDetail({ symbol }: { symbol: string }) {
     }
   }
 
-  const chart = market ? (
+  const series = !market
+    ? null
+    : metric === 'cap'
+      ? { candles: market.marketCapCandles, start: market.startMarketCapEth, now: market.marketCapEth }
+      : metric === 'liquidity'
+        ? { candles: market.liquidityCandles, start: market.startLiquidityEth, now: market.liquidityEth }
+        : { candles: market.candles, start: market.startPriceEth, now: market.priceEth };
+  const chart = market && series ? (
     <TokenChart
-      candles={market.candles}
-      startPriceEth={market.startPriceEth}
-      currentPriceEth={market.priceEth == null ? null : Number(market.priceEth)}
+      candles={series.candles}
+      startPriceEth={series.start}
+      currentPriceEth={series.now == null ? null : Number(series.now)}
       windowStart={market.windowStart}
       windowEnd={market.windowEnd}
-      mode={chartMode}
-      height={fullscreen ? 460 : phone ? 200 : 280}
+      mode="candle"
+      height={fullscreen ? 460 : phone ? 220 : 300}
+      label={t(METRIC_LABEL[metric])}
     />
   ) : noPool && !ammora ? (
     <div className="flex h-[200px] items-center justify-center rounded-[10px] bg-[#141414] px-6 text-center text-sm text-muted sm:h-[280px]">
@@ -574,7 +590,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
               </p>
             </div>
           </div>
-          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 gap-1.5 sm:gap-2">
             <SearchButton className={SQUARE_BUTTON} iconSize={18} />
             <NoticeBell className={SQUARE_BUTTON} iconSize={18} />
             {social ? (
@@ -684,44 +700,49 @@ export function TokenDetail({ symbol }: { symbol: string }) {
 
         {marketError && !(ammora || (imported && ammoraUi && !ammoraChecked)) ? <p className="alert alert-error">{marketError}</p> : null}
 
+        {/* Figures */}
+        <section className="grid grid-cols-3 gap-2 sm:gap-2.5">
+          <Figure icon={<CoinsIcon size={18} />} label={t('token.marketCap')} value={ethText(t, market?.marketCapEth, 4)} sub={usdText(market?.marketCapEth, usdPerEth)} />
+          <Figure icon={<DropletIcon size={18} />} label={t('tokens.liquidity')} value={ethText(t, market?.liquidityEth, 4)} sub={usdText(market?.liquidityEth, usdPerEth)} />
+          <Figure icon={<PeopleIcon size={18} />} label={t('token.holders')} value={holderCount == null ? '-' : holderCount.toLocaleString('en-US')} />
+          <Figure
+            icon={<BarChartIcon size={18} />}
+            label={t('token.volume24')}
+            value={day ? ethText(t, day.volumeEth, 4) : '-'}
+            sub={day ? usdText(day.volumeEth, usdPerEth) : null}
+          />
+          <Figure
+            icon={<SwapArrowsIcon size={18} />}
+            label={t('token.trades24')}
+            value={day ? String(day.trades) : '-'}
+            sub={
+              day ? (
+                <>
+                  <span className={UP}>{t('token.buys', { n: String(day.buys) })}</span>{' '}
+                  <span className={DOWN}>{t('token.sells', { n: String(day.sells) })}</span>
+                </>
+              ) : null
+            }
+          />
+          <Figure
+            icon={<TrendUpIcon size={18} />}
+            label={t('token.change24')}
+            value={<span className={change24 ? (changeUp ? UP : DOWN) : ''}>{change24 ?? t('token.noTrades')}</span>}
+          />
+        </section>
+
         {/* Chart */}
         <section className={`${CARD} p-3 min-[640px]:p-4`}>
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <div className="flex gap-1" role="tablist" aria-label={t('token.chartRange')}>
-              {RANGES.map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={range === id}
-                  onClick={() => setRange(id)}
-                  className={`hit-y-44 h-9 min-w-[42px] rounded-[8px] px-2 font-mono text-[13px] transition-colors sm:h-10 sm:min-w-[52px] sm:rounded-[9px] sm:px-3 sm:text-sm ${
-                    range === id ? 'bg-sun-wash text-sun' : 'text-[#bdbdbd] hover:text-white'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setChartMode((m) => (m === 'line' ? 'candle' : 'line'))}
-                className={`hit-y-44 flex h-9 w-10 items-center justify-center rounded-[8px] sm:h-10 sm:w-11 sm:rounded-[9px] ${chartMode === 'candle' ? 'bg-sun-wash text-sun' : 'bg-[#161616] text-[#e0a85a]'}`}
-                aria-label={chartMode === 'line' ? t('token.showCandles') : t('token.showLine')}
-                aria-pressed={chartMode === 'candle'}
-              >
-                {chartMode === 'line' ? <CandlesIcon size={18} /> : <ChartLineIcon size={18} />}
-              </button>
-              <button
-                type="button"
-                onClick={() => setFullscreen(true)}
-                className="hit-y-44 flex h-9 w-10 items-center justify-center rounded-[8px] border border-[#2e2e2e] text-[#e6e6e6] sm:h-10 sm:w-11 sm:rounded-[9px]"
-                aria-label={t('token.fullScreen')}
-              >
-                <ExpandIcon size={17} />
-              </button>
-            </div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <ChartControls metric={metric} onMetric={setMetric} interval={interval} onInterval={setChartInterval} />
+            <button
+              type="button"
+              onClick={() => setFullscreen(true)}
+              className="hit-y-44 flex h-9 w-10 items-center justify-center rounded-[8px] border border-[#2e2e2e] text-[#e6e6e6] sm:h-10 sm:w-11 sm:rounded-[9px]"
+              aria-label={t('token.fullScreen')}
+            >
+              <ExpandIcon size={17} />
+            </button>
           </div>
           {chart}
           <p className="m-0 mt-2 text-[11px] text-muted">
@@ -753,37 +774,6 @@ export function TokenDetail({ symbol }: { symbol: string }) {
         {!ammora && imported && !flizyVerified && (!ammoraUi || ammoraChecked) ? (
           <p className="m-0 -mt-2 text-[12px] text-muted">{t('token.verifiedOnly')}</p>
         ) : null}
-
-        {/* Figures */}
-        <section className="grid grid-cols-3 gap-2 sm:gap-2.5">
-          <Figure icon={<CoinsIcon size={18} />} label={t('token.marketCap')} value={ethText(t, market?.marketCapEth, 4)} sub={usdText(market?.marketCapEth, usdPerEth)} />
-          <Figure icon={<DropletIcon size={18} />} label={t('tokens.liquidity')} value={ethText(t, market?.liquidityEth, 4)} sub={usdText(market?.liquidityEth, usdPerEth)} />
-          <Figure icon={<PeopleIcon size={18} />} label={t('token.holders')} value={holderCount == null ? '-' : holderCount.toLocaleString('en-US')} />
-          <Figure
-            icon={<BarChartIcon size={18} />}
-            label={t('token.volume24')}
-            value={day ? ethText(t, day.volumeEth, 4) : '-'}
-            sub={day ? usdText(day.volumeEth, usdPerEth) : null}
-          />
-          <Figure
-            icon={<SwapArrowsIcon size={18} />}
-            label={t('token.trades24')}
-            value={day ? String(day.trades) : '-'}
-            sub={
-              day ? (
-                <>
-                  <span className={UP}>{t('token.buys', { n: String(day.buys) })}</span>{' '}
-                  <span className={DOWN}>{t('token.sells', { n: String(day.sells) })}</span>
-                </>
-              ) : null
-            }
-          />
-          <Figure
-            icon={<TrendUpIcon size={18} />}
-            label={t('token.change24')}
-            value={<span className={change24 ? (changeUp ? UP : DOWN) : ''}>{change24 ?? t('token.noTrades')}</span>}
-          />
-        </section>
 
         {/* Tabs */}
         <div role="tablist" aria-label={t('ammora.tokenField')} className={`grid border-b border-[#232323] ${social ? 'grid-cols-4' : 'grid-cols-3'}`}>
@@ -910,18 +900,9 @@ export function TokenDetail({ symbol }: { symbol: string }) {
       </div>
 
       {fullscreen ? (
-        <Sheet title={t('token.priceChart')} onClose={() => setFullscreen(false)} wide>
-          <div className="mb-3 flex gap-1">
-            {RANGES.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setRange(id)}
-                className={`hit-y-44 h-10 min-w-[52px] rounded-[9px] px-3 font-mono text-sm ${range === id ? 'bg-sun-wash text-sun' : 'text-[#bdbdbd]'}`}
-              >
-                {label}
-              </button>
-            ))}
+        <Sheet title={t(METRIC_LABEL[metric])} onClose={() => setFullscreen(false)} wide>
+          <div className="mb-3">
+            <ChartControls metric={metric} onMetric={setMetric} interval={interval} onInterval={setChartInterval} />
           </div>
           {chart}
         </Sheet>
@@ -933,7 +914,7 @@ export function TokenDetail({ symbol }: { symbol: string }) {
           onSide={setTradeSide}
           onClose={() => setTradeSide(null)}
           // Balances and history follow the sheet's announceTx; only the market is this page's.
-          onTraded={() => void loadMarket(range)}
+          onTraded={() => void loadMarket(interval)}
           symbol={ticker}
           logo={ammora?.image || logoSrc}
           priceEth={ammora ? ammoraPrice : market?.priceEth == null ? null : Number(market.priceEth)}
@@ -978,10 +959,64 @@ function MenuButton({ children, onClick }: { children: ReactNode; onClick: () =>
   );
 }
 
+/**
+ * The chart's view tabs (Price, Market Cap, Liquidity) and its candle sizes.
+ * Shared by the card and the full-screen sheet so the two cannot drift.
+ */
+function ChartControls({
+  metric,
+  onMetric,
+  interval,
+  onInterval,
+}: {
+  metric: ChartMetric;
+  onMetric: (m: ChartMetric) => void;
+  interval: ChartInterval;
+  onInterval: (i: ChartInterval) => void;
+}) {
+  const { t } = useLocale();
+  return (
+    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+      <div className="flex gap-1 rounded-[10px] border border-[#232323] bg-[#141414] p-0.5" role="tablist" aria-label={t('token.chartView')}>
+        {METRICS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={metric === id}
+            onClick={() => onMetric(id)}
+            className={`hit-y-44 h-8 rounded-[8px] px-2.5 font-sans text-[12px] transition-colors sm:h-9 sm:px-3.5 sm:text-[13px] ${
+              metric === id ? 'bg-sun font-semibold text-sun-ink' : 'text-[#d6d6d6] hover:text-white'
+            }`}
+          >
+            {t(label)}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-0.5 rounded-[10px] border border-[#232323] bg-[#141414] p-0.5" role="tablist" aria-label={t('token.candleSize')}>
+        {CHART_INTERVALS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={interval === id}
+            onClick={() => onInterval(id)}
+            className={`hit-y-44 h-8 min-w-[34px] rounded-[8px] px-1.5 font-mono text-[12px] transition-colors sm:h-9 sm:min-w-[40px] sm:px-2 sm:text-[13px] ${
+              interval === id ? 'bg-sun-wash text-sun' : 'text-[#bdbdbd] hover:text-white'
+            }`}
+          >
+            {id}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Figure({ icon, label, value, sub }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <div className={`${CARD} flex min-w-0 flex-col gap-1.5 p-2.5 sm:flex-row sm:items-start sm:gap-3 sm:p-3.5`}>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#171410] text-sun sm:h-11 sm:w-11 sm:rounded-[10px]">{icon}</span>
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center text-sun sm:mt-0.5 sm:h-6 sm:w-6">{icon}</span>
       <div className="min-w-0">
         <p className="m-0 truncate font-sans text-[11px] text-[#bdbdbd] sm:text-[13px]">{label}</p>
         <p className="m-0 mt-0.5 truncate font-sans text-[13px] font-semibold text-[#f5f5f5] min-[380px]:text-[14px] sm:text-[19px]">{value}</p>
@@ -1019,9 +1054,13 @@ function ActivityCard({
   return (
     <section className={`${CARD} p-3.5 sm:p-4`}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="m-0 flex min-w-0 items-center gap-2 font-sans text-[15px] font-semibold text-[#f5f5f5] sm:gap-2.5 sm:text-lg">
-          <SwapArrowsIcon size={18} className="text-sun" /> {t('rewards.recent')}
-        </h2>
+        <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
+          <ClockIcon size={24} className="shrink-0 text-sun" />
+          <div className="min-w-0">
+            <h2 className="m-0 font-sans text-[15px] font-semibold text-[#f5f5f5] sm:text-lg">{t('rewards.recent')}</h2>
+            {rows.length ? null : <p className="m-0 mt-0.5 text-sm text-[#a9a9a9]">{empty ?? t('token.noTradesDay')}</p>}
+          </div>
+        </div>
         {total > 4 ? (
           <button type="button" onClick={onAll} className={GHOST_BUTTON}>
             {showingAll ? t('token.showFewer') : t('token.viewAll')}
@@ -1068,9 +1107,7 @@ function ActivityCard({
             </tbody>
           </table>
         </div>
-      ) : (
-        <p className="m-0 mt-3 text-sm text-muted">{empty ?? t('token.noTradesDay')}</p>
-      )}
+      ) : null}
     </section>
   );
 }

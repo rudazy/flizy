@@ -394,7 +394,7 @@ describe('any token opens like FLZ', () => {
     assert.match(page, /return <TokenDetail symbol=\{params\.symbol \|\| ''\} \/>;/);
     assert.ok(!fs.existsSync(path.join(ROOT, 'web/components/HeldToken.tsx')));
     const detail = read('web/components/TokenDetail.tsx');
-    assert.match(detail, /fetch\(`\/api\/tokens\/\$\{tokenRef\}\?range=\$\{which\}`\)/);
+    assert.match(detail, /fetch\(`\/api\/tokens\/\$\{tokenRef\}\?range=1d&interval=\$\{which\}`\)/);
     // A token Flizy does not list gets one small tag, not a warning block.
     assert.match(detail, />\s*\{t\('token\.notListedTag'\)\}\s*<\/span>/);
     assert.match(read('web/lib/i18n/explore.ts'), /'token\.notListedTag': 'Not listed',/);

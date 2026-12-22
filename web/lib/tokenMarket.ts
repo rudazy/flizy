@@ -27,8 +27,9 @@ export type Candle = {
 };
 
 /**
- * The ranges the chart offers. All three are cut from one 24-hour read of the
- * pool. Longer ranges would need trades stored by Flizy: GIWA answers at most
+ * The ranges the token API accepts: the span the trade and volume figures
+ * cover, and the chart window when no candle size is asked for. All three are
+ * cut from one 24-hour read of the pool. Longer ranges would need trades stored by Flizy: GIWA answers at most
  * about 10,000 blocks (under three hours) per log request.
  */
 export type ChartRange = '1h' | '4h' | '1d';
@@ -125,6 +126,78 @@ export function rangeSeconds(range: ChartRange): number {
   if (range === '1h') return 60 * 60;
   if (range === '4h') return 4 * 60 * 60;
   return 24 * 60 * 60;
+}
+
+/**
+ * Candle sizes the chart offers. Each is drawn over as much of the 24 hours
+ * Flizy reads as stays readable on a phone: 1m over the last 2 hours, 5m over
+ * 12, and the longer sizes over the whole day. A 1d candle is the whole day as
+ * one candle; there is no older history to draw more.
+ */
+export type ChartInterval = '1m' | '5m' | '15m' | '1h' | '4h' | '1d';
+export const CHART_INTERVALS: ChartInterval[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
+
+export function isChartInterval(value: string): value is ChartInterval {
+  return (CHART_INTERVALS as string[]).includes(value);
+}
+
+/** Seconds per candle, and seconds of the day it is drawn over. */
+export function intervalSpec(interval: ChartInterval): { bucketSec: number; windowSec: number } {
+  const DAY = 24 * 60 * 60;
+  switch (interval) {
+    case '1m':
+      return { bucketSec: 60, windowSec: 2 * 60 * 60 };
+    case '5m':
+      return { bucketSec: 300, windowSec: 12 * 60 * 60 };
+    case '15m':
+      return { bucketSec: 900, windowSec: DAY };
+    case '1h':
+      return { bucketSec: 3600, windowSec: DAY };
+    case '4h':
+      return { bucketSec: 4 * 3600, windowSec: DAY };
+    default:
+      return { bucketSec: DAY, windowSec: DAY };
+  }
+}
+
+/** A level read from the pool at a moment, such as its ETH reserve after a Sync. */
+export type LevelPoint = { time: number; value: number };
+
+/**
+ * Candles for a level that only changes at events (the pool's ETH liquidity
+ * after each Sync). Each candle opens at the level the previous one closed
+ * at, or at `startValue` (the level before the window) for the first; a
+ * bucket with no event is left out, as price candles leave out buckets with no
+ * trade. Volume is not a property of a level, so it is zero.
+ */
+export function buildLevelCandles(points: LevelPoint[], bucketSec: number, startValue: number | null): Candle[] {
+  if (!Number.isInteger(bucketSec) || bucketSec < 1) throw new Error('bucket');
+  const sorted = points
+    .filter((p) => Number.isFinite(p.time) && Number.isFinite(p.value) && p.value >= 0)
+    .slice()
+    .sort((a, b) => a.time - b.time);
+  const out: Candle[] = [];
+  let last = startValue != null && Number.isFinite(startValue) ? startValue : null;
+  for (const p of sorted) {
+    const time = Math.floor(p.time / bucketSec) * bucketSec;
+    const current = out[out.length - 1];
+    if (!current || current.time !== time) {
+      const open = last ?? p.value;
+      out.push({ time, open, high: Math.max(open, p.value), low: Math.min(open, p.value), close: p.value, volumeEth: 0 });
+    } else {
+      current.high = Math.max(current.high, p.value);
+      current.low = Math.min(current.low, p.value);
+      current.close = p.value;
+    }
+    last = p.value;
+  }
+  return out;
+}
+
+/** The same candles multiplied by a constant: price candles times supply give market cap. */
+export function scaleCandles(candles: Candle[], factor: number): Candle[] {
+  if (!Number.isFinite(factor) || factor <= 0) return [];
+  return candles.map((c) => ({ ...c, open: c.open * factor, high: c.high * factor, low: c.low * factor, close: c.close * factor }));
 }
 
 export function sumVolume(prints: Print[]): number {

@@ -284,7 +284,7 @@ describe('the migration and the indexer agree', () => {
     assert.match(src, /if \(chunks\.length && parts\.every\(\(p\) => p === null\)\) throw new Error\('every log chunk failed'\);/);
     assert.match(src, /return \{ logs: parts\.flatMap\(\(p\) => p \?\? \[\]\), missed: parts\.filter\(\(p\) => p === null\)\.length \};/);
     assert.match(src, /day\.partial = missed > 0;/);
-    assert.match(src, /trades: unknown \? null : windowPrints\.length,/);
+    assert.match(src, /trades: unknown \? null : rangePrints\.length,/);
   });
 });
 
