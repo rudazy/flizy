@@ -22,10 +22,23 @@ import { clientIpKey } from '../../../../lib/clientIp.ts';
 
 const ROUTE = 'POST /api/auth/login';
 
-/** Same cost as a real (v2) check so an unknown email is not the fast 401. */
+/**
+ * What an unknown email (or an account with no password) is checked against:
+ * a v2 hash, built once per server instance on first use. verifyPassword
+ * brings every stored format to the cost of a v2 check (web/lib/cryptoPin.ts),
+ * so a failed login takes the same time whether the email is unknown or the
+ * account is on an old v1 hash or a current one.
+ */
 let dummyHash: Promise<string> | null = null;
 function dummyPasswordHash(): Promise<string> {
-  if (!dummyHash) dummyHash = hashPassword('flizy-login-timing-dummy');
+  if (!dummyHash) {
+    dummyHash = hashPassword('flizy-login-timing-dummy');
+    // A failed build is not kept: a cached rejection would answer every
+    // unknown email with a 500 instead of the 401 an account gets.
+    dummyHash.catch(() => {
+      dummyHash = null;
+    });
+  }
   return dummyHash;
 }
 

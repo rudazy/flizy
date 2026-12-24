@@ -115,15 +115,52 @@ export async function hashPassword(password: string): Promise<string> {
   return format('pw', PASSWORD_LOG_N, salt, hash);
 }
 
-/** True when password matches a v1 or v2 password hash. Never rejects. */
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  try {
-    const parsed = parse(stored);
-    if (!parsed || (parsed.version === 2 && parsed.kind !== 'pw')) return false;
-    return await matches(String(password), parsed);
-  } catch {
-    return false;
+/**
+ * Throwaway scrypt passes that bring a check of cost 2^logN up to a current
+ * password check (2^PASSWORD_LOG_N). scrypt's time is linear in N, so a v1
+ * check (2^14) plus one 2^14 pass costs what a v2 check (2^15) costs; null
+ * (nothing was checked) pays the whole cost. A stored cost at or above the
+ * current one needs nothing.
+ */
+async function padPasswordCost(logN: number | null): Promise<void> {
+  let remaining = 2 ** PASSWORD_LOG_N - (logN === null ? 0 : 2 ** logN);
+  for (let n = PASSWORD_LOG_N; remaining > 0 && n >= MIN_LOG_N; n -= 1) {
+    while (remaining >= 2 ** n) {
+      await scrypt('flizy-password-cost-pad', crypto.randomBytes(SALT_BYTES), KEY_LENGTH, n);
+      remaining -= 2 ** n;
+    }
   }
+}
+
+/**
+ * True when password matches a v1 or v2 password hash. Never rejects.
+ *
+ * Every call costs what a current v2 check costs, whatever is stored: an old
+ * v1 hash is padded up to it, and a hash that cannot be read pays it in full.
+ * The login compares an unknown email against a v2 dummy, so a failed login
+ * takes the same time for an unknown email, an account on a v1 hash and one
+ * on a v2 hash, and its timing cannot tell which emails have accounts.
+ */
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  let parsed: Parsed | null = null;
+  try {
+    parsed = parse(stored);
+  } catch {
+    parsed = null;
+  }
+  const usable = parsed !== null && !(parsed.version === 2 && parsed.kind !== 'pw');
+  let ok = false;
+  try {
+    ok = usable && parsed !== null ? await matches(String(password), parsed) : false;
+  } catch {
+    ok = false;
+  }
+  try {
+    await padPasswordCost(usable && parsed !== null ? parsed.logN : null);
+  } catch {
+    // The pad only spends time; it never changes the answer.
+  }
+  return ok;
 }
 
 /** A stored password hash that should be rewritten after a successful check. */
