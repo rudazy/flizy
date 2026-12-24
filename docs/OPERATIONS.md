@@ -375,7 +375,7 @@ Copy `.env.example` to `.env` and fill it. Never commit a real `.env`.
 | `DISCORD_BOT_TOKEN` | Discord client (`discord-bot.js`), from the Discord Developer Portal. VPS only. Never commit it, never log it. Dev uses the separate Flizy Dev application's token in `.env.dev`, started with `FLIZY_ENV=dev node discord-bot.js` (`lib/envFile.js`: the root `.env` is never read then) |
 | `DISCORD_OAUTH_CLIENT_ID` / `DISCORD_OAUTH_CLIENT_SECRET` | The Discord application, on Vercel: "Sign in with Discord" on Account, Platforms, and the client id also builds the "Add to a server" and "Add to my Discord" links (`/api/discord/add`). The bot is this same application, so its `DISCORD_BOT_TOKEN` comes from it. Never commit the secret |
 | `TELEGRAM_POLL_TIMEOUT_SEC` | Long poll wait, default 30 |
-| `OUTBOX_DRAIN_MS` | Notification outbox poll, default 5000. Worst case delay for a cross-channel notice |
+| `OUTBOX_DRAIN_MS` | Notification outbox poll while rows are found, default 5000. Idle, the poll rests up to 60 s; a queued row wakes it at once through Supabase Realtime, so the poll only covers a missed event or a retry |
 | `SITE_URL` | Public site URL. Production: `https://flizy.app` (also set `NEXT_PUBLIC_SITE_URL` on Vercel) |
 | `ADMIN_PHONES` / `ADMIN_SETUP_SECRET` | Retired. Admin is `accounts.is_admin`, set by hand in the SQL editor. The bots warn at startup if either is still set |
 | `ENFORCE_TRUSTED` | Approved-destination enforcement on transfers. Keep `true`; in production the bots report `false` to Sentry and refuse to start (`scripts/check-security-settings.js` checks a file first) |

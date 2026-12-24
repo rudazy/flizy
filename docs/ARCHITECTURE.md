@@ -297,7 +297,9 @@ refuses any other token before it does anything else.
 
 `lib/notify.js` fans a message out to every identity on an account. A process delivers
 inline for channels it owns and queues the rest in a `notifications` outbox table, which the
-owning process drains every `OUTBOX_DRAIN_MS`.
+owning process drains. A queued row wakes the drain at once through Supabase Realtime
+(`lib/realtimeWake.js`); the poll is the safety net, every `OUTBOX_DRAIN_MS` while rows are
+found and resting up to 60 seconds while the outbox is empty (`lib/pace.js`).
 
 Telegram delivery is a stateless HTTPS call, so **both** processes register a Telegram
 sender when `TELEGRAM_BOT_TOKEN` is present, and a WhatsApp-originated notice reaches a

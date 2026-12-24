@@ -50,6 +50,8 @@ const { startApiPaymentWatcher } = require('./lib/api/paymentWatcher');
 const { requestPaymentNotice } = require('./lib/paymentNotice');
 const { startAmmora } = require('./lib/ammora/boot');
 const { registerLoop, startHeartbeat } = require('./lib/heartbeat');
+const { wake } = require('./lib/pace');
+const { wakeOnChange } = require('./lib/realtimeWake');
 const router = require('./lib/router');
 
 const CHANNEL = CHANNELS.WHATSAPP;
@@ -507,6 +509,26 @@ async function main() {
   // inventory runs from this process only. Never awaited: a slow RPC must not
   // hold up WhatsApp.
   void startAmmora({ supabase, provider, inventory: true });
+  // Realtime wakes (lib/realtimeWake.js): while idle these two workers poll
+  // only once a minute, so the work users wait on wakes them instead. A
+  // passkey approval turning signed, and a new Pay API payout, make the
+  // worker's next firing run; the event itself is not read.
+  wakeOnChange({
+    supabase,
+    name: 'passkey-approvals',
+    table: 'custody_approvals',
+    event: 'UPDATE',
+    filter: 'status=eq.signed',
+    onChange: () => wake('passkey-approvals'),
+  });
+  wakeOnChange({
+    supabase,
+    name: 'api-payouts',
+    table: 'api_transactions',
+    event: 'INSERT',
+    filter: 'kind=eq.payout',
+    onChange: () => wake('api-payouts'),
+  });
   // Heartbeat (lib/heartbeat.js). The six loops above that move money are
   // registered here, so their files carry only the markTick line; every other
   // loop registers itself when it starts. The intervals match each worker's
