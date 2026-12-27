@@ -180,7 +180,7 @@ describe('nothing else moved', () => {
 
   it('a phone recipient is untouched', () => {
     const r = parseSendCommand('send 0.01 to 2348012345678');
-    assert.equal(r.toRaw, '2348012345678');
+    assert.equal(r.toRaw, '+2348012345678');
     assert.equal(r.isPhone, true);
   });
 });

@@ -162,7 +162,7 @@ describe('parseNftSendCommand', () => {
   it('reuses phone, email, github, and alias targets', () => {
     const phone = parseNftSendCommand('nft send giwaforge 1 to 2348012345678');
     assert.equal(phone.isPhone, true);
-    assert.equal(phone.toRaw, '2348012345678');
+    assert.equal(phone.toRaw, '+2348012345678');
 
     const email = parseNftSendCommand('nft send giwaforge 2 to friend@email.com');
     assert.equal(email.isEmail, true);

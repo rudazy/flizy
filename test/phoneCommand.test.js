@@ -17,6 +17,9 @@ const {
 const { canonicalizeCommand } = require('../lib/commandAliases');
 
 const E164 = '2347080437343';
+// What the parser hands on for a number written with its country code: the
+// plus stays, so the send and request paths read it as international again.
+const WRITTEN = `+${E164}`;
 
 describe('send to a phone', () => {
   const forms = [
@@ -30,7 +33,7 @@ describe('send to a phone', () => {
     for (const form of forms) {
       const parsed = parseSendCommand(form);
       assert.equal(parsed.isPhone, true, form);
-      assert.equal(parsed.toRaw, E164, form);
+      assert.equal(parsed.toRaw, WRITTEN, form);
       assert.equal(parsed.phoneNeedsCountry, undefined, form);
     }
   });
@@ -38,7 +41,7 @@ describe('send to a phone', () => {
   it('keeps a bare international number that was already digits', () => {
     const parsed = parseSendCommand('send 0.01 to 2348012345678');
     assert.equal(parsed.isPhone, true);
-    assert.equal(parsed.toRaw, '2348012345678');
+    assert.equal(parsed.toRaw, '+2348012345678');
   });
 
   it('marks a national number and keeps the trunk zero for the question', () => {
@@ -55,7 +58,7 @@ describe('send to a phone', () => {
     const parsed = parseSendCommand('send 10 FLZ to +234 708 043 7343');
     assert.equal(parsed.asset, 'FLZ');
     assert.equal(parsed.isPhone, true);
-    assert.equal(parsed.toRaw, E164);
+    assert.equal(parsed.toRaw, WRITTEN);
   });
 
   it('does not steal a platform send or a Flizy number', () => {
@@ -82,7 +85,7 @@ describe('request and nft send', () => {
     ]) {
       const parsed = parseRequestCommand(form);
       assert.equal(parsed.kind, 'phone', form);
-      assert.equal(parsed.fromRaw, E164, form);
+      assert.equal(parsed.fromRaw, WRITTEN, form);
       assert.equal(parsed.phoneNeedsCountry, false, form);
     }
   });
@@ -99,7 +102,7 @@ describe('request and nft send', () => {
     const parsed = parseNftSendCommand('nft send giwaforge 1 to +234 708 043 7343');
     assert.equal(parsed.isNft, true);
     assert.equal(parsed.isPhone, true);
-    assert.equal(parsed.toRaw, E164);
+    assert.equal(parsed.toRaw, WRITTEN);
   });
 });
 
@@ -107,7 +110,7 @@ describe('loose wording still reaches the phone parser', () => {
   it('keeps the spaces when pay is rewritten to send', () => {
     const body = canonicalizeCommand('pay 0.01 ETH to +234 708 043 7343');
     const parsed = parseSendCommand(body);
-    assert.equal(parsed.toRaw, E164);
+    assert.equal(parsed.toRaw, WRITTEN);
     assert.equal(parsed.isPhone, true);
   });
 

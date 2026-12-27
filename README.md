@@ -118,7 +118,7 @@ another adapter, not a second product.
 | **Pay from any wallet** | Off by default. When the owner turns it on, someone without Flizy can pay their pay link from their own browser wallet through FlizyPaymentReceiver; Flizy records it only after reading the payment from the chain | Live |
 | **Pay with ETH** | Pay a tUSD or FLZ amount with ETH in one swap that delivers to the payee. They receive at least the amount asked; the ETH counts toward the daily limit | Live |
 | **Get paid** | Payments received over 30, 90 or 365 days, totals per asset, a CSV export, and refunds back through the pay page | Live |
-| **Business accounts** | Turn on Business from Account after accepting the business terms. Customers pay the price and see no fee; the business receives the price less the merchant fee, and its history shows what arrived and what Flizy kept | Live |
+| **Business accounts** | Turn on Business from Account after accepting the business terms. Customers pay the price and see no fee; the business receives the price less the merchant fee, and its history shows what arrived and the business fee, marked BF | Live |
 | **Savings** | Set ETH aside from what can be spent. Savings cannot be sent, swapped or used to pay until it is moved back; every spend checks it on the server, including a payment approved later with a passkey | Live |
 | **Gas top-up** | A wallet short of gas for a payment is topped up by Flizy, at most $0.50 per wallet a day, never from Savings | Live (testnet) |
 

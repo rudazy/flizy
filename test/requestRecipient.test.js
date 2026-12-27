@@ -34,7 +34,7 @@ describe('every shape a request can be aimed at', () => {
   it('reads a phone', () => {
     const r = parseRequestCommand('request 0.01 from 2348012345678');
     assert.equal(r.kind, 'phone');
-    assert.equal(r.fromRaw, '2348012345678');
+    assert.equal(r.fromRaw, '+2348012345678');
   });
 
   it('reads a username, with or without the @', () => {

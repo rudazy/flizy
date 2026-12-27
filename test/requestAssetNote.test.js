@@ -110,7 +110,7 @@ describe('the request grammar', () => {
       ['request 50 tusd from @ada for design work', 'ada'],
       ['request 50 tusd from ada@example.com for rent', 'ada@example.com'],
       ['request 50 tusd from @ada on telegram for the logo', 'ada'],
-      ['request 50 tusd from 2348012345678 for lunch', '2348012345678'],
+      ['request 50 tusd from 2348012345678 for lunch', '+2348012345678'],
     ]) {
       const r = parseRequestCommand(text);
       assert.ok(r, text);

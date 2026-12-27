@@ -113,6 +113,8 @@ describe('Indonesian', () => {
       'swap.limit',
       'swap.slippage',
       'lp.poolLine',
+      // BF, the business fee's short form, is the same in every language (explained on Docs).
+      'history.businessFeeLabel',
       'ammora.tokenWord',
       'ammora.tokenField',
       'rewards.filter.cashback',

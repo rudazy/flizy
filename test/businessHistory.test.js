@@ -80,10 +80,12 @@ describe('where it shows', () => {
     assert.ok(at > src.indexOf('await nameSenders(supabase, items);'));
   });
 
-  it('chat history: what arrived, and a line with what Flizy kept', () => {
+  it('chat history: what arrived, and no fee line (BF is on the site only)', () => {
     const router = read('lib/router.js');
     assert.ok(router.includes('const amt = fee ? fee.arrived : formatEth(row.amount_eth);'));
-    assert.ok(router.includes('if (fee) lines.push(`  Flizy kept ${fee.kept} ${asset} (business fee on ${fee.gross} ${asset})`);'));
+    assert.ok(!router.includes('Flizy kept'), 'chat never says what Flizy kept');
+    assert.ok(!/lines\.push\(`\s*BF /.test(router), 'chat history has no BF line');
+    assert.ok(!/fee\.kept/.test(router), 'chat history never shows the fee amount');
   });
 
   it('the site route: what arrived on a received row, with the fee', () => {
@@ -93,13 +95,17 @@ describe('where it shows', () => {
     assert.match(route, /mapTransferRow\(entry\.row, Boolean\(entry\.received\), entry\.fromLabel \?\? null, entry\.businessFee\)/);
   });
 
-  it('the History row says what Flizy kept, and so do its details', () => {
+  it('the History row shows the business fee as BF, and so do its details', () => {
     const ui = read('web/components/ActivityPanels.tsx');
     assert.match(ui, /t\('history\.businessFee', \{ kept: row\.businessFee\.kept, gross: row\.businessFee\.gross, unit: row\.asset \}\)/);
     assert.match(ui, /label=\{t\('history\.businessFeeLabel'\)\}/);
     const words = read('web/lib/i18n/wallet.ts');
-    assert.match(words, /'history\.businessFee': 'Flizy kept \{kept\} \{unit\} of \{gross\} \{unit\}',/);
-    assert.match(words, /'history\.businessFeeLabel': 'Business fee',/);
+    assert.match(words, /'history\.businessFee': 'BF \{kept\} \{unit\} of \{gross\} \{unit\}',/);
+    assert.match(words, /'history\.businessFeeLabel': 'BF',/);
+    assert.match(words, /'history\.businessFeeValue': '\{kept\} \{unit\} of \{gross\} \{unit\} paid',/);
+    assert.doesNotMatch(words, /Flizy kept|kept by Flizy|Flizy menahan|ditahan Flizy/);
+    // BF is explained on the Docs page, the one place that spells it out.
+    assert.match(read('web/app/docs/page.tsx'), /<section id="business-fee"[\s\S]*?Business fee \(BF\)/);
   });
 });
 

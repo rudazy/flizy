@@ -392,6 +392,27 @@ export default function DocsPage() {
         </p>
       </section>
 
+      <section id="business-fee" className="scroll-mt-24 space-y-4 rounded-2xl border border-border bg-surface/50 p-6 sm:p-8">
+        <h2 className="flex items-center gap-3 font-sans text-2xl font-bold tracking-wide text-paper sm:text-3xl before:h-6 before:w-1 before:shrink-0 before:rounded-full before:bg-lime before:content-['']">Business fee (BF)</h2>
+        <p className="text-base leading-relaxed text-muted">
+          With Business turned on in your Account, each payment you receive carries a business
+          fee of 0.5%, at least $0.01 a payment. The people who pay you pay the price you ask
+          and no fee; the fee comes out of what you receive.
+        </p>
+        <p className="text-base leading-relaxed text-muted">
+          Your History on the site shows each payment with what arrived, and a
+          <span className="text-paper"> BF</span> line with the business fee and the price it
+          was taken from: <span className="text-paper">BF 0.05 tUSD of 10 tUSD</span>. Chat
+          history shows what arrived.
+        </p>
+        <p className="text-base leading-relaxed text-muted">
+          It applies to payments in chat, through your pay link, and for your requests and pots.
+          Checkout payments are not charged for now. Turn Business off at any time and later
+          payments are not charged. While Flizy runs on a test network, payments and fees are in
+          test tokens, not real money.
+        </p>
+      </section>
+
       {/* Commands */}
       <section className="space-y-8">
         <div>
