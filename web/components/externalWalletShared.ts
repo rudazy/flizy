@@ -21,6 +21,12 @@ export type ExternalWallet = {
   provider: () => Promise<EIP1193Provider | null>;
 };
 
+/** What the Privy bridge reports up: plain state, sent only when it changes. */
+export type BridgeState = { address: `0x${string}` | null; ready: boolean };
+
+/** The bridge's actions, read at call time from a ref, so they never cause a render. */
+export type BridgeApi = Pick<ExternalWallet, 'connect' | 'disconnect' | 'provider'>;
+
 const OFF_KEY = 'flizy.wallet.disconnected';
 
 export function rememberOff(off: boolean) {

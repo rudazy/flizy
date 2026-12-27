@@ -4,7 +4,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import dynamic from 'next/dynamic';
 import type { EIP1193Provider } from 'viem';
 import { custodyDoorAppId } from '../lib/custodyDoor';
-import { asAddress, privyConnectedBefore, rememberOff, wasTurnedOff, type ExternalWallet } from './externalWalletShared';
+import {
+  asAddress,
+  privyConnectedBefore,
+  rememberOff,
+  wasTurnedOff,
+  type BridgeApi,
+  type BridgeState,
+  type ExternalWallet,
+} from './externalWalletShared';
 
 /**
  * A wallet the visitor owns, connected to the site. Not a Flizy account and not
@@ -56,9 +64,11 @@ function LazyPrivyWallet({ appId, eager, children }: { appId: string; eager: boo
   const [load, setLoad] = useState(false);
   // Until the first effect has looked at this browser's storage, nothing is known yet.
   const [checked, setChecked] = useState(false);
-  const [bridged, setBridged] = useState<ExternalWallet | null>(null);
-  const latest = useRef<ExternalWallet | null>(null);
-  const waiters = useRef<Array<(wallet: ExternalWallet | null) => void>>([]);
+  // The bridge's address and readiness (state), and its actions (a ref, read at call time).
+  const [bridged, setBridged] = useState<BridgeState | null>(null);
+  const latest = useRef<BridgeState | null>(null);
+  const api = useRef<BridgeApi | null>(null);
+  const waiters = useRef<Array<(ready: boolean) => void>>([]);
 
   useEffect(() => {
     let idle: number | null = null;
@@ -79,53 +89,55 @@ function LazyPrivyWallet({ appId, eager, children }: { appId: string; eager: boo
     };
   }, [eager]);
 
-  const onChange = useCallback((wallet: ExternalWallet) => {
-    latest.current = wallet;
-    setBridged(wallet);
-    if (wallet.ready && waiters.current.length) {
+  const onState = useCallback((state: BridgeState) => {
+    latest.current = state;
+    setBridged(state);
+    if (state.ready && waiters.current.length) {
       const ready = waiters.current;
       waiters.current = [];
-      for (const resolve of ready) resolve(wallet);
+      for (const resolve of ready) resolve(true);
     }
   }, []);
 
   const connect = useCallback(async () => {
     setLoad(true);
-    const now = latest.current;
-    if (now?.ready) return now.connect();
-    const wallet = await new Promise<ExternalWallet | null>((resolve) => {
-      waiters.current.push(resolve);
-      window.setTimeout(() => {
-        waiters.current = waiters.current.filter((r) => r !== resolve);
-        resolve(null);
-      }, LOAD_TIMEOUT_MS);
-    });
-    return wallet ? wallet.connect() : null;
+    if (!(latest.current?.ready && api.current)) {
+      const loaded = await new Promise<boolean>((resolve) => {
+        waiters.current.push(resolve);
+        window.setTimeout(() => {
+          waiters.current = waiters.current.filter((r) => r !== resolve);
+          resolve(false);
+        }, LOAD_TIMEOUT_MS);
+      });
+      if (!loaded) return null;
+    }
+    return api.current ? api.current.connect() : null;
   }, []);
 
   const disconnect = useCallback(() => {
-    const now = latest.current;
-    if (now) now.disconnect();
+    if (api.current) api.current.disconnect();
     else rememberOff(true);
   }, []);
 
-  const value = useMemo<ExternalWallet>(() => {
-    if (bridged) return { ...bridged, connect, disconnect };
-    return {
-      address: null,
+  const provider = useCallback(async () => (api.current ? api.current.provider() : null), []);
+
+  const value = useMemo<ExternalWallet>(
+    () => ({
+      address: bridged ? bridged.address : null,
       // Not loading Privy means no wallet to wait for; loading it means one may come back.
-      ready: checked && !load,
+      ready: bridged ? bridged.ready : checked && !load,
       via: 'privy',
       connect,
       disconnect,
-      provider: async () => null,
-    };
-  }, [bridged, checked, load, connect, disconnect]);
+      provider,
+    }),
+    [bridged, checked, load, connect, disconnect, provider]
+  );
 
   return (
     <WalletContext.Provider value={value}>
       {children}
-      {load ? <PrivyWalletBridge appId={appId} onChange={onChange} /> : null}
+      {load ? <PrivyWalletBridge appId={appId} onState={onState} api={api} /> : null}
     </WalletContext.Provider>
   );
 }

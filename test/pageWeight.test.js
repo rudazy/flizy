@@ -60,7 +60,7 @@ describe('Privy loads only when it is needed', () => {
     const provider = read('web/components/ExternalWalletProvider.tsx');
     assert.match(provider, /if \(!wasTurnedOff\(\) && privyConnectedBefore\(\)\) \{\n\s+setLoad\(true\);\n\s+\} else if \(eager\) \{/);
     assert.match(provider, /const connect = useCallback\(async \(\) => \{\n\s+setLoad\(true\);/);
-    assert.match(provider, /\{load \? <PrivyWalletBridge appId=\{appId\} onChange=\{onChange\} \/> : null\}/);
+    assert.match(provider, /\{load \? <PrivyWalletBridge appId=\{appId\} onState=\{onState\} api=\{api\} \/> : null\}/);
     // Beside the page, not around it: children come first, the bridge after.
     assert.match(provider, /<WalletContext\.Provider value=\{value\}>\n\s+\{children\}\n\s+\{load \?/);
     assert.match(read('web/components/externalWalletShared.ts'), /window\.localStorage\.getItem\('privy:connections'\)/);
@@ -72,9 +72,20 @@ describe('Privy loads only when it is needed', () => {
     }
   });
 
+  it('the bridge reports plain state only, so a Privy render can never loop the page', () => {
+    // Privy returns new functions on every render. Reporting them as state
+    // looped the page into React error 185 (found by the dev browser walk).
+    const bridge = read('web/components/PrivyWalletBridge.tsx');
+    assert.match(bridge, /useEffect\(\(\) => onState\(\{ address, ready \}\), \[address, ready, onState\]\);/);
+    assert.match(bridge, /api\.current = \{ connect, disconnect, provider \};/);
+    assert.doesNotMatch(bridge, /onState\(\{[^}]*connect/);
+    const provider = read('web/components/ExternalWalletProvider.tsx');
+    assert.match(provider, /const \[bridged, setBridged\] = useState<BridgeState \| null>\(null\);/);
+  });
+
   it('a signed-out wallet visitor still waits for a reconnect instead of seeing the login', () => {
     const provider = read('web/components/ExternalWalletProvider.tsx');
-    assert.match(provider, /ready: checked && !load,/);
+    assert.match(provider, /ready: bridged \? bridged\.ready : checked && !load,/);
     assert.match(read('web/components/DashboardGate.tsx'), /signedOut && !data && wallet && !wallet\.ready && isWalletModePath\(pathname\)/);
   });
 });

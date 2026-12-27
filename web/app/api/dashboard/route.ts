@@ -86,59 +86,52 @@ export async function GET() {
       }
     }
 
-    const trusted = await listTrusted(accountId);
-
-    // Whether a chat app is linked, never the live link code. The code is a
-    // credential that attaches a chat to this account, so it is returned only by
-    // POST /api/link/create, to the browser that proved the password.
-    const { count: chatCount } = await supabase
-      .from('channel_identities')
-      .select('id', { count: 'exact', head: true })
-      .eq('account_id', accountId)
-      .in('channel', ['whatsapp', 'telegram']);
-    const chatLinked = (chatCount || 0) > 0;
-
-    let pendingClaims: Awaited<ReturnType<typeof listPendingClaimSummaries>> = [];
-    try {
-      pendingClaims = await listPendingClaimSummaries(accountId);
-    } catch (err) {
-      // Dashboard still loads if claims query fails; surface nothing rather than 500.
-      // Log the error object, not err.message in a ternary (static leak guard).
-      console.warn('[dashboard] pendingClaims failed', err);
-    }
-
-    // Taken from the function rather than re-typed: this was a third hand-written
-    // copy of the invite shape, and it had already fallen behind by one field.
-    let invite: Awaited<ReturnType<typeof getInviteSummary>> = null;
-    if (account.username) {
-      try {
-        invite = await getInviteSummary(supabase, accountId, getSiteConfig().siteUrl);
-      } catch (err) {
-        console.warn('[dashboard] invite summary', err);
-      }
-    }
-
-    // Taken from the function rather than re-typed, so a new field cannot leave
-    // this declaration behind.
-    let pay: Awaited<ReturnType<typeof getPaySummary>> = null;
-    if (account.username) {
-      try {
-        pay = await getPaySummary(supabase, accountId, getSiteConfig().siteUrl);
-      } catch (err) {
-        console.warn('[dashboard] pay summary', err);
-      }
-    }
-
-    let appearance: PublicAppearance = { ...DEFAULT_APPEARANCE };
-    try {
-      appearance = await readAppearance(supabase, accountId);
-    } catch (err) {
-      logApiError(ROUTE, err, { step: 'appearance' });
-    }
-
-    // Its own read, so a deploy that lands before the column still loads the
-    // dashboard; a failed read shows 0, which only asks for the PIN more often.
-    const quickSend = await readQuickSend(supabase, accountId);
+    // Everything below reads the account by id and nothing else, so the reads
+    // go out together. One after another they were most of this route's time
+    // and the dashboard renders nothing until it answers. Each keeps its own
+    // failure handling: only the trusted list failing fails the request.
+    const username = account.username;
+    const [trusted, chat, pendingClaims, invite, pay, appearance, quickSend] = await Promise.all([
+      listTrusted(accountId),
+      // Whether a chat app is linked, never the live link code. The code is a
+      // credential that attaches a chat to this account, so it is returned only by
+      // POST /api/link/create, to the browser that proved the password.
+      supabase
+        .from('channel_identities')
+        .select('id', { count: 'exact', head: true })
+        .eq('account_id', accountId)
+        .in('channel', ['whatsapp', 'telegram']),
+      listPendingClaimSummaries(accountId).catch((err): Awaited<ReturnType<typeof listPendingClaimSummaries>> => {
+        // Dashboard still loads if claims query fails; surface nothing rather than 500.
+        // Log the error object, not err.message in a ternary (static leak guard).
+        console.warn('[dashboard] pendingClaims failed', err);
+        return [];
+      }),
+      // Taken from the function rather than re-typed: this was a third hand-written
+      // copy of the invite shape, and it had already fallen behind by one field.
+      username
+        ? getInviteSummary(supabase, accountId, getSiteConfig().siteUrl).catch((err): Awaited<ReturnType<typeof getInviteSummary>> => {
+            console.warn('[dashboard] invite summary', err);
+            return null;
+          })
+        : Promise.resolve(null),
+      // Taken from the function rather than re-typed, so a new field cannot leave
+      // this declaration behind.
+      username
+        ? getPaySummary(supabase, accountId, getSiteConfig().siteUrl).catch((err): Awaited<ReturnType<typeof getPaySummary>> => {
+            console.warn('[dashboard] pay summary', err);
+            return null;
+          })
+        : Promise.resolve(null),
+      readAppearance(supabase, accountId).catch((err): PublicAppearance => {
+        logApiError(ROUTE, err, { step: 'appearance' });
+        return { ...DEFAULT_APPEARANCE };
+      }),
+      // Its own read, so a deploy that lands before the column still loads the
+      // dashboard; a failed read shows 0, which only asks for the PIN more often.
+      readQuickSend(supabase, accountId),
+    ]);
+    const chatLinked = (chat.count || 0) > 0;
 
     return NextResponse.json({
       account: toPublicAccount(account),

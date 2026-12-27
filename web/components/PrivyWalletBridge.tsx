@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { PrivyProvider, useConnectWallet, useWallets, type PrivyClientConfig } from '@privy-io/react-auth';
 import type { EIP1193Provider } from 'viem';
 import { GIWA } from '../lib/walletChain';
-import { asAddress, rememberOff, wasTurnedOff, type ExternalWallet } from './externalWalletShared';
+import { asAddress, rememberOff, wasTurnedOff, type BridgeApi, type BridgeState } from './externalWalletShared';
 
 /**
  * Privy's connect-wallet modal: MetaMask, Coinbase, Rabby and WalletConnect,
@@ -13,8 +13,10 @@ import { asAddress, rememberOff, wasTurnedOff, type ExternalWallet } from './ext
  *
  * Loaded on demand by ExternalWalletProvider (it is most of the site's
  * JavaScript), and rendered beside the page rather than around it, so loading
- * it never remounts what the visitor is looking at. It reports the wallet up
- * through onChange instead of providing a context of its own.
+ * it never remounts what the visitor is looking at. It reports the address
+ * and readiness up through onState, only when they change, and keeps its
+ * actions in a ref the provider reads at call time. Privy hands back new
+ * functions on every render, so reporting them as state would loop.
  */
 
 const privyConfig: PrivyClientConfig = {
@@ -42,15 +44,17 @@ const privyConfig: PrivyClientConfig = {
   },
 };
 
-export default function PrivyWalletBridge({ appId, onChange }: { appId: string; onChange: (wallet: ExternalWallet) => void }) {
+type BridgeProps = { appId: string; onState: (state: BridgeState) => void; api: MutableRefObject<BridgeApi | null> };
+
+export default function PrivyWalletBridge({ appId, onState, api }: BridgeProps) {
   return (
     <PrivyProvider appId={appId} config={privyConfig}>
-      <PrivyWallet onChange={onChange} />
+      <PrivyWallet onState={onState} api={api} />
     </PrivyProvider>
   );
 }
 
-function PrivyWallet({ onChange }: { onChange: (wallet: ExternalWallet) => void }) {
+function PrivyWallet({ onState, api }: Omit<BridgeProps, 'appId'>) {
   const { wallets, ready } = useWallets();
   const [off, setOff] = useState(false);
   const pending = useRef<((address: `0x${string}` | null) => void) | null>(null);
@@ -95,10 +99,11 @@ function PrivyWallet({ onChange }: { onChange: (wallet: ExternalWallet) => void 
 
   const provider = useCallback(async () => (external ? ((await external.getEthereumProvider()) as EIP1193Provider) : null), [external]);
 
-  const value = useMemo<ExternalWallet>(
-    () => ({ address, ready, via: 'privy', connect, disconnect, provider }),
-    [address, ready, connect, disconnect, provider]
-  );
-  useEffect(() => onChange(value), [value, onChange]);
+  // Read at call time; assigning a ref renders nothing.
+  api.current = { connect, disconnect, provider };
+  useEffect(() => () => {
+    api.current = null;
+  }, [api]);
+  useEffect(() => onState({ address, ready }), [address, ready, onState]);
   return null;
 }
