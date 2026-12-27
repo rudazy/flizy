@@ -52,7 +52,7 @@ export async function GET(req: Request) {
     if (payeeRow?.is_business) return NextResponse.json({ fee: null });
 
     const chain = getWebChain();
-    const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId);
+    const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId, { staticNetwork: true });
     let decimals = 18;
     let erc20: ethers.Contract | null = null;
     if (asset !== 'ETH') {

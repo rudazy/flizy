@@ -79,7 +79,7 @@ async function defaultChain(): Promise<TokenChain> {
   // Same env fallback as getWebChain in dexServer.ts, so both read one chain.
   const rpc = process.env.GIWA_RPC || process.env.CHAIN_GIWA_SEPOLIA_RPC || 'https://sepolia-rpc.giwa.io';
   const chainId = Number(process.env.GIWA_CHAIN_ID || 91342);
-  const provider = new ethers.JsonRpcProvider(rpc, chainId);
+  const provider = new ethers.JsonRpcProvider(rpc, chainId, { staticNetwork: true });
   return {
     async meta(address) {
       const contract = new ethers.Contract(address, ERC20_ABI, provider);

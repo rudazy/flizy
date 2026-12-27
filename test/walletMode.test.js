@@ -90,6 +90,8 @@ describe('money never leaves a Flizy wallet from wallet mode', () => {
     ['web', 'lib', 'walletTrade.ts'],
     ['web', 'lib', 'walletMode.ts'],
     ['web', 'components', 'ExternalWalletProvider.tsx'],
+    ['web', 'components', 'PrivyWalletBridge.tsx'],
+    ['web', 'components', 'externalWalletShared.ts'],
     ['web', 'components', 'WalletModeBits.tsx'],
     ['web', 'components', 'OwnWalletPanel.tsx'],
     ['web', 'components', 'DepositSheet.tsx'],

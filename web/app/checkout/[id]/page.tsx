@@ -111,7 +111,7 @@ export default async function CheckoutPage(props: Props) {
             </div>
           </div>
         ) : null}
-        <ExternalWalletProvider>
+        <ExternalWalletProvider eager>
           <CheckoutPay
             id={view.id}
             amount={due}

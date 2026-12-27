@@ -27,13 +27,15 @@ export const cachedTokenDay = unstable_cache(
 
 /**
  * The same day for a listed token, read from the pool Flizy seeded and cached
- * per token for 20 seconds. Null for an address that is not listed.
+ * per token for 20 seconds. Null for an address that is not listed. Only the
+ * Explore rows use it, and they show no trade list, so the receipts that name
+ * each trader are not read.
  */
 export const cachedListedDay = unstable_cache(
   async (address: string): Promise<TokenDay | null> => {
     const listed = listedByAddress(address);
     if (!listed) return null;
-    return loadTokenDay({ token: listed.address, pair: listed.pair, symbol: listed.symbol, decimals: listed.decimals });
+    return loadTokenDay({ token: listed.address, pair: listed.pair, symbol: listed.symbol, decimals: listed.decimals }, { activity: false });
   },
   ['listed-day'],
   { revalidate: 20 }

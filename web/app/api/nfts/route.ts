@@ -22,7 +22,7 @@ export async function GET() {
     if (limited) return limited;
 
     const chain = getWebChain();
-    const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId);
+    const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId, { staticNetwork: true });
     const collections = await Promise.all(
       listedNfts().map((col) =>
         loadCollectionStats(provider, col).catch(() => ({

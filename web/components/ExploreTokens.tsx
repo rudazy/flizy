@@ -19,6 +19,7 @@ import { useFeatures } from './FeaturesProvider';
 import { AmmoraTokens, ammoraUiEnabled } from './AmmoraTokens';
 import { VerifiedMark } from './VerifiedMark';
 import { tokenLogo } from '../lib/tokenLogos';
+import { LISTED_TOKENS, symbolLabel } from '../lib/listedTokens';
 import { useLocale } from './LocaleProvider';
 import type { MessageKey } from '../lib/i18n/messages';
 import {
@@ -194,6 +195,9 @@ export function ExploreTokens() {
   useEffect(() => {
     if (tab === 'copy' || tab === 'ammora') return;
     let cancelled = false;
+    // The last list this browser saw, at once; the fresh one replaces it below.
+    const cached = readListCache();
+    if (cached) setTokens((current) => current ?? cached);
     (async () => {
       setError('');
       try {
@@ -201,7 +205,11 @@ export function ExploreTokens() {
         const body = await res.json().catch(() => ({}));
         if (cancelled) return;
         if (!res.ok) setError(body.error || tRef.current('tokens.errLoad'));
-        else setTokens(Array.isArray(body.tokens) ? body.tokens : []);
+        else {
+          const fresh: DiscoveryToken[] = Array.isArray(body.tokens) ? body.tokens : [];
+          setTokens(fresh);
+          writeListCache(fresh);
+        }
       } catch {
         if (!cancelled) setError(tRef.current('tokens.errLoad'));
       }
@@ -294,8 +302,15 @@ export function ExploreTokens() {
             ) : null}
           </div>
 
-          {error ? <p className="alert alert-error m-0">{error}</p> : null}
-          {tokens === null && !error ? <p className="m-0 font-sans text-[10px] text-[#a9a9a9]">{t('common.loading')}</p> : null}
+          {/* A list already on screen (kept from the last visit) stays; the error shows only with nothing to show. */}
+          {error && tokens === null ? <p className="alert alert-error m-0">{error}</p> : null}
+          {tokens === null && !error ? (
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-[5px]" aria-busy="true">
+              {KNOWN_TOKENS.map((k, i) => (
+                <TokenRowPending key={k.symbol} rank={i + 1} symbol={k.symbol} name={k.name} verified={k.verified} />
+              ))}
+            </div>
+          ) : null}
           {tokens !== null && rows.length === 0 && !error ? (
             <p className="m-0 rounded-[6px] border border-[#1f1f22] bg-[#0c0c0d] px-[14px] py-[14px] font-sans text-[10px] text-[#a9a9a9]">
               {query.trim() ? t('tokens.noMatch') : filterEmpty || t('tokens.empty.trending')}
@@ -437,6 +452,70 @@ function Hero({ slide, setSlide }: { slide: number; setSlide: (n: number) => voi
         ))}
       </div>
     </section>
+  );
+}
+
+/**
+ * The last token list this browser saw, so a return visit shows real rows at
+ * once while the fresh list loads. Public pool figures only: the account's
+ * stars are dropped before it is kept. Storage can be blocked or cleared;
+ * then the page simply waits for the list as before.
+ */
+const LIST_CACHE_KEY = 'flizy.explore.tokens.v1';
+
+function readListCache(): DiscoveryToken[] | null {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(LIST_CACHE_KEY) || 'null');
+    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 50) return null;
+    const ok = parsed.every((t) => t && typeof t.symbol === 'string' && typeof t.name === 'string');
+    return ok ? (parsed as DiscoveryToken[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeListCache(tokens: DiscoveryToken[]) {
+  try {
+    window.localStorage.setItem(LIST_CACHE_KEY, JSON.stringify(tokens.map(({ watched: _watched, ...rest }) => rest)));
+  } catch {
+    // Storage full or blocked: the next visit waits for the list, nothing else.
+  }
+}
+
+/** The tokens Flizy lists, known before any figure arrives: FLZ first, as the list orders them. */
+const KNOWN_TOKENS: Array<{ symbol: string; name: string; verified: boolean }> = [
+  { symbol: 'FLZ', name: 'Flizy', verified: true },
+  ...LISTED_TOKENS.map((t) => ({ symbol: symbolLabel(t.symbol), name: t.name, verified: t.verified })),
+];
+
+/** A listed token's row before its figures arrive: name and logo now, figures as placeholders. */
+function TokenRowPending({ rank, symbol, name, verified }: { rank: number; symbol: string; name: string; verified: boolean }) {
+  const bar = (w: string) => <span className={`block h-[7px] ${w} animate-pulse rounded-[2px] bg-[#1f2024]`} aria-hidden />;
+  return (
+    <article className="flex h-[38.5px] min-w-0 items-center gap-[6px] rounded-[6px] border border-[#23242a] bg-[#0d0d0e] pl-[7px] pr-[5px]">
+      <span className={ROW_GRID}>
+        <span className="text-center font-sans text-[9.5px] font-semibold text-white">{rank}</span>
+        <TokenLogo symbol={symbol} />
+        <span className="min-w-0">
+          <span className="flex items-center gap-[3px] font-sans text-[9.6px] font-semibold text-white">
+            {symbol}
+            {verified ? (
+              <span className="inline-flex scale-[0.72]">
+                <VerifiedMark />
+              </span>
+            ) : null}
+          </span>
+          <span className="block truncate font-sans text-[7.6px] text-[#a9a9a9]">{name}</span>
+        </span>
+        <span className="min-w-0 border-l border-[#2a2b30] pl-[5px]">{bar('w-[70%]')}</span>
+        <span className="min-w-0">{bar('w-[60%]')}</span>
+        <Sparkline points={[]} tone="flat" />
+        <span className="grid min-w-0 gap-[4px]">
+          {bar('w-[80%]')}
+          {bar('w-[50%]')}
+        </span>
+      </span>
+    </article>
   );
 }
 

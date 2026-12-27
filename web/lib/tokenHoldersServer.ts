@@ -47,7 +47,7 @@ export async function loadTokenHolders(tokenAddress: string, pair: string | null
     return { holders: [], topShare: null, count: holderCount(tokenBody) };
   }
 
-  const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId);
+  const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId, { staticNetwork: true });
   const token = new ethers.Contract(address, ABI, provider);
   const supply = BigInt(await token.totalSupply());
   const read = (

@@ -45,7 +45,7 @@ export async function GET(req: Request) {
     const side = url.searchParams.get('side') || '';
 
     const chain = getWebChain();
-    const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId);
+    const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId, { staticNetwork: true });
     const dex = getDexAddresses();
 
     // Ammora venue (lib/ammora). Off: the request is refused before any Ammora call.

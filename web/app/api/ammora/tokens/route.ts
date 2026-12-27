@@ -21,7 +21,7 @@ export async function GET() {
     const accountId = await getAccountIdFromCookie();
     if (!accountId) return NextResponse.json({ error: 'Not logged in' }, { status: 401 });
     const chain = getWebChain();
-    const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId);
+    const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId, { staticNetwork: true });
     return NextResponse.json(await listAmmoraTokens(getSupabase(), provider));
   } catch (err) {
     return NextResponse.json(apiErrorBody(ROUTE, err), { status: 500 });

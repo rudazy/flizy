@@ -62,8 +62,13 @@ const erc20 = new ethers.Interface(ERC20_ABI);
 
 /** Under GIWA's refusal point (about 10,000 blocks), with room to spare. */
 const LOG_CHUNK = 9_000;
-/** Log requests in flight at once. */
-const CHUNK_PARALLEL = 3;
+/**
+ * Log requests in flight at once: every chunk of the day (about ten). ethers
+ * sends requests made together as one JSON-RPC batch, so the day's logs cost
+ * one round trip instead of four; a chunk the node refuses is still retried
+ * on its own.
+ */
+const CHUNK_PARALLEL = 12;
 const DAY_SECONDS = 24 * 60 * 60;
 /** Trades in the Recent activity table; each costs one receipt read. */
 const ACTIVITY_ROWS = 20;
@@ -173,7 +178,7 @@ const ROUTER_ABI = ['function factory() view returns (address)'];
 export async function findEthPair(token: string): Promise<string | null> {
   const chain = getWebChain();
   const dex = getDexAddresses();
-  const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId);
+  const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId, { staticNetwork: true });
   const factory = String(await new ethers.Contract(dex.dexRouter, ROUTER_ABI, provider).factory());
   const pair = String(await new ethers.Contract(factory, FACTORY_ABI, provider).getPair(token, dex.wrappedNative));
   return ethers.isAddress(pair) && pair !== ethers.ZeroAddress ? ethers.getAddress(pair) : null;
@@ -308,10 +313,19 @@ export async function loadFlzDay(): Promise<FlzDay> {
   return loadTokenDay({ token: dex.flz, pair: dex.pair, symbol: 'FLZ', decimals: 18 });
 }
 
-export async function loadTokenDay(target: TokenPool): Promise<TokenDay> {
+/**
+ * One read of a pool's last 24 hours. Independent requests go out together,
+ * so a cold read is about three round trips: the pool's reserves with the
+ * head block, then the day's logs with the start block, then (for the token
+ * page's recent trades only) the receipts. { activity: false } skips the
+ * receipts for callers that show no trade list, such as the Explore rows.
+ */
+export async function loadTokenDay(target: TokenPool, opts: { activity?: boolean } = {}): Promise<TokenDay> {
   const chain = getWebChain();
   const dex = getDexAddresses();
-  const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId);
+  // The chain is fixed by configuration: without staticNetwork ethers asks
+  // the node for its chain id again and again, a round trip each time.
+  const provider = new ethers.JsonRpcProvider(chain.rpcUrl, chain.chainId, { staticNetwork: true });
   const token = ethers.getAddress(target.token);
   const unit = 10n ** BigInt(target.decimals);
   const day: TokenDay = {
@@ -341,6 +355,9 @@ export async function loadTokenDay(target: TokenPool): Promise<TokenDay> {
   };
 
   const pair = new ethers.Contract(target.pair, SWAP_ABI, provider);
+  // Asked for alongside the reserves; its failure is handled where it is used.
+  const headRead = provider.getBlock('latest');
+  headRead.catch(() => undefined);
   let flzIs0: boolean;
   try {
     const [reserves, token0, supply, tokenName] = await Promise.all([
@@ -368,11 +385,12 @@ export async function loadTokenDay(target: TokenPool): Promise<TokenDay> {
   }
 
   try {
-    const head = await provider.getBlock('latest');
+    const head = await headRead;
     if (!head) throw new Error('no head');
     const headNumber = head.number;
     const fromNumber = Math.max(0, headNumber - DAY_SECONDS);
-    const start = await provider.getBlock(fromNumber);
+    // The logs need only the block numbers, so they are read alongside the start block.
+    const [start, { logs, missed }] = await Promise.all([provider.getBlock(fromNumber), swapLogs(provider, target.pair, fromNumber, headNumber)]);
     if (!start) throw new Error('no start');
     // Block times are interpolated between two real blocks instead of one
     // getBlock per trade. GIWA closes a block every second, so this is exact
@@ -380,8 +398,6 @@ export async function loadTokenDay(target: TokenPool): Promise<TokenDay> {
     const secondsPerBlock = headNumber > fromNumber ? (head.timestamp - start.timestamp) / (headNumber - fromNumber) : 1;
     const timeOf = (blockNumber: number) => Math.round(head.timestamp - (headNumber - blockNumber) * secondsPerBlock);
     day.now = head.timestamp;
-
-    const { logs, missed } = await swapLogs(provider, target.pair, fromNumber, headNumber);
     day.partial = missed > 0;
     const read = poolDayFromLogs(logs, {
       tokenIs0: flzIs0,
@@ -400,8 +416,9 @@ export async function loadTokenDay(target: TokenPool): Promise<TokenDay> {
     // Who traded, for the newest trades only: one receipt each.
     const plumbing = [target.pair, dex.dexRouter, dex.feeRouter, dex.wrappedNative];
     const transferTopic = erc20.getEvent('Transfer')!.topicHash;
-    const latest = withPrints.slice(-ACTIVITY_ROWS).reverse();
-    day.activity = await inBatches(latest, 5, async ({ log, print }) => {
+    // The receipts go out together (one batch); a caller that shows no trades skips them.
+    const latest = opts.activity === false ? [] : withPrints.slice(-ACTIVITY_ROWS).reverse();
+    day.activity = await inBatches(latest, ACTIVITY_ROWS, async ({ log, print }) => {
       let trader: string | null = null;
       try {
         const receipt = await provider.getTransactionReceipt(log.transactionHash);

@@ -70,7 +70,7 @@ export async function GET() {
     let nfts: Awaited<ReturnType<typeof loadNftHoldings>> = [];
 
     if (account.agent_wallet_address && ethers.isAddress(account.agent_wallet_address)) {
-      const provider = new ethers.JsonRpcProvider(rpc, chainId);
+      const provider = new ethers.JsonRpcProvider(rpc, chainId, { staticNetwork: true });
       const wallet = ethers.getAddress(account.agent_wallet_address);
       const readUntil = Date.now() + CHAIN_READ_BUDGET_MS;
       const timeLeft = () => Math.max(0, readUntil - Date.now());

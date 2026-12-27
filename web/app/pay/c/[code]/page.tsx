@@ -70,7 +70,7 @@ export default async function PayByCodePage(props: Props) {
   }
 
   return (
-    <ExternalWalletProvider>
+    <ExternalWalletProvider eager>
     <PayLanding
       refSlug={found.username || found.code || raw}
       username={found.username}
