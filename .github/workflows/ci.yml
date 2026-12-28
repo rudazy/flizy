@@ -57,7 +57,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
 
       # test/mintExternal.test.js reads compiled contracts from contracts/out and
       # skips without them, so they are built first.
@@ -80,6 +82,14 @@ jobs:
         # whatsapp-web.js pulls in puppeteer, whose browser no test launches.
         env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
+        run: npm ci --no-audit --no-fund
+
+      # Some tests load site modules that import packages only web/ installs:
+      # test/cspNonce.test.js (web/middleware.ts, next/server) and
+      # test/generatedCollection.test.js (@anthropic-ai/sdk). Without these the
+      # two files cannot load and their tests are cancelled.
+      - name: Install web dependencies
+        working-directory: web
         run: npm ci --no-audit --no-fund
 
       - name: Audit production dependencies
