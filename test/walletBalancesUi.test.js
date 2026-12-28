@@ -35,7 +35,8 @@ describe('no invented figures', () => {
 
 describe('the eye covers every amount', () => {
   it('covers the total, token amounts, values, changes and NFT counts', () => {
-    assert.match(BALANCES, /\{hidden \? \(\s*HIDDEN\s*\) : native \? \(\s*formatAmount\(native\.balance\)/);
+    // The big number is the total value, or the ETH balance when prices cannot be read; the eye hides either.
+    assert.match(BALANCES, /\{hidden \? \(\s*HIDDEN\s*\) : totalEth != null \? \(\s*formatAmount\(totalEth\)\s*\) : pricesFailed && native \? \(\s*formatAmount\(native\.balance\)/);
     assert.match(BALANCES, /amount=\{hidden \? HIDDEN : formatAmount\(native\.balance\)\}/);
     assert.match(BALANCES, /amount=\{hidden \? HIDDEN : t\.balance == null/);
     assert.match(BALANCES, /value=\{value != null && !hidden \?/);

@@ -555,7 +555,8 @@ describe('the site mirror agrees with the engine', () => {
     assert.match(words, /'savings\.moveTo': 'Move to Savings',/);
     assert.match(words, /'savings\.transferTo': 'Transfer to Spending',/);
     assert.match(read('web/lib/reservesMath.ts'), /This is not a bank account and it does not earn yield\./);
-    assert.match(read('web/components/WalletBalances.tsx'), />\{t\('balances\.available'\)\}</);
+    // The Wallet's big number is the total value; it says Available only when prices cannot be read.
+    assert.match(read('web/components/WalletBalances.tsx'), /\{pricesFailed \? t\('balances\.available'\) : t\('balances\.totalValue'\)\}/);
     assert.match(words, /'balances\.available': 'Available',/);
     assert.match(read('web/app/dashboard/page.tsx'), />\{t\('balances\.available'\)\}</);
   });

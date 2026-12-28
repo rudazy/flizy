@@ -29,6 +29,7 @@ export const walletEn = {
   'wallet.scan': 'Scan',
 
   'balances.available': 'Available',
+  'balances.totalValue': 'Total value',
   'balances.show': 'Show balances',
   'balances.hide': 'Hide balances',
   'balances.loading': 'Loading balance',
@@ -320,6 +321,7 @@ export const walletId: Record<WalletKey, string> = {
   'wallet.scan': 'Pindai',
 
   'balances.available': 'Tersedia',
+  'balances.totalValue': 'Nilai total',
   'balances.show': 'Tampilkan saldo',
   'balances.hide': 'Sembunyikan saldo',
   'balances.loading': 'Memuat saldo',

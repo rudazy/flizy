@@ -8,6 +8,7 @@ import { useTapGesture } from './AppSection';
 import { isHeld } from '../lib/dashboardTypes';
 import { VerifiedMark } from './VerifiedMark';
 import { tokenLogo } from '../lib/tokenLogos';
+import { priceTable, walletTotalEth } from '../lib/walletTotal';
 import { symbolLabel } from '../lib/listedTokens';
 import { subtractHolding } from '../lib/reservesMath';
 import { SavingsButton, type SavingsRow } from './SavingsButton';
@@ -67,6 +68,11 @@ export function WalletBalances() {
   const [comingSoon, comingSoonNote] = useComingSoon();
   const [hidden, setHidden] = useState(false);
   const [market, setMarket] = useState<Market | null>(null);
+  // Every listed token's GIWA pool price in ETH, keyed by its address (and FLZ by
+  // name), for the total value. Null until read; failed means the big number
+  // shows the ETH balance alone, as it did before there was a total.
+  const [prices, setPrices] = useState<Map<string, number> | null>(null);
+  const [pricesFailed, setPricesFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -79,25 +85,32 @@ export function WalletBalances() {
   const [reserveRows, setReserveRows] = useState<SavingsRow[]>([]);
   const [reserveTick, setReserveTick] = useState(0);
 
-  // The FLZ pool price, for the ETH value beside an FLZ balance. A failure
-  // only means that line is left out; the balance itself does not depend on it.
+  // The FLZ pool price, for the ETH value beside an FLZ balance, and every listed
+  // token's price for the total. A failure only means those are left out; the
+  // balances themselves do not depend on it.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const res = await fetch('/api/tokens');
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setPricesFailed(true);
+          return;
+        }
         const body = await res.json();
-        const flz = (body?.tokens || []).find((t: { symbol?: string }) => t.symbol === 'FLZ');
+        const rows: Array<{ symbol?: string; address?: string; priceEth?: string | null }> = Array.isArray(body?.tokens) ? body.tokens : [];
+        if (!cancelled) setPrices(priceTable(rows));
+        const flz = rows.find((t) => t.symbol === 'FLZ') as { priceEth?: string | null; change1hPct?: unknown } | undefined;
         const priceEth = Number(flz?.priceEth);
-        if (!cancelled && Number.isFinite(priceEth) && priceEth > 0) {
+        if (!cancelled && flz && Number.isFinite(priceEth) && priceEth > 0) {
           setMarket({
             priceEth,
             change1hPct: typeof flz.change1hPct === 'number' && Number.isFinite(flz.change1hPct) ? flz.change1hPct : null,
           });
         }
       } catch {
-        /* no price line, nothing else changes */
+        // No price line and no total; the big number shows the ETH balance.
+        if (!cancelled) setPricesFailed(true);
       }
     })();
     return () => {
@@ -181,6 +194,11 @@ export function WalletBalances() {
   // there is something in it. See isHeld: an unreadable
   // row stays visible rather than being reported as none.
   const tokens = tokenRows.filter((t) => isHeld(t.balance));
+  // The big number: everything in the wallet valued in ETH (web/lib/walletTotal.ts).
+  // Null while anything it needs is still being read.
+  const ethHeld =
+    native && native.balance !== '...' ? Number(native.balance) : !native && holdings && reserveReady ? 0 : null;
+  const totalEth = prices ? walletTotalEth(ethHeld, tokens, prices) : null;
   // Worked out here: inside the token list below, t is each token.
   const removeLabel = t('balances.remove');
 
@@ -229,7 +247,7 @@ export function WalletBalances() {
   // languages) widened every card past a 360px screen. Held to the column, it truncates instead.
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-[12.5px]">
-      {/* Available */}
+      {/* Total value (the ETH balance alone when prices cannot be read) */}
       <section
         className="relative h-[118.7px] overflow-hidden rounded-[6px] border border-[#4a3d1c]"
         style={{ background: 'linear-gradient(100deg, #0e0d0b 0%, #14120c 55%, #1c1709 100%)' }}
@@ -237,7 +255,9 @@ export function WalletBalances() {
         <HeroGlow />
         <div className="relative px-[16.5px] pt-[16.5px]">
           <div className="flex items-center gap-[10px]">
-            <span className="font-mono text-[9.4px] uppercase tracking-[0.12em] text-[#cfcfcf]">{t('balances.available')}</span>
+            <span className="font-mono text-[9.4px] uppercase tracking-[0.12em] text-[#cfcfcf]">
+              {pricesFailed ? t('balances.available') : t('balances.totalValue')}
+            </span>
             <button
               type="button"
               onClick={() => setHidden((h) => !h)}
@@ -261,9 +281,11 @@ export function WalletBalances() {
             <span className="font-sans text-[28.5px] font-semibold leading-[34px] tracking-[-0.01em] text-white">
               {hidden ? (
                 HIDDEN
-              ) : native ? (
+              ) : totalEth != null ? (
+                formatAmount(totalEth)
+              ) : pricesFailed && native ? (
                 formatAmount(native.balance)
-              ) : holdings ? (
+              ) : pricesFailed && holdings ? (
                 '0'
               ) : holdingsFailed && !refreshing ? (
                 // Not read: neither a zero nor a placeholder that never ends.
